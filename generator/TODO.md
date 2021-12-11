@@ -9,12 +9,15 @@
 - Publish
 - preview draft
 - delete page
+- Image upload
+- Edit Menu / Footer options
 
 # Models
 
-- ~~Page:~~
+- Page:
     - path, url (not if generated from path)
-    - Not needed as permission can be directly allocated to a path
+    - short_url
+    - permission (reverse relation)
 
 - Edit log
     - Time
