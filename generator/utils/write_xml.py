@@ -1,0 +1,68 @@
+from lxml import etree as ET
+"""
+JSON Format Reference
+label is the tag, innerText and children are self-explanatory 
+and all else are attributes
+data = {
+    'label': 'FullWidth',
+    'innerText': 'something',
+    'pos': '1', 
+    'children': [
+        {
+            'label': 'FullWidth',
+            'innerText': 'something',
+            'pos': '1_1'
+        },
+        {
+            'label': 'FullWidth',
+            'innerText': 'something',
+            'pos': '1_2'},
+        {
+            'label': 'FullWidth',
+            'innerText': 'something',
+            'pos': '1_2'},
+        {
+            'label': 'FullWidth',
+            'innerText': 'something',
+            'pos': '1_2'}
+    ]
+}
+"""
+
+
+def json_to_xml(data: dict):
+    """Converts JSON dict into xml_element recursively with top down parsing
+
+    Args:
+        data (dict): JSON dict to convert
+
+    Returns:
+        etree._Element: XMLElement object parsed from JSON
+    """
+    label = data.get('label', None)
+    if label is None:
+        raise("Label none of an element!")
+    root = ET.Element(label)
+    for key in data.keys():
+        if key in ['children', 'label', 'innerText']:
+            continue
+        root.set(key, data.get(key, None))
+
+    root.text = data.get('innerText', None)
+    for child in data.get('children', []):
+        root.append(json_to_xml(child))
+
+    return root
+
+
+def write_xml(data: dict, path: str):
+    """Converts data into XML and writes in file at path
+
+    Args:
+        data (dict): JSON data dictionary
+        path (str): path to store the XMLFile
+    """
+    xml_tree = json_to_xml(data)
+    ET.indent(xml_tree, space="    ")
+    with open(path, 'wb') as file:
+        file.write(ET.tostring(xml_tree))
