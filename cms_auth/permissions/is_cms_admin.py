@@ -9,7 +9,8 @@ class IsCMSAdmin(BasePermission):
     """
 
     def has_permission(self, request):
-        """Checks whether user cms-admin or not and gives permission
+        """Checks whether user cms-admin or not and
+        gives permission
 
         Returns:
             Boolean: true/false

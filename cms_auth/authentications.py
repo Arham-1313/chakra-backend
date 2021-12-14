@@ -33,7 +33,6 @@ class CheckUser(ModelBackend):
         :return: True if cms-admin, otherwise false
         """
         for item in roles:
-            print(item)
             if item['role'] == 'cms-admin':
                 return True
         return False

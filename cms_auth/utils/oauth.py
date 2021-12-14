@@ -4,9 +4,11 @@ from cms_auth.utils.auth_creds import CLIENT_ID, SECRET_TOKEN, GRANT_TYPE, REDIR
 
 
 def exchange_code(code: str):
-    """Utility function to fetch data of cms users from omniport backend using oauth2.
+    """Utility function to fetch data of cms users from 
+    omniport backend using oauth2.
 
-    :param code: The code received when user is redirected from oauth login
+    :param code: The code received when user is redirected 
+    from oauth login
 
     Returns:
         dict: user data
