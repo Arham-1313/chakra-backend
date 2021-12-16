@@ -1,11 +1,19 @@
-db.sqlite3
+# Python virtual environments
+venv/
+env/
+.env/
 
-**/__pycache__
-*/migrations/__pycache__
-*/models/__pycache__
-*/utils/__pycache__
-*/views/__pycache__
-env/*
-site-packages/*
+# Configurations
+__pycache__/
 pyvenv.cfg
+site-packages/*
 
+# Database files
+*.sqlite3
+
+# Editor configurations
+.vscode/
+.idea/
+
+# Node modules
+node_modules/
