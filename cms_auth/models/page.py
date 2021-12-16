@@ -8,7 +8,7 @@ class Page(models.Model):
     essential for regulating permissions on different pages.
     """
     path = models.CharField(max_length=1000, validators=[PATH_FILE_REGEX])
-    short_url = models.CharField(max_length=100, null=True)
+    short_url = models.CharField(max_length=100, null=True, blank=True)
 
     class Meta:
         app_label = "cms_auth"
