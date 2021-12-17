@@ -12,3 +12,11 @@ class Page(models.Model):
 
     class Meta:
         app_label = "cms_auth"
+
+    def __str__(self):
+        """
+        Return the string representation of the model
+        :return: the string representation of the model
+        """
+
+        return f"{self.pk}--{self.path} | {self.short_url}"

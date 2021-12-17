@@ -17,7 +17,7 @@ class Permission(models.Model):
     role = models.CharField(max_length=3, choices=USER_ROLES)
 
     def __str__(self):
-        return f"{self.path} {self.role}"
+        return f"{self.user} | {self.path} | {self.role}"
 
     class Meta:
         app_label = "cms_auth"

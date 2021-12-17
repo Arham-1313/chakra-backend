@@ -1,11 +1,11 @@
-import os
+import os, json
 from django.db.models import Q
 from rest_framework import status, viewsets
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 from django.shortcuts import render
-from generator.utils import write_xml
+from generator.utils.write_xml import write_xml
 from cms_auth.models import Page
 from generator.models import EditLog
 from cms_auth.permissions import PagePermission
@@ -19,15 +19,17 @@ class PageViewSet(viewsets.ModelViewSet):
     """
     
     queryset = Page.objects.all()
-    http_method_names = ["post", "delete", "update"]
+    http_method_names = ["post", "put", "delete"]
     permission_classes = (IsAuthenticated, PagePermission)
 
     def create(self, request):
         
         """
+        POST request body
+
         data = {
-            "filename": "index",
-            "path" : "{node}/",
+            "filename": "/index",
+            "node_path" : "/{node}",
             "page_data":{
                 
                 This structure similar to as
@@ -37,23 +39,19 @@ class PageViewSet(viewsets.ModelViewSet):
         }
         """
 
-        path = request.data.get('path', None)
+        node_path = request.data.get('node_path', None)
         filename = request.data.get('filename', None)
         
-        if(path is None):
+        if(node_path is None):
             return Response({"msg": "Path not found"}, status=status.HTTP_400_BAD_REQUEST)
         
         page_data = request.data.get('page_data', None)
         
         # Writing the XML to file
+        page_path = XML_ROOT_URL+node_path+filename+".xml"
+        xml_tree = write_xml(data=json.loads(page_data), path=page_path)
 
-        xml_tree = write_xml(data=page_data)
-        xml_file_name = XML_ROOT_URL+path+filename+".xml" 
-        file = open(xml_file_name, "w")
-        file.write(xml_tree)
-        file.close()
-
-        _page = Page.objects.create(path=path)
+        _page = Page.objects.create(path=page_path)
         EditLog.objects.create(
             action="p",
             page=_page,
@@ -80,7 +78,10 @@ class PageViewSet(viewsets.ModelViewSet):
 
     
     def update(self, request, pk=None):
+        
         """
+        POST request body
+        
         data = {
             "page_data":{  
                 This structure similar to as
@@ -91,15 +92,12 @@ class PageViewSet(viewsets.ModelViewSet):
         """
 
         page_obj = Page.objects.get(pk=pk)
+        self.check_object_permissions(request, page_obj)
         page_data = request.data.get('page_data', None)
 
          # Writing the XML to file
 
-        xml_tree = write_xml(data=page_data)
-        xml_file_name = page_obj.path 
-        file = open(xml_file_name, "w")
-        file.write(xml_tree)
-        file.close()
+        xml_tree = write_xml(data=json.loads(page_data), path=page_obj.path)
 
         EditLog.objects.create(
             action="m",
@@ -119,7 +117,7 @@ class PreviewDraftPageView(APIView):
     Class View to preview a draft page
 
     """
-    http_method_names = ["get"]
+    http_method_names = ["post"]
     permissiom_classes = (IsAuthenticated, PagePermission)
 
     def post(self, request, format=None):
@@ -135,12 +133,8 @@ class PreviewDraftPageView(APIView):
         
         # Writing the XML to file
 
-        xml_tree = write_xml(data=page_data)
-        xml_file_name = +path+filename+".xml" 
-        file = open(xml_file_name, "w")
-        file.write(xml_tree)
-        file.close()
+        xml_tree = write_xml(data=json.loads(page_data), path=XML_ROOT_URL+path+filename+".xml")
 
-        #TODO: Using this XML to transpile and store HTML 
+        #TODO: Using this XML to transpile and return HTML 
 
         return render(request, HTML_ROOT_URL+path+filename+".html")
