@@ -7,44 +7,188 @@ from django.shortcuts import render
 from generator.utils.write_xml import write_xml
 from generator.utils.parse_xml import json_from_file
 from generator.utils.transpiler import (
-    communicate_transpiler,
+    generate_html,
     get_html_path_from_xml_path,
-    get_xml_path_from_html_path
 )
-from cms_auth.models import Page
+from cms_auth.models import (
+    Page,
+    XMLPage,
+    Permission,
+    CMSUser,
+)
 from generator.models import EditLog
-from cms_auth.permissions import PagePermission
-from cms_auth.constants import XML_ROOT_URL, HTML_ROOT_URL
+from cms_auth.permissions import IsNodeOrPageMaintainer, XMLPagePermission
+from cms_auth.constants import (
+    XML_ROOT_URL,
+    PAGE_MAINTAINER,
+    MODIFIED,
+    PUBLISHED,
+)
 from hashlib import sha256
 from django.http import HttpResponse
+from PIL import Image
 
 
-class PageViewSet(viewsets.ModelViewSet):
+class XMLPageViewset(viewsets.ModelViewSet):
     """
-    Class View to deal with CRUD for a Page
-
+    Class Viewset to deal with CRUD for XML Page
     """
-    
-    queryset = Page.objects.all()
+
+    queryset = XMLPage.objects.all()
     http_method_names = ["get", "post", "put", "delete"]
-    permission_classes = (IsAuthenticated, PagePermission)
+    permission_classes = (IsAuthenticated, XMLPagePermission)
 
     def retrieve(self, request, pk):
-
-        page_obj = Page.objects.get(pk=pk)
-        self.check_object_permissions(request, page_obj)
-
-        return Response(json_from_file(get_xml_path_from_html_path(page_obj.path)), status=status.HTTP_200_OK)
+        """
+        Returns the JSON for XML Page
+        """
+        try:
+            xml_page_obj = XMLPage.objects.get(pk=pk)
+        except XMLPage.DoesNotExist:
+            return Response({"msg": "XMLPage does not exist"}, status=status.HTTP_404_NOT_FOUND)
         
-
+        self.check_object_permissions(request, xml_page_obj)
+        
+        # If the draft file exists, return the draft file
+        # If it does noit exist, then check for published page xml
+        # If it also does not exist, then return empty json
+        
+        if os.path.exists(f"{xml_page_obj.path}.draft"):
+            xml_path = f"{xml_page_obj.path}.draft"
+            return Response(json_from_file(xml_path), status=status.HTTP_200_OK)
+        elif os.path.exists(xml_page_obj.path):
+            xml_path = xml_page_obj.path
+            return Response(json_from_file(xml_path), status=status.HTTP_200_OK)
+        else:
+            return Response({}, status=status.HTTP_200_OK)
+    
     def create(self, request):
-        
         """
         POST request body
 
         data = {
             "filename": "/index",
             "node_path" : "/{node}",
+            "page_maintainers":1,2,3
+        }
+
+        Creates a new XMLPage object and assign the page maintainers
+        """
+
+        node_path = request.data.get('node_path', None)
+        filename = request.data.get('filename', None)
+        page_maintainers = request.data.get('page_maintainers', [])
+        page_maintainers = page_maintainers.split(',')
+
+        if(node_path is None or filename is None):
+            return Response({"msg": "Missing parameter filename or node_path"}, status=status.HTTP_400_BAD_REQUEST)
+        
+        if node_path[0] != '/' or filename[0] != '/':
+            return Response({"msg": "node_path and filename should start with '/'"}, status=status.HTTP_400_BAD_REQUEST)
+        
+        xml_page_url = f"{XML_ROOT_URL}{node_path}{filename}.xml"
+
+        if(XMLPage.objects.filter(path=xml_page_url).exists()):
+            return Response({"msg": "XMLPage already exists with the gien path"}, status=status.HTTP_400_BAD_REQUEST)
+
+        for _pk in page_maintainers:
+            try:
+                cms_user_obj = CMSUser.objects.get(pk=int(_pk))
+            except CMSUser.DoesNotExist:
+                return Response({"msg": f"CMSUser with id {_pk} does not exist"}, status=status.HTTP_404_NOT_FOUND)
+            
+            Permission.objects.create(
+                user=cms_user_obj,
+                path=xml_page_url,
+                role=PAGE_MAINTAINER
+            )
+        try:
+            XMLPage.objects.create(
+                path = xml_page_url,
+            )
+        except Exception as e:
+            return Response({"msg": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+        return Response({"msg": "XMLPage created"}, status=status.HTTP_201_CREATED)
+    
+    def update(self, request, pk):
+        """
+        PUT request body
+        
+        data = {
+            "page_data":{
+                
+                This structure similar to as
+                mentioned in write_xml.py
+
+            }
+        }
+
+        Save the XML for the Draft Page 
+        """
+
+        try:
+            xml_page_obj = XMLPage.objects.get(pk=pk)
+        except XMLPage.DoesNotExist:
+            return Response({"msg": "XMLPage does not exist"}, status=status.HTTP_404_NOT_FOUND)
+        
+        self.check_object_permissions(request, xml_page_obj)
+
+        page_data = request.data.get('page_data', {})
+        if not page_data:
+            return Response({"msg": "Missing parameter page_data"}, status=status.HTTP_400_BAD_REQUEST)
+        
+        try:
+            write_xml(json.loads(page_data), f"{xml_page_obj.path}.draft")
+        except Exception as e:
+            return Response({"msg": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        
+        EditLog.objects.create(
+            user=request.user,
+            page=xml_page_obj,
+            action=MODIFIED
+        )
+
+        return Response({"msg": "XMLPage updated"}, status=status.HTTP_200_OK)
+    
+    def delete(self, request, pk=None):
+
+        try:
+            xml_page_obj = XMLPage.objects.get(pk=pk)
+        except XMLPage.DoesNotExist:
+            return Response({"msg": "XMLPage does not exist"}, status=status.HTTP_404_NOT_FOUND)
+        
+        self.check_object_permissions(request, xml_page_obj)
+
+        if os.path.exists(xml_page_obj.path):
+            os.remove(xml_page_obj.path)
+        if os.path.exists(f"{xml_page_obj.path}.draft"):
+            os.remove(f"{xml_page_obj.path}.draft")
+        if os.path.exists(f"{xml_page_obj.page.path}"):
+            os.remove(f"{xml_page_obj.page.path}")
+        
+        xml_page_obj.page.delete()
+
+        return Response({
+            "msg": "XMLPage deleted successfully",
+        }, status=status.HTTP_200_OK)
+
+
+class PublishPageView(APIView):
+    """
+    Class View to publish a page
+
+    """
+    
+    http_method_names = ["post",]
+    permissiom_classes = (IsAuthenticated, IsNodeOrPageMaintainer)
+
+    def post(self, request):
+        """
+        POST request body
+
+        data = {
+            "xml_page_pk": pk of the XMLPage object,
             "page_data":{
                 
                 This structure similar to as
@@ -53,116 +197,62 @@ class PageViewSet(viewsets.ModelViewSet):
             }
         }
         """
-
-        node_path = request.data.get('node_path', None)
-        filename = request.data.get('filename', None)
         
-        if(node_path is None):
-            return Response({"msg": "Path not found"}, status=status.HTTP_400_BAD_REQUEST)
-        
+        xml_page_pk = request.data.get('xml_page_pk', None)
         page_data = request.data.get('page_data', None)
         
-        # Writing the XML to file
-        page_path = XML_ROOT_URL+node_path+filename+".xml"
-        xml_tree = write_xml(data=json.loads(page_data), path=page_path)
-
-        _page = Page.objects.create(path=get_html_path_from_xml_path(page_path))
-        EditLog.objects.create(
-            action="p",
-            page=_page,
-            user=request.user
-        )
-
-        # Using this XML to transpile and store HTML
-        communicate_transpiler(page_path, get_html_path_from_xml_path(page_path))
-
-        # Remove Draft file
-        if os.path.exists(page_path+".draft"):
-            os.remove(page_path+".draft")
+        try:
+            xml_page_obj = XMLPage.objects.get(pk=int(xml_page_pk))
+        except XMLPage.DoesNotExist:
+            return Response({"msg": "XMLPage does not exist"}, status=status.HTTP_404_NOT_FOUND)
         
-        return Response({
-            "msg": "Page created successfully",
-        }, status=status.HTTP_201_CREATED)
+        self.check_object_permissions(request, xml_page_obj)
 
+        if not page_data:
+            return Response({"msg": "Missing parameter page_data"}, status=status.HTTP_400_BAD_REQUEST)
 
-    def delete(self, request, pk=None):
-
-           
-        page = Page.objects.get(pk=pk)
-        os.remove(page.path)
-        page.delete()
-
-        return Response({
-            "msg": "Page deleted successfully",
-        }, status=status.HTTP_200_OK)
-
-    
-    def update(self, request, pk=None):
+        try:
+            write_xml(json.loads(page_data), xml_page_obj.path)
+            generate_html(xml_page_obj.path, get_html_path_from_xml_path(xml_page_obj.path), False)
+        except Exception as e:
+            return Response({"msg": str(e)}, status=status.HTTP_400_BAD_REQUEST)
         
-        """
-        PUT request body
+        if os.path.exists(f"{xml_page_obj.path}.draft"):
+            os.remove(f"{xml_page_obj.path}.draft")
         
-        data = {
-            "page_data":{  
-                This structure similar to as
-                mentioned in write_xml.py
+        try:
+            page_obj = Page.objects.create(
+                path = f"{get_html_path_from_xml_path(xml_page_obj.path)}",
+            )
+            xml_page_obj.page = page_obj
+            xml_page_obj.save()
 
-            }
-        }
-        """
+            EditLog.objects.create(
+                user=request.user,
+                page=xml_page_obj,
+                action=PUBLISHED
+            )
+        except:
+            return Response({"msg": "Error creating page"}, status=status.HTTP_400_BAD_REQUEST)
+        
 
-        page_obj = Page.objects.get(pk=pk)
-        self.check_object_permissions(request, page_obj)
-        page_data = request.data.get('page_data', None)
-
-         # Writing the XML to file
-
-        xml_tree = write_xml(data=json.loads(page_data), path=get_xml_path_from_html_path(page_obj.path))
-
-        EditLog.objects.create(
-            action="m",
-            page=page_obj,
-            user=request.user
-        )
-
-        # Using this XML to transpile and store HTML
-
-        communicate_transpiler(get_xml_path_from_html_path(page_obj.path), page_obj.path) 
-
-        return Response({
-            "msg": "Page updated successfully",
-        }, status=status.HTTP_201_CREATED)
-
+        return Response({"msg": "Page published successfully"}, status=status.HTTP_200_OK)
 
 class PreviewDraftPageView(APIView):
     """
     Class View to preview a draft page
 
     """
-    http_method_names = ["post", "get"]
-    permissiom_classes = (IsAuthenticated, PagePermission)
+    
+    http_method_names = ["get",]
+    permissiom_classes = (IsAuthenticated, IsNodeOrPageMaintainer)
 
-    def get(self, requets, format=None):
-        node_path = requets.query_params.get('node_path', None)
-        filename = requets.query_params.get('filename', None)
-        if(node_path is None):
-            return Response({"msg": "Path not found"}, status=status.HTTP_400_BAD_REQUEST)
-        
-        page_path = XML_ROOT_URL+node_path+filename+".xml.draft"
-        print(page_path)
-        if not os.path.exists(page_path):
-            return Response({"msg": "Draft not found"}, status=status.HTTP_404_NOT_FOUND)
-        
-        josn_data = json_from_file(page_path)
-        return Response(josn_data, status=status.HTTP_200_OK)
-
-    def post(self, request, format=None):
+    def get(self, request, format=None):
         """
-        POST request body
+        GET request params
 
         data = {
-            "filename": "/index",
-            "node_path" : "/{node}",
+            "xml_page_pk": pk of the XMLPage object,
             "page_data":{
                 
                 This structure similar to as
@@ -172,29 +262,25 @@ class PreviewDraftPageView(APIView):
         }
         """
 
-        ndoe_path = request.data.get('node_path', None)
-        filename = request.data.get('filename', None)
-        if(ndoe_path is None):
-            return Response({"msg": "Path not found"}, status=status.HTTP_400_BAD_REQUEST)
+        xml_page_pk = request.query_params.get('xml_page_pk', None)
+        page_data = request.query_params.get('page_data', None)
+        
+        try:
+            xml_page_obj = XMLPage.objects.get(pk=int(xml_page_pk))
+        except XMLPage.DoesNotExist:
+            return Response({"msg": "XMLPage does not exist"}, status=status.HTTP_404_NOT_FOUND)
+        
+        self.check_object_permissions(request, xml_page_obj)
+        html_content=""
 
-        page_data = request.data.get('page_data', None)
+        try:
+            write_xml(json.loads(page_data), xml_page_obj.path)
+            html_content = generate_html(xml_page_obj.path, get_html_path_from_xml_path(xml_page_obj.path), True)
+        except Exception as e:
+            return Response({"msg": str(e)}, status=status.HTTP_400_BAD_REQUEST)
         
-        # Add Draft Path 
-        page_path = XML_ROOT_URL+ndoe_path+filename+".xml.draft"
         
-        # Writing the XML to file
-        xml_tree = write_xml(data=json.loads(page_data), path= page_path)
-
-        # Using this XML to transpile and return HTML 
-        temp_html = XML_ROOT_URL+ndoe_path+'/'+sha256(page_path.replace(".xml.draft", ".html").encode('utf-8')).hexdigest()
-        communicate_transpiler(page_path, temp_html)
-        temp_html_content = ""
-        with open(temp_html, 'r') as f:
-            temp_html_content = f.read()
-        
-        os.remove(temp_html)
-        
-        return HttpResponse(temp_html_content, content_type='text/html')
+        return HttpResponse(html_content, content_type='text/html')
 
 
 class ImageUploadView(APIView):
@@ -203,7 +289,7 @@ class ImageUploadView(APIView):
     """
 
     http_method_names = ["post"]
-    permissiom_classes = (IsAuthenticated, PagePermission)
+    permissiom_classes = (IsAuthenticated, IsNodeOrPageMaintainer)
 
     def post(self, request, format=None):
         """
@@ -212,16 +298,30 @@ class ImageUploadView(APIView):
         data = {
             "image": "image_data"
             "node_path" : "/{node}",
+            "xml_page_pk": pk of the XMLPage object,
         }
         """
         
         image = request.FILES['image']
         node_path = request.data.get('node_path', None)
-
-        if(image is None or node_path is None):
+        xml_page_pk = request.data.get('xml_page_pk', None)
+        try:
+            xml_page_obj = XMLPage.objects.get(pk=xml_page_pk)
+        except XMLPage.DoesNotExist:
+            return Response({"msg": "XMLPage does not exist"}, status=status.HTTP_404_NOT_FOUND)
+        self.check_object_permissions(request, xml_page_obj)
+        if(image is None or node_path is None or xml_page_pk is None):
             return Response({"msg": "Missing Parameter"}, status=status.HTTP_400_BAD_REQUEST)
 
-        image_path = HTML_ROOT_URL+node_path+"/assets/"+sha256(image.name.encode('utf-8')).hexdigest()+".jpg"
+        
+        try:
+            img = Image.open(image)
+            img.verify()
+        except:
+            return Response({"msg": "Invalid Image"}, status=status.HTTP_400_BAD_REQUEST)
+
+        filename = f"{sha256(xml_page_pk.encode('utf-8')).hexdigest()}_{image.name}"
+        image_path = f"{XML_ROOT_URL}{node_path}/assets/{filename}"
         
         with open(image_path, 'wb') as f:
             for chunk in image.chunks():

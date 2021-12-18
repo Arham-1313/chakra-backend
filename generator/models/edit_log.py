@@ -1,5 +1,5 @@
 from django.db import models
-from cms_auth.models import Page, CMSUser
+from cms_auth.models import XMLPage, CMSUser
 from cms_auth.constants import ACTIONS
 
 
@@ -11,7 +11,7 @@ class EditLog(models.Model):
     time = models.DateTimeField(auto_now=True)
     action = models.CharField(max_length=1, choices=ACTIONS)
     page = models.ForeignKey(
-        Page, on_delete=models.CASCADE, related_name="page_logs")
+        XMLPage, on_delete=models.CASCADE, related_name="page_logs")
     user = models.ForeignKey(
         CMSUser, on_delete=models.CASCADE, related_name="user_logs")
 
