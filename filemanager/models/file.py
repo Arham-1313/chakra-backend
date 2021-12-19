@@ -1,0 +1,62 @@
+import os
+import uuid
+import shutil
+
+
+from django.db.models.signals import pre_delete
+from django.db import models
+from django.core.files.storage import FileSystemStorage
+from django.conf import settings
+from django.db.models import Model
+
+BASE_PROTECTED_URL = '/api/django_filemanager/media_files/'
+from filemanager.models.folder import Folder
+from filemanager.utils.upload_to import UploadTo
+
+
+class File(Model):
+    """
+    This Model holds information about a file
+    """
+
+    file_name = models.CharField(
+        max_length=500,
+        default='undefined file',
+    )
+    upload = models.FileField(
+        upload_to=UploadTo('', ''),
+        max_length=1000000
+    )
+    folder = models.ForeignKey(
+        to=Folder,
+        related_name='files',
+        on_delete=models.CASCADE,
+    )
+    @property
+    def path(self):
+        return self.upload.name
+
+    @property
+    def file_url(self):
+        return os.path.join(BASE_PROTECTED_URL, self.upload.name)
+
+    def __str__(self):
+        """
+        Return the string representation of the model
+        :return: the string representation of the model
+        """
+        file_name = self.file_name
+        return f'{file_name}'
+
+
+def remove_file(sender, instance, **kwargs):
+    path = instance.upload.path
+    try:
+        os.remove(path)
+    except FileNotFoundError:
+        pass
+    except OSError:
+        pass
+
+
+pre_delete.connect(remove_file, sender=File)

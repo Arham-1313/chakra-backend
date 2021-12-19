@@ -17,3 +17,6 @@ site-packages/*
 
 # Node modules
 node_modules/
+venv/*
+
+*.pyc 
