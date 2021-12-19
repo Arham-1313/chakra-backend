@@ -7,7 +7,7 @@ from cms_auth.utils.validators import FOLDER_FILE_REGEX
 
 from cms_auth.models.user import CMSUser
 from cms_auth.constants import USER_ROLES
-
+from filemanager.models import Folder
 
 class Permission(models.Model):
     """
@@ -22,7 +22,7 @@ class Permission(models.Model):
     content_object = GenericForeignKey()
 
     def __str__(self):
-        return f"{self.user} | {self.path} | {self.role}"
+        return f"{self.user} | {self.role}"
 
     class Meta:
         app_label = "cms_auth"

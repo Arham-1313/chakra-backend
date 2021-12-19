@@ -11,39 +11,17 @@ from django.db.models import Model
 from django.contrib.contenttypes.fields import GenericRelation
 
 from cms_auth.models import CMSUser, Permission
-
-class AbstractFolder(Model):
+from cms_generator.settings import PERSONAL_ROOT
+class Folder(Model):
     """
-    This abstract model holds basic properties of a folder
+    This model holds basic properties of a folder
     """
 
     folder_name = models.CharField(
         max_length=255,
         blank=True,
     )
-
-    # def save(self, *args, **kwargs):
-    #     # if not self.folder_name:
-    #     #     self.folder_name = self.person.user.username
-    #     super().save(*args, **kwargs)
-
-    def __str__(self):
-        """
-        Return the string representation of the model
-        :return: the string representation of the model
-        """
-
-        return f'{self.folder_name}'
-
-    class Meta:
-        abstract = True
-
-
-class Folder(AbstractFolder):
-    """
-    This Model holds information about a folder
-    """
-
+    person = models.ManyToManyField(CMSUser, related_name='folders',through='cms_auth.Permission')
     root = models.ForeignKey(
         'self',
         null=True,
@@ -60,6 +38,13 @@ class Folder(AbstractFolder):
     )
 
     permissions = GenericRelation(Permission, related_query_name='folders')
+    def __str__(self):
+        """
+        Return the string representation of the model
+        :return: the string representation of the model
+        """
+
+        return f'{self.folder_name}'
 
     def get_path(self):
         if self.parent == None:
@@ -67,11 +52,15 @@ class Folder(AbstractFolder):
         return os.path.join(self.parent.path, self.folder_name)
 
 
+
+    
+
+
 def remove_folder(sender, instance, **kwargs):
-    destination = instance.path
+    destination = instance.get_path()
     try:
         path = os.path.join(
-            settings.PERSONAL_ROOT,
+            PERSONAL_ROOT,
             destination,
         )
         shutil.rmtree(path)
