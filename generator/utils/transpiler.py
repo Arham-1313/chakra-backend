@@ -7,7 +7,7 @@ from cms_auth.constants import (
 )
 
 def generate_html(input_path: str, output_path: str, write_stdout: bool):
-    
+    # TODO: Correct the path of the header, footer parameters
     if write_stdout:
         _process = subprocess.Popen(f"./cms-transpiler \
             --write-stdout \
