@@ -1,8 +1,12 @@
 import os, json
+from hashlib import sha256
+from pathlib import Path
+from PIL import Image
 from rest_framework import status, viewsets
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
+from django.http import HttpResponse
 from django.shortcuts import render
 from generator.utils.write_xml import write_xml
 from generator.utils.parse_xml import json_from_file
@@ -24,9 +28,6 @@ from cms_auth.constants import (
     MODIFIED,
     PUBLISHED,
 )
-from hashlib import sha256
-from django.http import HttpResponse
-from PIL import Image
 
 
 class XMLPageViewset(viewsets.ModelViewSet):
@@ -151,8 +152,7 @@ class XMLPageViewset(viewsets.ModelViewSet):
 
         return Response({"msg": "XMLPage updated"}, status=status.HTTP_200_OK)
     
-    def delete(self, request, pk=None):
-
+    def destroy(self, request, pk):
         try:
             xml_page_obj = XMLPage.objects.get(pk=pk)
         except XMLPage.DoesNotExist:
@@ -167,6 +167,24 @@ class XMLPageViewset(viewsets.ModelViewSet):
         if os.path.exists(f"{xml_page_obj.page.path}"):
             os.remove(f"{xml_page_obj.page.path}")
         
+        
+        # Remove images from XML as well as HTML folder
+        html_path = xml_page_obj.page.path
+        html_node = str(Path(html_path).parent.as_posix())
+        xml_node = str(Path(xml_page_obj.path).parent.as_posix())
+        html_node_images = html_node + "/assets/"
+        xml_node_images = xml_node + "/assets/"
+
+        for image in os.listdir(html_node_images):
+            if(image.startswith(sha256(str(pk).encode('utf-8')).hexdigest())):
+                image_path = os.path.join(html_node_images, image)
+                os.remove(image_path)
+
+        for image in os.listdir(xml_node_images):
+            if(image.startswith(sha256(str(pk).encode('utf-8')).hexdigest())):
+                image_path = os.path.join(xml_node_images, image)
+                os.remove(image_path)
+
         xml_page_obj.page.delete()
 
         return Response({
@@ -232,8 +250,22 @@ class PublishPageView(APIView):
                 page=xml_page_obj,
                 action=PUBLISHED
             )
-        except:
-            return Response({"msg": "Error creating page"}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            return Response({"msg": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        
+        # Transfer Images for that page
+        html_path = xml_page_obj.page.path
+        html_node = str(Path(html_path).parent.as_posix())
+        xml_node = str(Path(xml_page_obj.path).parent.as_posix())
+        html_node_images = html_node + "/assets/"
+        xml_node_images = xml_node + "/assets/"
+
+        for image in os.listdir(xml_node_images):
+            if(image.startswith(sha256(xml_page_pk.encode('utf-8')).hexdigest())):    
+                source= os.path.join(xml_node_images, image)
+                destination = os.path.join(html_node_images, image)
+                if os.path.isfile(source):
+                    os.rename(source, destination)
         
 
         return Response({"msg": "Page published successfully"}, status=status.HTTP_200_OK)
@@ -302,7 +334,10 @@ class ImageUploadView(APIView):
         }
         """
         
-        image = request.FILES['image']
+        image = None
+        if 'image' in request.FILES:
+            image = request.FILES['image']
+        
         node_path = request.data.get('node_path', None)
         xml_page_pk = request.data.get('xml_page_pk', None)
         try:
@@ -322,6 +357,9 @@ class ImageUploadView(APIView):
 
         filename = f"{sha256(xml_page_pk.encode('utf-8')).hexdigest()}_{image.name}"
         image_path = f"{XML_ROOT_URL}{node_path}/assets/{filename}"
+        
+        if os.path.exists(image_path):
+            return Response({"msg": "Image with this name already exists"}, status=status.HTTP_400_BAD_REQUEST)
         
         with open(image_path, 'wb') as f:
             for chunk in image.chunks():
