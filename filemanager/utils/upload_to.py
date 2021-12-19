@@ -35,7 +35,7 @@ class UploadTo:
         """
 
         # Path upto the file
-        folder_name = str(instance.folder.path)
+        folder_name = str(instance.folder.get_path())
         path = os.path.join(
             self.app_name,
             folder_name,

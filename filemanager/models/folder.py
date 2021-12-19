@@ -49,7 +49,7 @@ class Folder(Model):
     def get_path(self):
         if self.parent == None:
             return self.folder_name
-        return os.path.join(self.parent.path, self.folder_name)
+        return os.path.join(self.parent.get_path(), self.folder_name)
 
 
 

@@ -10,10 +10,15 @@ from django.conf import settings
 from django.db.models import Model
 from django.contrib.contenttypes.fields import GenericRelation
 
-BASE_PROTECTED_URL = '/api/django_filemanager/media_files/'
+BASE_PROTECTED_URL = '/api/cms_filemanager/media_files/'
 from filemanager.models.folder import Folder
 from filemanager.utils.upload_to import UploadTo
 from cms_auth.models import Permission
+
+network_storage = FileSystemStorage(
+    location=settings.PERSONAL_ROOT,
+    base_url=BASE_PROTECTED_URL,
+)
 
 class File(Model):
     """
@@ -26,6 +31,7 @@ class File(Model):
     )
     upload = models.FileField(
         upload_to=UploadTo('', ''),
+        storage=network_storage,
         max_length=1000000
     )
     folder = models.ForeignKey(

@@ -1,0 +1,143 @@
+import os
+import re
+from django.http import HttpResponse
+from django.conf import settings
+
+from rest_framework import viewsets
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from rest_framework.decorators import action
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
+from rest_framework.permissions import IsAuthenticated, AllowAny
+
+from filemanager.serializers import FileSerializer
+from filemanager.models import File, Folder
+
+from cms_generator.settings import PERSONAL_ROOT
+
+
+class FileAccessView(APIView):
+    """
+    This view allows authenticated users to view the files.
+
+    The files can be viewed based on two conditions:
+    1. The file belongs to the user
+    2. The file is public
+    """
+
+    def get(self, request, format=None):
+        path = request.path
+        url = path.replace(BASE_PROTECTED_URL, '', 1)
+        pk_chars = re.search(r'^\d+', url)
+        pk = None
+        if pk_chars:
+            pk = int(pk_chars.group())
+        person = request.person
+        if FileManager.objects.filter(logo=url).exists():
+            response = HttpResponse(status=200)
+            response['Content-Type'] = ''
+            response['X-Accel-Redirect'] = '/personal/{}'.format(url)
+            return response
+        if File.objects.filter(upload=url).exists():
+            file_object = File.objects.get(upload=url)
+            isShared = is_file_shared(person, file_object)
+            if (file_object.belongs_to() == person) or isShared:
+                response = HttpResponse(status=200)
+                response['Content-Type'] = ''
+                response['X-Accel-Redirect'] = '/external/{}'.format(url)
+                return response
+        if File.objects.filter(pk=pk).exists():
+            file_object = File.objects.get(pk=pk)
+            isShared = is_file_shared(person, file_object)
+            if (file_object.belongs_to() == person) or isShared:
+                response = HttpResponse(status=200)
+                response['Content-Type'] = ''
+                response['X-Accel-Redirect'] = '/external/{}'.format(
+                    file_object.upload.name)
+                return response
+
+        response = HttpResponse(status=404)
+        return response
+
+
+class FileView(viewsets.ModelViewSet):
+    """
+    This view allows a user to upload, edit and delete a file
+    """
+    serializer_class = FileSerializer
+    parser_classes = (FormParser, MultiPartParser, JSONParser)
+
+    permission_classes_by_action = {
+        # 'destroy': [HasFileOwnerPermission],
+        'default': [IsAuthenticated],
+    }
+
+    def get_permissions(self):
+        try:
+            return [permission() for permission in self.permission_classes_by_action[self.action]]
+        except KeyError as e:
+            return [permission() for permission in self.permission_classes_by_action['default']]
+
+    def get_queryset(self):
+        person = self.request.user
+        queryset = File.objects.all()
+        return queryset
+
+    def create(self, request, *args, **kwargs):
+        data = request.data
+        try:
+            folder = Folder.objects.get(pk=int(data.get('folder')))
+            parent_folder = folder
+        except Folder.DoesNotExist:
+            return HttpResponse('parent folder doesnot found', status=status.HTTP_400_BAD_REQUEST)
+        self.check_object_permissions(self.request, parent_folder)
+
+        new_file = File.objects.create(upload=data.get('upload'),
+                                       file_name=data.get('file_name'),
+                                       folder=parent_folder,
+                                       )
+        serializer = self.get_serializer(new_file)
+        headers = self.get_success_headers(serializer.data)
+        return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
+
+    @action(methods=['post'], detail=True, url_name='copy_file', url_path='copy_file')
+    def copy(self, request, pk):
+        pass
+
+    @action(methods=['post'], detail=True, url_name='move_file', url_path='move_file')
+    def move(self, request, pk):
+        pass
+
+    @action(methods=['post'], detail=True, url_name='rename_file', url_path='rename_file')
+    def rename(self, request, pk):
+        data = dict(request.data)
+        new_name = data.get('new_name', None)
+        if new_name:
+            new_name = new_name[0]
+        file = File.objects.get(pk=pk)
+        old_name = file.file_name
+        if old_name and new_name and old_name != new_name:
+            folder_path = str(file.folder.get_path())
+            path = file.upload.path
+            updated_filename = new_name
+            # Full path to the file
+            initial_destination = os.path.join(
+                PERSONAL_ROOT,
+                file.upload.path
+            )
+            final_destination = os.path.join(
+                PERSONAL_ROOT,
+                folder_path,
+                updated_filename,
+            )
+            upload_name = os.path.join(
+                folder_path,
+                updated_filename
+            )
+            os.rename(initial_destination, final_destination)
+            file.upload.name = str(upload_name)
+            file.file_name = new_name
+            file.save()
+
+        return Response(status=status.HTTP_200_OK)
