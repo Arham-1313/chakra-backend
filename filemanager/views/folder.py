@@ -37,7 +37,7 @@ class FolderViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'])
     def get_root_folders(self, request):
         person = self.request.user
-        folders = person.folders.all()
+        folders = person.folders.all().filter(parent=None)
         serializer = RootFolderSerializer(
             folders, many=True
         )

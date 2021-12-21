@@ -37,7 +37,7 @@ class FolderSerializer(serializers.ModelSerializer):
         return application
 
 
-class RootFolderSerializer(serializers.Serializer):
+class RootFolderSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Folder

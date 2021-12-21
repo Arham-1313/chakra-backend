@@ -20,6 +20,8 @@ network_storage = FileSystemStorage(
     base_url=BASE_PROTECTED_URL,
 )
 
+# To Do: update upload.path of file when parent folder name or path changes.
+
 class File(Model):
     """
     This Model holds information about a file
