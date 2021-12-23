@@ -1,3 +1,5 @@
+import os
+
 from django.http import HttpResponse
 
 from rest_framework import viewsets
@@ -8,6 +10,9 @@ from rest_framework.permissions import IsAuthenticated
 
 from filemanager.serializers import FolderSerializer, SubFolderSerializer, RootFolderSerializer
 from filemanager.models import Folder
+
+from cms_generator.settings import PERSONAL_ROOT
+
 
 class FolderViewSet(viewsets.ModelViewSet):
     """
@@ -60,12 +65,92 @@ class FolderViewSet(viewsets.ModelViewSet):
 
     @action(methods=['post'], detail=True, url_name='copy_folder', url_path='copy_folder')
     def copy(self, request, pk):
-        pass
+        data = request.data
+        destination_id = int(data.get('destination', None))
+        try:
+            folder = Folder.objects.get(pk=pk)
+        except Folder.DoesNotExist:
+            return HttpResponse('Folder doesnot found', status=status.HTTP_400_BAD_REQUEST)
 
+        try:
+            destination = Folder.objects.get(pk=destination_id)
+        except Folder.DoesNotExist:
+            return HttpResponse('destination folder doesnot found', status=status.HTTP_400_BAD_REQUEST)
+
+        folder_path = folder.get_path()
+        folder_name = file.folder_name
+        initial_destination_path = os.path.join(
+            PERSONAL_ROOT, folder_path)
+        final_destination_path = os.path.join(PERSONAL_ROOT, destination.get_path(),
+                                              folder_name)
+        upload_name = os.path.join(folder_path,
+                                   folder_name)
+        if not network_storage.exists(final_destination_path):
+            shutil.copy(initial_destination_path, final_destination_path)
+
+            # Do make models of all the copied files and folder.
+            return Response(status=status.HTTP_200_OK)
+        else:
+            return HttpResponse('Folder with same name already exists', status=status.HTTP_400_BAD_REQUEST)
     @action(methods=['post'], detail=True, url_name='move_folder', url_path='move_folder')
     def move(self, request, pk):
-        pass
+        data = request.data
+        destination_id = int(data.get('destination', None))
+        try:
+            folder = Folder.objects.get(pk=pk)
+        except Folder.DoesNotExist:
+            return HttpResponse('folder doesnot found', status=status.HTTP_400_BAD_REQUEST)
+        try:
+            destination = Folder.objects.get(pk=destination_id)
+        except Folder.DoesNotExist:
+            return HttpResponse('destination folder doesnot found', status=status.HTTP_400_BAD_REQUEST)
+
+        folder_name = folder.folder_name
+        initial_destination_path = os.path.join(
+            PERSONAL_ROOT, folder.get_path())
+        final_destination_path = os.path.join(PERSONAL_ROOT,
+                                              destination.get_path(),
+                                              folder_name)
+        if not os.path.exists(final_destination_path):
+            os.rename(initial_destination_path, final_destination_path)
+            folder.parent = destination
+            folder.save()
+            return Response(status=status.HTTP_200_OK)
+        else:
+            return HttpResponse('Folder with same name already exists', status=status.HTTP_400_BAD_REQUEST)
 
     @action(methods=['post'], detail=True, url_name='rename_folder', url_path='rename_folder')
     def rename(self, request, pk):
-        pass
+        data = dict(request.data)
+        new_name = data.get('new_name', None)
+        if new_name:
+            new_name = new_name[0]
+        folder = Folder.objects.get(pk=pk)
+        old_name = folder.folder_name
+
+        if old_name and new_name and old_name != new_name:
+            folder_path = str(folder.get_path())
+            if folder.parent:
+                parent_folder_path = folder.parent.get_path()
+            else:
+                parent_folder_path = ""
+            updated_foldername = new_name
+
+            initial_destination = os.path.join(
+                PERSONAL_ROOT,
+                folder_path
+            )
+            final_destination = os.path.join(
+                PERSONAL_ROOT,
+                parent_folder_path,
+                updated_foldername,
+            )
+            if not os.path.exists(final_destination):
+                os.rename(initial_destination, final_destination)
+                folder.folder_name = new_name
+                folder.save()
+                return Response(status=status.HTTP_200_OK)
+            else:
+                return HttpResponse('Folder with same name already exists', status=status.HTTP_400_BAD_REQUEST)
+        else:
+            return HttpResponse('New name should be different than old name', status=status.HTTP_400_BAD_REQUEST)

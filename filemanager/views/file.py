@@ -1,5 +1,6 @@
 import os
 import re
+import shutil
 from django.http import HttpResponse
 from django.conf import settings
 
@@ -12,7 +13,7 @@ from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.permissions import IsAuthenticated, AllowAny
 
 from filemanager.serializers import FileSerializer
-from filemanager.models import File, Folder
+from filemanager.models import File, Folder, network_storage
 
 from cms_generator.settings import PERSONAL_ROOT
 
@@ -103,11 +104,62 @@ class FileView(viewsets.ModelViewSet):
 
     @action(methods=['post'], detail=True, url_name='copy_file', url_path='copy_file')
     def copy(self, request, pk):
-        pass
+        data = request.data
+        destination = int(data.get('destination', None))
+        try:
+            file = File.objects.get(pk=pk)
+        except File.DoesNotExist:
+            return HttpResponse('file doesnot found', status=status.HTTP_400_BAD_REQUEST)
+        try:
+            folder = Folder.objects.get(pk=destination)
+        except Folder.DoesNotExist:
+            return HttpResponse('destination folder doesnot found', status=status.HTTP_400_BAD_REQUEST)
+
+        folder_path = folder.get_path()
+        file_name = file.file_name
+        initial_destination_path = os.path.join(
+            PERSONAL_ROOT, file.upload.path)
+        final_destination_path = os.path.join(PERSONAL_ROOT, folder_path,
+                                              file_name)
+        upload_name = os.path.join(folder_path,
+                                   file_name)
+        if not network_storage.exists(final_destination_path):
+            shutil.copy(initial_destination_path, final_destination_path)
+            new_file = File(file_name=file_name, folder=folder)
+            new_file.upload.name = str(upload_name)
+            new_file.save()
+            pass
+        return Response(status=status.HTTP_200_OK)
 
     @action(methods=['post'], detail=True, url_name='move_file', url_path='move_file')
     def move(self, request, pk):
-        pass
+        data = request.data
+        destination = int(data.get('destination', None))
+        try:
+            file = File.objects.get(pk=pk)
+        except File.DoesNotExist:
+            return HttpResponse('file doesnot found', status=status.HTTP_400_BAD_REQUEST)
+        try:
+            folder = Folder.objects.get(pk=destination)
+        except Folder.DoesNotExist:
+            return HttpResponse('destination folder doesnot found', status=status.HTTP_400_BAD_REQUEST)
+
+        folder_path = folder.get_path()
+        file_name = file.file_name
+        initial_destination_path = os.path.join(
+            PERSONAL_ROOT, file.upload.path)
+        final_destination_path = os.path.join(PERSONAL_ROOT,
+                                              folder_path,
+                                              file_name)
+        upload_name = os.path.join(folder_path, file_name)
+        if not os.path.exists(final_destination_path):
+            os.rename(initial_destination_path, final_destination_path)
+
+        file.folder = folder
+        file.upload.name = str(upload_name)
+        file.save()
+
+        return Response(status=status.HTTP_200_OK)
 
     @action(methods=['post'], detail=True, url_name='rename_file', url_path='rename_file')
     def rename(self, request, pk):
