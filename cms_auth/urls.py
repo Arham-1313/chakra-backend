@@ -8,7 +8,7 @@ router.register(r'xml_pages', XMLPageViewset, basename='pages')
 
 urlpatterns = [
     path('', include(router.urls)),
-    path('oauth_redirect/', LoginAPIView.as_view(), name='oauth_redirect'),
+    path('oauth_redirect', LoginAPIView.as_view(), name='oauth_redirect'),
     path('check_login', check_login, name='checkLogin'),
     path('preview/', PreviewDraftPageView.as_view(), name='preview'),
     path('publish_page/', PublishPageView.as_view(), name='publish_page'),

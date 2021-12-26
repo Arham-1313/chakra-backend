@@ -21,7 +21,9 @@ class LoginAPIView(APIView):
         if request.user.is_authenticated:
             return Response({'user': request.user.username}, status=status.HTTP_200_OK)
         code = request.GET.get('code')
+        # print(code)
         user = exchange_code(code)
+        # print(code, user)
         if user is not None:
             user_ = CheckUser().authenticate(request=request, user_json=user)
             login(request, user_, backend='django.contrib.auth.backends.ModelBackend')
