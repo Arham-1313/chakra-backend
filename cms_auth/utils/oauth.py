@@ -1,14 +1,14 @@
 import requests
-from rest_framework import status
+import json
 from cms_auth.utils.auth_creds import CLIENT_ID, SECRET_TOKEN, GRANT_TYPE, REDIRECT_URI, SCOPE, AUTH_TOKEN_URL, AUTH_USER_DATA_URL
-
+from rest_framework import status
 
 def exchange_code(code: str):
-    """Utility function to fetch data of cms users from 
+    """
+    Utility function to fetch data of cms users from 
     omniport backend using oauth2.
 
     :param code: The code received when user is redirected 
-    from oauth login
 
     Returns:
         dict: user data
@@ -21,9 +21,11 @@ def exchange_code(code: str):
         "code": code,
         "scope": SCOPE
     }
+
     headers = {
         "Content-Type": "application/x-www-form-urlencoded"
     }
+    
     res = requests.post(AUTH_TOKEN_URL, data=data, headers=headers)
     credentials = res.json()
 

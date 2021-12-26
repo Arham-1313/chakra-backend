@@ -3,6 +3,15 @@ venv/
 env/
 .env/
 
+**/__pycache__
+*/migrations/__pycache__
+*/models/__pycache__
+*/utils/__pycache__
+*/views/__pycache__
+env/*
+site-packages/*
+pyvenv.cfg
+
 # Configurations
 __pycache__/
 pyvenv.cfg
