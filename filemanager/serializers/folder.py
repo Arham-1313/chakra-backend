@@ -24,18 +24,6 @@ class FolderSerializer(serializers.ModelSerializer):
         model = Folder
         fields = '__all__'
 
-    def create(self, validated_data):
-        """
-        Create a new Folder instance from the validated data, adding person
-        :param validated_data: the validated data passed to the serializer
-        :return: the newly-created Folder instance
-        """
-
-        user = self.context.get('request').user
-        application = super().create(validated_data)
-        application.person.add(user)
-        return application
-
 
 class RootFolderSerializer(serializers.ModelSerializer):
 

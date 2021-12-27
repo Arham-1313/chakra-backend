@@ -9,9 +9,13 @@ from django.core.files.storage import FileSystemStorage
 from django.conf import settings
 from django.db.models import Model
 from django.contrib.contenttypes.fields import GenericRelation
+from django.core.exceptions import ValidationError
+from django.utils.translation import gettext_lazy as _
 
 from cms_auth.models import CMSUser, Permission
 from cms_generator.settings import PERSONAL_ROOT
+
+
 class Folder(Model):
     """
     This model holds basic properties of a folder
@@ -21,7 +25,8 @@ class Folder(Model):
         max_length=255,
         blank=True,
     )
-    person = models.ManyToManyField(CMSUser, related_name='folders',through='cms_auth.Permission')
+    person = models.ManyToManyField(
+        CMSUser, related_name='folders', through='cms_auth.Permission')
     root = models.ForeignKey(
         'self',
         null=True,
@@ -51,9 +56,24 @@ class Folder(Model):
             return self.folder_name
         return os.path.join(self.parent.get_path(), self.folder_name)
 
+    def clean(self):
+        path = os.path.join(settings.PERSONAL_ROOT, self.get_path())
+        print(path)
+        print(self.get_path())
+        print(self)
+        if os.path.exists(path):
+            raise ValidationError(_('folder with same name already exists'))
+        else:
+            os.mkdir(path)
 
-
-    
+    def save(self, *args, **kwargs):
+        if kwargs.get('overide') is None:
+            self.clean()
+            super(Folder, self).save(*args, **kwargs)
+        else:
+            kwargs.pop('overide', None)
+            super(Folder, self).save(*args, **kwargs)
+            
 
 
 def remove_folder(sender, instance, **kwargs):

@@ -1,4 +1,5 @@
 import os
+import shutil
 
 from django.http import HttpResponse
 
@@ -9,7 +10,9 @@ from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 
 from filemanager.serializers import FolderSerializer, SubFolderSerializer, RootFolderSerializer
-from filemanager.models import Folder
+from filemanager.models import Folder, network_storage
+from filemanager.utils.file import create_file
+from filemanager.utils.folder import create_folder
 
 from cms_generator.settings import PERSONAL_ROOT
 
@@ -38,6 +41,17 @@ class FolderViewSet(viewsets.ModelViewSet):
         # person = self.request.user
         queryset = Folder.objects.all()
         return queryset
+
+    def create(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        folder = Folder(**serializer.validated_data)
+        folder.save()
+        user = request.user
+        folder.person.add(user)
+        res = SubFolderSerializer(folder)
+
+        return Response(res.data, status=status.HTTP_201_CREATED)
 
     @action(detail=False, methods=['get'])
     def get_root_folders(self, request):
@@ -78,7 +92,7 @@ class FolderViewSet(viewsets.ModelViewSet):
             return HttpResponse('destination folder doesnot found', status=status.HTTP_400_BAD_REQUEST)
 
         folder_path = folder.get_path()
-        folder_name = file.folder_name
+        folder_name = folder.folder_name
         initial_destination_path = os.path.join(
             PERSONAL_ROOT, folder_path)
         final_destination_path = os.path.join(PERSONAL_ROOT, destination.get_path(),
@@ -87,11 +101,26 @@ class FolderViewSet(viewsets.ModelViewSet):
                                    folder_name)
         if not network_storage.exists(final_destination_path):
             shutil.copy(initial_destination_path, final_destination_path)
-
-            # Do make models of all the copied files and folder.
+            create_folder(destination, folder_name)
+            create_folders_recursively()
             return Response(status=status.HTTP_200_OK)
         else:
             return HttpResponse('Folder with same name already exists', status=status.HTTP_400_BAD_REQUEST)
+
+    def create_folders_recursively(parent_folder):
+        parent_folder_path = os.path.join(
+            network_storage, parent_folder.get_path())
+
+        folder_batch = []
+        for (dirpath, dirnames, filenames) in os.walk(parent_folder_path):
+            create_file(parent_folder, file_names)
+            new_folder = create_folder(parent_folder, dirnames)
+            folder_batch.append(new_folder)
+            break
+
+        for folder in folder_batch:
+            create_folders_recursively(folder)
+
     @action(methods=['post'], detail=True, url_name='move_folder', url_path='move_folder')
     def move(self, request, pk):
         data = request.data
@@ -148,8 +177,9 @@ class FolderViewSet(viewsets.ModelViewSet):
             if not os.path.exists(final_destination):
                 os.rename(initial_destination, final_destination)
                 folder.folder_name = new_name
-                folder.save()
-                return Response(status=status.HTTP_200_OK)
+                folder.save(overide=True)
+                serializer = self.get_serializer(folder)
+                return Response(serializer.data, status=status.HTTP_200_OK)
             else:
                 return HttpResponse('Folder with same name already exists', status=status.HTTP_400_BAD_REQUEST)
         else:

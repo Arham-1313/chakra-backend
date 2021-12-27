@@ -14,6 +14,7 @@ from rest_framework.permissions import IsAuthenticated, AllowAny
 
 from filemanager.serializers import FileSerializer
 from filemanager.models import File, Folder, network_storage
+from filemanager.utils.file import create_file
 
 from cms_generator.settings import PERSONAL_ROOT
 
@@ -34,7 +35,7 @@ class FileAccessView(APIView):
         pk = None
         if pk_chars:
             pk = int(pk_chars.group())
-        person = request.person
+        person = request.user
         if FileManager.objects.filter(logo=url).exists():
             response = HttpResponse(status=200)
             response['Content-Type'] = ''
@@ -93,11 +94,11 @@ class FileView(viewsets.ModelViewSet):
         except Folder.DoesNotExist:
             return HttpResponse('parent folder doesnot found', status=status.HTTP_400_BAD_REQUEST)
         self.check_object_permissions(self.request, parent_folder)
-
         new_file = File.objects.create(upload=data.get('upload'),
                                        file_name=data.get('file_name'),
                                        folder=parent_folder,
                                        )
+
         serializer = self.get_serializer(new_file)
         headers = self.get_success_headers(serializer.data)
         return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
@@ -118,17 +119,12 @@ class FileView(viewsets.ModelViewSet):
         folder_path = folder.get_path()
         file_name = file.file_name
         initial_destination_path = os.path.join(
-            PERSONAL_ROOT, file.upload.path)
+            PERSONAL_ROOT, file.path)
         final_destination_path = os.path.join(PERSONAL_ROOT, folder_path,
                                               file_name)
-        upload_name = os.path.join(folder_path,
-                                   file_name)
         if not network_storage.exists(final_destination_path):
             shutil.copy(initial_destination_path, final_destination_path)
-            new_file = File(file_name=file_name, folder=folder)
-            new_file.upload.name = str(upload_name)
-            new_file.save()
-            pass
+            create_file(folder, file_name)
         return Response(status=status.HTTP_200_OK)
 
     @action(methods=['post'], detail=True, url_name='move_file', url_path='move_file')
@@ -146,8 +142,7 @@ class FileView(viewsets.ModelViewSet):
 
         folder_path = folder.get_path()
         file_name = file.file_name
-        initial_destination_path = os.path.join(
-            PERSONAL_ROOT, file.upload.path)
+        initial_destination_path = file.path
         final_destination_path = os.path.join(PERSONAL_ROOT,
                                               folder_path,
                                               file_name)
@@ -171,13 +166,9 @@ class FileView(viewsets.ModelViewSet):
         old_name = file.file_name
         if old_name and new_name and old_name != new_name:
             folder_path = str(file.folder.get_path())
-            path = file.upload.path
+            path = file.path
             updated_filename = new_name
-            # Full path to the file
-            initial_destination = os.path.join(
-                PERSONAL_ROOT,
-                file.upload.path
-            )
+            initial_destination = file.path
             final_destination = os.path.join(
                 PERSONAL_ROOT,
                 folder_path,
@@ -190,6 +181,8 @@ class FileView(viewsets.ModelViewSet):
             os.rename(initial_destination, final_destination)
             file.upload.name = str(upload_name)
             file.file_name = new_name
-            file.save()
-
-        return Response(status=status.HTTP_200_OK)
+            file.save(overide=True)
+            serializer = self.get_serializer(file)
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        else:
+            return HttpResponse("a file with same name already exists", status=status.HTTP_400_BAD_REQUEST)

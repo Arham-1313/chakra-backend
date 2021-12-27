@@ -1,3 +1,5 @@
+from filemanager.utils.upload_to import UploadTo
+from filemanager.models.folder import Folder
 import os
 import uuid
 import shutil
@@ -9,11 +11,15 @@ from django.core.files.storage import FileSystemStorage
 from django.conf import settings
 from django.db.models import Model
 from django.contrib.contenttypes.fields import GenericRelation
+from django.core.exceptions import ValidationError
+from django.utils.translation import gettext_lazy as _
 
-BASE_PROTECTED_URL = '/api/cms_filemanager/media_files/'
 from filemanager.models.folder import Folder
 from filemanager.utils.upload_to import UploadTo
 from cms_auth.models import Permission
+
+
+BASE_PROTECTED_URL = '/api/cms_filemanager/media_files/'
 
 network_storage = FileSystemStorage(
     location=settings.PERSONAL_ROOT,
@@ -21,6 +27,7 @@ network_storage = FileSystemStorage(
 )
 
 # To Do: update upload.path of file when parent folder name or path changes.
+
 
 class File(Model):
     """
@@ -46,7 +53,7 @@ class File(Model):
 
     @property
     def path(self):
-        return self.upload.name
+        return os.path.join(settings.PERSONAL_ROOT, self.folder.get_path(), self.file_name)
 
     @property
     def file_url(self):
@@ -60,9 +67,21 @@ class File(Model):
         file_name = self.file_name
         return f'{file_name}'
 
+    def clean(self):
+        if os.path.exists(self.path):
+            raise ValidationError(_('file with same name already exists'))
+
+    def save(self, *args, **kwargs):
+        if kwargs.get('overide') is None:
+            self.clean()
+            super(File, self).save(*args, **kwargs)
+        else:
+            kwargs.pop('overide', None)
+            super(File, self).save(*args, **kwargs)
+
 
 def remove_file(sender, instance, **kwargs):
-    path = instance.upload.path
+    path = instance.path
     try:
         os.remove(path)
     except FileNotFoundError:

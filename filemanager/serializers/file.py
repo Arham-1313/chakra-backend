@@ -10,8 +10,6 @@ class FileSerializer(serializers.ModelSerializer):
     Serializer for File object
     """
 
-    path = serializers.ReadOnlyField()
-
     class Meta:
         model = File
         fields = '__all__'
