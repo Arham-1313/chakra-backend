@@ -8,9 +8,9 @@ from django.db import models
 from django.core.files.storage import FileSystemStorage
 from django.conf import settings
 from django.db.models import Model
+from django.contrib.contenttypes.fields import GenericRelation
 
-from cms_auth.models.user import CMSUser
-
+from cms_auth.models import CMSUser, Permission
 
 class AbstractFolder(Model):
     """
@@ -58,6 +58,8 @@ class Folder(AbstractFolder):
         related_name='folders',
         on_delete=models.CASCADE,
     )
+
+    permissions = GenericRelation(Permission, related_query_name='folders')
 
     def get_path(self):
         if self.parent == None:

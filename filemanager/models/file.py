@@ -8,11 +8,12 @@ from django.db import models
 from django.core.files.storage import FileSystemStorage
 from django.conf import settings
 from django.db.models import Model
+from django.contrib.contenttypes.fields import GenericRelation
 
 BASE_PROTECTED_URL = '/api/django_filemanager/media_files/'
 from filemanager.models.folder import Folder
 from filemanager.utils.upload_to import UploadTo
-
+from cms_auth.models import Permission
 
 class File(Model):
     """
@@ -32,6 +33,9 @@ class File(Model):
         related_name='files',
         on_delete=models.CASCADE,
     )
+    
+    permissions = GenericRelation(Permission, related_query_name='files')
+
     @property
     def path(self):
         return self.upload.name
