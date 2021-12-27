@@ -56,6 +56,10 @@ class File(Model):
         return os.path.join(settings.PERSONAL_ROOT, self.folder.get_path(), self.file_name)
 
     @property
+    def relative_path(self):
+        return os.path.join(self.folder.get_path(), self.file_name)
+
+    @property
     def file_url(self):
         return os.path.join(BASE_PROTECTED_URL, self.upload.name)
 

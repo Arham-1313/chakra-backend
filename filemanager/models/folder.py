@@ -43,6 +43,7 @@ class Folder(Model):
     )
 
     permissions = GenericRelation(Permission, related_query_name='folders')
+
     def __str__(self):
         """
         Return the string representation of the model
@@ -56,11 +57,16 @@ class Folder(Model):
             return self.folder_name
         return os.path.join(self.parent.get_path(), self.folder_name)
 
+    @property
+    def relative_path(self):
+        return os.path.join(self.get_path())
+
+    @property
+    def path(self):
+        return os.path.join(settings.PERSONAL_ROOT, self.get_path())
+
     def clean(self):
         path = os.path.join(settings.PERSONAL_ROOT, self.get_path())
-        print(path)
-        print(self.get_path())
-        print(self)
         if os.path.exists(path):
             raise ValidationError(_('folder with same name already exists'))
         else:
@@ -73,7 +79,6 @@ class Folder(Model):
         else:
             kwargs.pop('overide', None)
             super(Folder, self).save(*args, **kwargs)
-            
 
 
 def remove_folder(sender, instance, **kwargs):
