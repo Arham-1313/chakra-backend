@@ -3,6 +3,7 @@ import json
 from cms_auth.utils.auth_creds import CLIENT_ID, SECRET_TOKEN, GRANT_TYPE, REDIRECT_URI, SCOPE, AUTH_TOKEN_URL, AUTH_USER_DATA_URL
 from rest_framework import status
 
+
 def exchange_code(code: str):
     """
     Utility function to fetch data of cms users from 
@@ -25,12 +26,12 @@ def exchange_code(code: str):
     headers = {
         "Content-Type": "application/x-www-form-urlencoded"
     }
-    
+
     res = requests.post(AUTH_TOKEN_URL, data=data, headers=headers)
     credentials = res.json()
 
-    if "error" in credentials.keys():
-        return None
+    if credentials.get("error") == None:
+        return (None, credentials)
 
     access_token = credentials["access_token"]
     params = {
@@ -38,5 +39,5 @@ def exchange_code(code: str):
     }
     res = requests.get(AUTH_USER_DATA_URL, headers=params)
     if res.status_code == status.HTTP_200_OK:
-        return res.json()
-    return None
+        return (res.json(), "success")
+    return (None, res.json())

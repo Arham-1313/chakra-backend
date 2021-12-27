@@ -1,5 +1,9 @@
-CLIENT_ID = "tQnSkUzaiY5UVy0vnLz8C1JPtwG2YsDKN8rT26aB"
-SECRET_TOKEN = "***REMOVED***"
+import environ
+env = environ.Env()
+environ.Env.read_env()
+
+CLIENT_ID = env('CLIENT_ID')
+SECRET_TOKEN = env('SECRET_TOKEN')
 
 AUTH_TOKEN_URL = "https://stage.channeli.in/open_auth/token/"
 AUTH_USER_DATA_URL = "https://stage.channeli.in/open_auth/get_user_data/"

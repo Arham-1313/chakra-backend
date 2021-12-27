@@ -1,16 +1,12 @@
 # Python virtual environments
-venv/
-env/
 .env/
-
-**/__pycache__
+*/utils/.env
 */migrations/__pycache__
 */models/__pycache__
 */utils/__pycache__
 */views/__pycache__
 env/*
 site-packages/*
-pyvenv.cfg
 
 # Configurations
 __pycache__/
