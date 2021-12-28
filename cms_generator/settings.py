@@ -170,4 +170,7 @@ SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = True
 CORS_EXPOSE_HEADERS = ["Content-Type", "X-CSRFToken"]
 CORS_ALLOW_CREDENTIALS = True
+
+# Filemanager global variables
 PERSONAL_ROOT = os.path.join(BASE_DIR,'media')
+BASE_PROTECTED_URL = '/api/cms_filemanager/media_files/'

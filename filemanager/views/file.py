@@ -4,10 +4,9 @@ import shutil
 from django.http import HttpResponse
 from django.conf import settings
 
-from rest_framework import viewsets
+from rest_framework import status, exceptions, viewsets
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.permissions import IsAuthenticated, AllowAny
@@ -18,7 +17,7 @@ from filemanager.utils.file import create_file
 from filemanager.permissions.file import HasFileOwnerPermission
 from filemanager.permissions.folder import HasFolderOwnerPermission
 
-from cms_generator.settings import PERSONAL_ROOT
+from cms_generator.settings import PERSONAL_ROOT, BASE_PROTECTED_URL
 
 # Below method will be working in production version when nginx will serve.
 # ToDo: Make the method work in django development mode also.
@@ -85,7 +84,6 @@ class FileView(viewsets.ModelViewSet):
             return [permission() for permission in self.permission_classes_by_action['default']]
 
     def get_queryset(self):
-        person = self.request.user
         queryset = File.objects.all()
         return queryset
 
@@ -106,6 +104,14 @@ class FileView(viewsets.ModelViewSet):
         headers = self.get_success_headers(serializer.data)
         return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
 
+    def check_permission(self, permission, obj):
+        if not permission.has_object_permission(self.request, self, obj):
+            message = getattr(permission, 'message', None)
+            code = getattr(permission, 'code', None)
+            if self.request.authenticators and not self.request.successful_authenticator:
+                raise exceptions.NotAuthenticated()
+                raise exceptions.PermissionDenied(detail=message, code=code)
+
     @action(methods=['post'], detail=True, url_name='copy_file', url_path='copy_file')
     def copy(self, request, pk):
         data = request.data
@@ -119,7 +125,7 @@ class FileView(viewsets.ModelViewSet):
             folder = Folder.objects.get(pk=destination)
         except Folder.DoesNotExist:
             return HttpResponse('destination folder doesnot found', status=status.HTTP_400_BAD_REQUEST)
-
+        self.check_permission(HasFolderOwnerPermission, folder)
         folder_path = folder.get_path()
         file_name = file.file_name
         initial_destination_path = os.path.join(
@@ -129,22 +135,25 @@ class FileView(viewsets.ModelViewSet):
         if not network_storage.exists(final_destination_path):
             shutil.copy(initial_destination_path, final_destination_path)
             create_file(folder, file_name)
-        return Response(status=status.HTTP_200_OK)
+            return Response(status=status.HTTP_200_OK)
+        else:
+            return HttpResponse("a file with same name already exists", status=status.HTTP_400_BAD_REQUEST)
 
     @action(methods=['post'], detail=True, url_name='move_file', url_path='move_file')
     def move(self, request, pk):
         data = request.data
-        destination = int(data.get('destination', None))
+        destination_id = int(data.get('destination', None))
         try:
             file = File.objects.get(pk=pk)
         except File.DoesNotExist:
             return HttpResponse('file doesnot found', status=status.HTTP_400_BAD_REQUEST)
+        self.check_object_permissions(request, file)
         try:
-            folder = Folder.objects.get(pk=destination)
+            destination = Folder.objects.get(pk=destination_id)
         except Folder.DoesNotExist:
             return HttpResponse('destination folder doesnot found', status=status.HTTP_400_BAD_REQUEST)
-
-        folder_path = folder.get_path()
+        self.check_permission(HasFolderOwnerPermission, destination)
+        folder_path = destination.get_path()
         file_name = file.file_name
         initial_destination_path = file.path
         final_destination_path = os.path.join(PERSONAL_ROOT,
@@ -153,12 +162,12 @@ class FileView(viewsets.ModelViewSet):
         upload_name = os.path.join(folder_path, file_name)
         if not os.path.exists(final_destination_path):
             os.rename(initial_destination_path, final_destination_path)
-
-        file.folder = folder
-        file.upload.name = str(upload_name)
-        file.save()
-
-        return Response(status=status.HTTP_200_OK)
+            file.folder = destination
+            file.upload.name = str(upload_name)
+            file.save(overide=True)
+            return Response(status=status.HTTP_200_OK)
+        else:
+            return HttpResponse("a file with same name already exists", status=status.HTTP_400_BAD_REQUEST)
 
     @action(methods=['post'], detail=True, url_name='rename_file', url_path='rename_file')
     def rename(self, request, pk):
@@ -170,7 +179,7 @@ class FileView(viewsets.ModelViewSet):
             file = File.objects.get(pk=pk)
         except File.DoesNotExist:
             return HttpResponse("File doesnot found", status=status.HTTP_400_BAD_REQUEST)
-        self.check_object_permissions(self.request, file)
+        self.check_object_permissions(request, file)
         old_name = file.file_name
         if old_name and new_name and old_name != new_name:
             folder_path = str(file.folder.get_path())

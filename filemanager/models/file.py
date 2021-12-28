@@ -14,10 +14,10 @@ from django.utils.translation import gettext_lazy as _
 
 from filemanager.models.folder import Folder
 from filemanager.utils.upload_to import UploadTo
+
 from cms_auth.models import Permission
+from cms_generator.settings import BASE_PROTECTED_URL
 
-
-BASE_PROTECTED_URL = '/api/cms_filemanager/media_files/'
 
 network_storage = FileSystemStorage(
     location=settings.PERSONAL_ROOT,

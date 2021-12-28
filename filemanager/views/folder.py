@@ -4,7 +4,7 @@ import shutil
 from django.http import HttpResponse
 
 from rest_framework.response import Response
-from rest_framework import status, exceptions, viewsets
+from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 
@@ -35,14 +35,6 @@ class FolderViewSet(viewsets.ModelViewSet):
         'move': [HasFolderOwnerPermission],
         'rename': [HasFolderOwnerPermission],
     }
-
-    def check_permission(permission, obj):
-        if not permission.has_object_permission(self.request, self, obj):
-            message = getattr(permission, 'message', None)
-            code = getattr(permission, 'code', None)
-            if self.request.authenticators and not self.request.successful_authenticator:
-                raise exceptions.NotAuthenticated()
-                raise exceptions.PermissionDenied(detail=message, code=code)
 
     def get_permissions(self):
         try:
@@ -102,7 +94,7 @@ class FolderViewSet(viewsets.ModelViewSet):
             destination = Folder.objects.get(pk=destination_id)
         except Folder.DoesNotExist:
             return HttpResponse('destination folder doesnot found', status=status.HTTP_400_BAD_REQUEST)
-        self.check_permission(HasFolderOwnerPermission, destination)
+        self.check_object_permissions(request, destination)
         folder_path = folder.get_path()
         folder_name = folder.folder_name
         initial_destination_path = os.path.join(
@@ -146,9 +138,7 @@ class FolderViewSet(viewsets.ModelViewSet):
             destination = Folder.objects.get(pk=destination_id)
         except Folder.DoesNotExist:
             return HttpResponse('destination folder doesnot found', status=status.HTTP_400_BAD_REQUEST)
-
-        self.check_permission(HasFolderOwnerPermission, destination)
-
+        self.check_object_permissions(request, destination)
         folder_name = folder.folder_name
         initial_destination_path = os.path.join(
             PERSONAL_ROOT, folder.get_path())
@@ -158,7 +148,7 @@ class FolderViewSet(viewsets.ModelViewSet):
         if not os.path.exists(final_destination_path):
             os.rename(initial_destination_path, final_destination_path)
             folder.parent = destination
-            folder.save()
+            folder.save(overide=True)
             return Response(status=status.HTTP_200_OK)
         else:
             return HttpResponse('Folder with same name already exists', status=status.HTTP_400_BAD_REQUEST)

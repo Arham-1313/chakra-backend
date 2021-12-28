@@ -13,6 +13,7 @@ from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 
 from cms_auth.models import Permission
+
 from cms_generator.settings import PERSONAL_ROOT
 
 
@@ -23,7 +24,6 @@ class Folder(Model):
 
     folder_name = models.CharField(
         max_length=255,
-        blank=True,
     )
     parent = models.ForeignKey(
         'self',
