@@ -1,5 +1,7 @@
 from lxml import etree as ET
 
+id = 0
+
 
 def xml_to_json(xml_element: ET._Element):
     """Converts an xml element to corresponding JSON dict
@@ -10,13 +12,18 @@ def xml_to_json(xml_element: ET._Element):
     Returns:
         dict: JSON object parsed
     """
+    global id
     component = {}
     component['label'] = xml_element.tag
     component['innerText'] = xml_element.text
+    if xml_element.text is None:
+        component['innerText'] = ''
+    component['id'] = id+1
     for key in xml_element.attrib:
         component[key] = xml_element.attrib.get(key)
     children = list()
     for child in xml_element:
+        id += 1
         children.append(xml_to_json(child))
     if(len(children) != 0):
         component['children'] = children
@@ -32,5 +39,8 @@ def json_from_file(path: str):
     Returns:
         dict: JSON object conversion
     """
+    global id
+    id = 0
     xml_element = ET.parse(path).getroot()
-    return xml_to_json(xml_element)
+    json_data = xml_to_json(xml_element)
+    return json_data, id+1

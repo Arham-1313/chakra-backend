@@ -44,7 +44,7 @@ def json_to_xml(data: dict):
         raise("Label none of an element!")
     root = ET.Element(label)
     for key in data.keys():
-        if key in ['children', 'label', 'innerText']:
+        if key in ['children', 'label', 'innerText', 'id']:
             continue
         root.set(key, data.get(key, None))
 
