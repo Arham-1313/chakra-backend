@@ -42,7 +42,7 @@ class FileAccessView(APIView):
         person = request.user
 
         if File.objects.filter(relative_path=url).exists():
-            file_object = File.objects.get(upload=url)
+            file_object = File.objects.get(relative_path=url)
             if (file_object.belongs_to() == person):
                 response = HttpResponse(status=200)
                 response['Content-Type'] = ''
