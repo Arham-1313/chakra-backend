@@ -122,7 +122,7 @@ class XMLPageViewset(viewsets.ModelViewSet):
             }
         }
 
-        Save the XML for the Draft Page 
+        Save the XML for the Draft Page
         """
 
         try:
@@ -137,7 +137,7 @@ class XMLPageViewset(viewsets.ModelViewSet):
             return Response({"msg": "Missing parameter page_data"}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
-            write_xml(json.loads(page_data), f"{xml_page_obj.path}.draft")
+            write_xml(page_data, f"{xml_page_obj.path}.draft")
         except Exception as e:
             return Response({"msg": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -147,7 +147,13 @@ class XMLPageViewset(viewsets.ModelViewSet):
             action=MODIFIED
         )
 
-        return Response({"msg": "XMLPage updated"}, status=status.HTTP_200_OK)
+        json_data, id = json_from_file(f"{xml_page_obj.path}.draft")
+        return Response(
+            data={
+                "json": json_data,
+                'body_id': json_data['children'][1]['id'],
+                'max_id': id},
+            status=status.HTTP_200_OK)
 
     def destroy(self, request, pk):
         try:

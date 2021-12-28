@@ -18,7 +18,7 @@ def xml_to_json(xml_element: ET._Element):
     component['innerText'] = xml_element.text
     if xml_element.text is None:
         component['innerText'] = ''
-    component['id'] = id+1
+    component['id'] = str(id+1)
     for key in xml_element.attrib:
         component[key] = xml_element.attrib.get(key)
     children = list()
