@@ -18,5 +18,6 @@ from django.urls import path, include
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('cms_auth/', include('cms_auth.urls'))
+    path('cms_auth/', include('cms_auth.urls')),
+    path('generator/', include('generator.urls'))
 ]

@@ -41,24 +41,29 @@ class ImageView(APIView):
         xml_node = str(Path(xml_page_obj.path).parent.as_posix())
         xml_node_images = xml_node + "/assets/"
 
-        images_dict = {}
+        images_list = list()
 
         for image in os.listdir(xml_node_images):
             if(image.startswith(sha256(xml_page_pk.encode('utf-8')).hexdigest())):
+                name = image.split('_')[1]
                 source = os.path.join(xml_node_images, image)
                 if os.path.isfile(source):
-                    images_dict.update({image: source})
+                    images_list.append(
+                        {'value': os.path.join("/assets/", image), 'key': name, 'label': name})
         if xml_page_obj.page:
             html_path = xml_page_obj.page.path
             html_node = str(Path(html_path).parent.as_posix())
             html_node_images = html_node + "/assets/"
+
             for image in os.listdir(html_node_images):
                 if(image.startswith(sha256(xml_page_pk.encode('utf-8')).hexdigest())):
-                    source = os.path.join(html_node_images, image)
-                    if os.path.isfile(source):
-                        images_dict.update({image: source})
+                    name = image.split('_')[1]
+                    source = os.path.join(xml_node_images, image)
 
-        return Response({"images": images_dict}, status=status.HTTP_200_OK)
+                    if os.path.isfile(source):
+                        images_list.append(
+                            {'value': os.path.join("/assets/", image), 'key': name, 'label': name})
+        return Response(data={"images": images_list}, status=status.HTTP_200_OK)
 
     def post(self, request, format=None):
         """
