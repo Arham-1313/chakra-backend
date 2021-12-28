@@ -1,7 +1,7 @@
 from django.db import models
-from cms_auth.models import XMLPage, CMSUser
+from cms_auth.models import CMSUser
 from cms_auth.constants import ACTIONS
-
+from generator.models import XMLPage
 
 class EditLog(models.Model):
     """
