@@ -7,7 +7,6 @@ from cms_auth.utils.validators import FOLDER_FILE_REGEX
 
 from cms_auth.models.user import CMSUser
 from cms_auth.constants import USER_ROLES
-from filemanager.models import Folder
 
 class Permission(models.Model):
     """

@@ -1,5 +1,3 @@
-from filemanager.utils.upload_to import UploadTo
-from filemanager.models.folder import Folder
 import os
 import uuid
 import shutil
@@ -66,7 +64,6 @@ class File(Model):
     def __str__(self):
         """
         Return the string representation of the model
-        :return: the string representation of the model
         """
         file_name = self.file_name
         return f'{file_name}'

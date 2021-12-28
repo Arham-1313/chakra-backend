@@ -15,8 +15,13 @@ from rest_framework.permissions import IsAuthenticated, AllowAny
 from filemanager.serializers import FileSerializer
 from filemanager.models import File, Folder, network_storage
 from filemanager.utils.file import create_file
+from filemanager.permissions.file import HasFileOwnerPermission
+from filemanager.permissions.folder import HasFolderOwnerPermission
 
 from cms_generator.settings import PERSONAL_ROOT
+
+# Below method will be working in production version when nginx will serve.
+# ToDo: Make the method work in django development mode also.
 
 
 class FileAccessView(APIView):
@@ -36,27 +41,21 @@ class FileAccessView(APIView):
         if pk_chars:
             pk = int(pk_chars.group())
         person = request.user
-        if FileManager.objects.filter(logo=url).exists():
-            response = HttpResponse(status=200)
-            response['Content-Type'] = ''
-            response['X-Accel-Redirect'] = '/personal/{}'.format(url)
-            return response
-        if File.objects.filter(upload=url).exists():
+
+        if File.objects.filter(relative_path=url).exists():
             file_object = File.objects.get(upload=url)
-            isShared = is_file_shared(person, file_object)
-            if (file_object.belongs_to() == person) or isShared:
+            if (file_object.belongs_to() == person):
                 response = HttpResponse(status=200)
                 response['Content-Type'] = ''
                 response['X-Accel-Redirect'] = '/external/{}'.format(url)
                 return response
         if File.objects.filter(pk=pk).exists():
             file_object = File.objects.get(pk=pk)
-            isShared = is_file_shared(person, file_object)
-            if (file_object.belongs_to() == person) or isShared:
+            if (file_object.belongs_to() == person):
                 response = HttpResponse(status=200)
                 response['Content-Type'] = ''
                 response['X-Accel-Redirect'] = '/external/{}'.format(
-                    file_object.upload.name)
+                    file_object.relative_path)
                 return response
 
         response = HttpResponse(status=404)
@@ -71,8 +70,12 @@ class FileView(viewsets.ModelViewSet):
     parser_classes = (FormParser, MultiPartParser, JSONParser)
 
     permission_classes_by_action = {
-        # 'destroy': [HasFileOwnerPermission],
         'default': [IsAuthenticated],
+        'retrieve': [HasFileOwnerPermission],
+        'create': [HasFolderOwnerPermission],
+        'copy': [HasFileOwnerPermission],
+        'move': [HasFileOwnerPermission],
+        'rename': [HasFileOwnerPermission],
     }
 
     def get_permissions(self):
@@ -111,6 +114,7 @@ class FileView(viewsets.ModelViewSet):
             file = File.objects.get(pk=pk)
         except File.DoesNotExist:
             return HttpResponse('file doesnot found', status=status.HTTP_400_BAD_REQUEST)
+        self.check_object_permissions(self.request, file)
         try:
             folder = Folder.objects.get(pk=destination)
         except Folder.DoesNotExist:
@@ -162,7 +166,11 @@ class FileView(viewsets.ModelViewSet):
         new_name = data.get('new_name', None)
         if new_name:
             new_name = new_name[0]
-        file = File.objects.get(pk=pk)
+        try:
+            file = File.objects.get(pk=pk)
+        except File.DoesNotExist:
+            return HttpResponse("File doesnot found", status=status.HTTP_400_BAD_REQUEST)
+        self.check_object_permissions(self.request, file)
         old_name = file.file_name
         if old_name and new_name and old_name != new_name:
             folder_path = str(file.folder.get_path())

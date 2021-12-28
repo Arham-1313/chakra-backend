@@ -3,9 +3,8 @@ import shutil
 
 from django.http import HttpResponse
 
-from rest_framework import viewsets
 from rest_framework.response import Response
-from rest_framework import status
+from rest_framework import status, exceptions, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 
@@ -13,6 +12,7 @@ from filemanager.serializers import FolderSerializer, SubFolderSerializer, RootF
 from filemanager.models import Folder, network_storage
 from filemanager.utils.file import create_file
 from filemanager.utils.folder import create_folder
+from filemanager.permissions.folder import HasFolderOwnerPermission
 
 from cms_generator.settings import PERSONAL_ROOT
 
@@ -26,10 +26,23 @@ class FolderViewSet(viewsets.ModelViewSet):
     serializer_class = FolderSerializer
     permission_classes = [IsAuthenticated]
     permission_classes_by_action = {
-        # 'destroy': [HasFolderOwnerPermission],
         'default': [IsAuthenticated],
-        # 'get_parent_folders': [HasParentPermission]
+        'retrieve': [HasFolderOwnerPermission],
+        'create': [HasFolderOwnerPermission],
+        'get_root_folders': [IsAuthenticated],
+        'get_parent_folders': [HasFolderOwnerPermission],
+        'copy': [HasFolderOwnerPermission],
+        'move': [HasFolderOwnerPermission],
+        'rename': [HasFolderOwnerPermission],
     }
+
+    def check_permission(permission, obj):
+        if not permission.has_object_permission(self.request, self, obj):
+            message = getattr(permission, 'message', None)
+            code = getattr(permission, 'code', None)
+            if self.request.authenticators and not self.request.successful_authenticator:
+                raise exceptions.NotAuthenticated()
+                raise exceptions.PermissionDenied(detail=message, code=code)
 
     def get_permissions(self):
         try:
@@ -38,25 +51,24 @@ class FolderViewSet(viewsets.ModelViewSet):
             return [permission() for permission in self.permission_classes_by_action['default']]
 
     def get_queryset(self):
-        # person = self.request.user
         queryset = Folder.objects.all()
         return queryset
 
     def create(self, request):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        parent = serializer.validated_data.get('parent')
+        self.check_object_permissions(request, parent)
         folder = Folder(**serializer.validated_data)
         folder.save()
         user = request.user
-        folder.person.add(user)
         res = SubFolderSerializer(folder)
-
         return Response(res.data, status=status.HTTP_201_CREATED)
 
     @action(detail=False, methods=['get'])
     def get_root_folders(self, request):
         person = self.request.user
-        folders = person.folders.all().filter(parent=None)
+        folders = Folder.objects.filter(permissions__user=person)
         serializer = RootFolderSerializer(
             folders, many=True
         )
@@ -85,12 +97,12 @@ class FolderViewSet(viewsets.ModelViewSet):
             folder = Folder.objects.get(pk=pk)
         except Folder.DoesNotExist:
             return HttpResponse('Folder doesnot found', status=status.HTTP_400_BAD_REQUEST)
-
+        self.check_object_permissions(self.request, folder)
         try:
             destination = Folder.objects.get(pk=destination_id)
         except Folder.DoesNotExist:
             return HttpResponse('destination folder doesnot found', status=status.HTTP_400_BAD_REQUEST)
-
+        self.check_permission(HasFolderOwnerPermission, destination)
         folder_path = folder.get_path()
         folder_name = folder.folder_name
         initial_destination_path = os.path.join(
@@ -129,10 +141,13 @@ class FolderViewSet(viewsets.ModelViewSet):
             folder = Folder.objects.get(pk=pk)
         except Folder.DoesNotExist:
             return HttpResponse('folder doesnot found', status=status.HTTP_400_BAD_REQUEST)
+        self.check_object_permissions(self.request, folder)
         try:
             destination = Folder.objects.get(pk=destination_id)
         except Folder.DoesNotExist:
             return HttpResponse('destination folder doesnot found', status=status.HTTP_400_BAD_REQUEST)
+
+        self.check_permission(HasFolderOwnerPermission, destination)
 
         folder_name = folder.folder_name
         initial_destination_path = os.path.join(
@@ -155,6 +170,7 @@ class FolderViewSet(viewsets.ModelViewSet):
         if new_name:
             new_name = new_name[0]
         folder = Folder.objects.get(pk=pk)
+        self.check_object_permissions(self.request, folder)
         old_name = folder.folder_name
 
         if old_name and new_name and old_name != new_name:

@@ -3,7 +3,7 @@ import uuid
 import shutil
 
 
-from django.db.models.signals import pre_delete
+from django.db.models.signals import pre_delete, post_save
 from django.db import models
 from django.core.files.storage import FileSystemStorage
 from django.conf import settings
@@ -12,7 +12,7 @@ from django.contrib.contenttypes.fields import GenericRelation
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 
-from cms_auth.models import CMSUser, Permission
+from cms_auth.models import Permission
 from cms_generator.settings import PERSONAL_ROOT
 
 
@@ -24,15 +24,6 @@ class Folder(Model):
     folder_name = models.CharField(
         max_length=255,
         blank=True,
-    )
-    person = models.ManyToManyField(
-        CMSUser, related_name='folders', through='cms_auth.Permission')
-    root = models.ForeignKey(
-        'self',
-        null=True,
-        blank=True,
-        related_name='all_folders',
-        on_delete=models.CASCADE,
     )
     parent = models.ForeignKey(
         'self',
@@ -69,8 +60,6 @@ class Folder(Model):
         path = os.path.join(settings.PERSONAL_ROOT, self.get_path())
         if os.path.exists(path):
             raise ValidationError(_('folder with same name already exists'))
-        else:
-            os.mkdir(path)
 
     def save(self, *args, **kwargs):
         if kwargs.get('overide') is None:
@@ -95,4 +84,10 @@ def remove_folder(sender, instance, **kwargs):
         pass
 
 
+def make_empty_folder(sender, instance, **kwargs):
+    path = os.path.join(settings.PERSONAL_ROOT, instance.get_path())
+    os.mkdir(path)
+
+
 pre_delete.connect(remove_folder, sender=Folder)
+post_save.connect(make_empty_folder, sender=Folder)
