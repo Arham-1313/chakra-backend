@@ -30,7 +30,7 @@ def exchange_code(code: str):
     res = requests.post(AUTH_TOKEN_URL, data=data, headers=headers)
     credentials = res.json()
 
-    if credentials.get("error") == None:
+    if credentials.get("error") != None:
         return (None, credentials)
 
     access_token = credentials["access_token"]
