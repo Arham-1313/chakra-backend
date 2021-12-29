@@ -21,6 +21,10 @@ class CheckUser(ModelBackend):
                 email=user_json["contactInformation"]["instituteWebmailAddress"],
                 is_cms_admin=self.check_admin(user_json['person']['roles']),
             )
+            display_picture = user_json['person'].get('displayPicture', None)
+            if  display_picture != '' and display_picture is not None:
+                user.display_picture = 'https://channeli.in' + display_picture
+                user.save()
             return user
 
     def get_user(self, user_id: int):

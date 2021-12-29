@@ -10,6 +10,7 @@ class CMSUser(AbstractUser):
     """
     is_cms_admin = models.BooleanField(default=False)
     is_conf_admin = models.BooleanField(default=False)
+    display_picture = models.URLField(null=True)
 
     class Meta:
         app_label = "cms_auth"

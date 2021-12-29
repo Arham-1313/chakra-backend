@@ -33,7 +33,7 @@ def exchange_code(code: str):
     if credentials.get("error") != None:
         return (None, credentials)
 
-    access_token = credentials["access_token"]
+    access_token = credentials.get("access_token")
     params = {
         "Authorization": f"Bearer {access_token}"
     }
