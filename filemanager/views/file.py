@@ -43,19 +43,17 @@ class FileAccessView(APIView):
 
         if File.objects.filter(relative_path=url).exists():
             file_object = File.objects.get(relative_path=url)
-            if (file_object.belongs_to() == person):
-                response = HttpResponse(status=200)
-                response['Content-Type'] = ''
-                response['X-Accel-Redirect'] = '/external/{}'.format(url)
-                return response
+            response = HttpResponse(status=200)
+            response['Content-Type'] = ''
+            response['X-Accel-Redirect'] = '/external/{}'.format(url)
+            return response
         if File.objects.filter(pk=pk).exists():
             file_object = File.objects.get(pk=pk)
-            if (file_object.belongs_to() == person):
-                response = HttpResponse(status=200)
-                response['Content-Type'] = ''
-                response['X-Accel-Redirect'] = '/external/{}'.format(
-                    file_object.relative_path)
-                return response
+            response = HttpResponse(status=200)
+            response['Content-Type'] = ''
+            response['X-Accel-Redirect'] = '/external/{}'.format(
+                file_object.relative_path)
+            return response
 
         response = HttpResponse(status=404)
         return response
@@ -95,15 +93,18 @@ class FileView(viewsets.ModelViewSet):
         except Folder.DoesNotExist:
             return HttpResponse('parent folder doesnot found', status=status.HTTP_400_BAD_REQUEST)
         self.check_object_permissions(self.request, parent_folder)
-        new_file = File.objects.create(upload=data.get('upload'),
-                                       file_name=data.get('file_name'),
-                                       folder=parent_folder,
-                                       )
-
-        serializer = self.get_serializer(new_file)
-        headers = self.get_success_headers(serializer.data)
-        return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
-
+        file_name = data.get('file_name')
+        path = os.path.join(parent_folder.get_path(),file_name)
+        if not network_storage.exists(path):
+            new_file = File.objects.create(upload=data.get('upload'),
+                                        file_name=file_name,
+                                        folder=parent_folder,
+                                        )
+            serializer = self.get_serializer(new_file)
+            headers = self.get_success_headers(serializer.data)
+            return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
+        else:
+            return HttpResponse("a file with same name already exists",status=status.HTTP_400_BAD_REQUEST)
     def check_permission(self, permission, obj):
         if not permission.has_object_permission(self.request, self, obj):
             message = getattr(permission, 'message', None)

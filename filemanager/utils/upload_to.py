@@ -37,7 +37,7 @@ class UploadTo:
         folder_path = str(instance.folder.get_path())
         path = os.path.join(
             self.app_name,
-            folder_name,
+            folder_path,
         )
         updated_filename = self.get_file_name(path, filename)
 
