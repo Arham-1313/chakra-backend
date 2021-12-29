@@ -73,6 +73,7 @@ class FileView(viewsets.ModelViewSet):
         'copy': [HasFileOwnerPermission],
         'move': [HasFileOwnerPermission],
         'rename': [HasFileOwnerPermission],
+        'destroy': [HasFileOwnerPermission]
     }
 
     def get_permissions(self):
@@ -94,19 +95,20 @@ class FileView(viewsets.ModelViewSet):
             return HttpResponse('parent folder doesnot found', status=status.HTTP_400_BAD_REQUEST)
         self.check_object_permissions(self.request, parent_folder)
         file_name = data.get('file_name')
-        path = os.path.join(parent_folder.get_path(),file_name)
+        path = os.path.join(parent_folder.get_path(), file_name)
         if not network_storage.exists(path):
             new_file = File.objects.create(upload=data.get('upload'),
-                                        file_name=file_name,
-                                        folder=parent_folder,
-                                        )
+                                           file_name=file_name,
+                                           folder=parent_folder,
+                                           )
             serializer = self.get_serializer(new_file)
             headers = self.get_success_headers(serializer.data)
             return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
         else:
-            return HttpResponse("a file with same name already exists",status=status.HTTP_400_BAD_REQUEST)
+            return HttpResponse("a file with same name already exists", status=status.HTTP_400_BAD_REQUEST)
+
     def check_permission(self, permission, obj):
-        if not permission.has_object_permission(self.request, self, obj):
+        if not permission.has_object_permission(permission, self.request, self, obj):
             message = getattr(permission, 'message', None)
             code = getattr(permission, 'code', None)
             if self.request.authenticators and not self.request.successful_authenticator:
@@ -196,11 +198,14 @@ class FileView(viewsets.ModelViewSet):
                 folder_path,
                 updated_filename
             )
-            os.rename(initial_destination, final_destination)
-            file.upload.name = str(upload_name)
-            file.file_name = new_name
-            file.save(overide=True)
-            serializer = self.get_serializer(file)
-            return Response(serializer.data, status=status.HTTP_200_OK)
+            if not os.path.exists(path):
+                os.rename(initial_destination, final_destination)
+                file.upload.name = str(upload_name)
+                file.file_name = new_name
+                file.save(overide=True)
+                serializer = self.get_serializer(file)
+                return Response(serializer.data, status=status.HTTP_200_OK)
+            else:
+                return HttpResponse("a file with same name already exists", status=status.HTTP_400_BAD_REQUEST)
         else:
-            return HttpResponse("a file with same name already exists", status=status.HTTP_400_BAD_REQUEST)
+            return HttpResponse("No Change in file name!", status=status.HTTP_400_BAD_REQUEST)

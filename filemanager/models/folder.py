@@ -85,8 +85,10 @@ def remove_folder(sender, instance, **kwargs):
 
 
 def make_empty_folder(sender, instance, **kwargs):
-    path = os.path.join(settings.PERSONAL_ROOT, instance.get_path())
-    os.mkdir(path)
+    created = kwargs.get('created', True)
+    if created:
+        path = os.path.join(settings.PERSONAL_ROOT, instance.get_path())
+        os.mkdir(path)
 
 
 pre_delete.connect(remove_folder, sender=Folder)

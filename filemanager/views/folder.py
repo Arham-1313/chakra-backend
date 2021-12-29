@@ -49,8 +49,16 @@ class FolderViewSet(viewsets.ModelViewSet):
     def create(self, request):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        parent = serializer.validated_data.get('parent')
+
+        try:
+            parent = serializer.validated_data.get('parent')
+        except Folder.DoesNotExist:
+            return HttpResponse("Folder not found", status=status.http_400)
         self.check_object_permissions(request, parent)
+        path = os.path.join(parent.get_path(),
+                            serializer.validated_data.get('folder_name'))
+        if network_storage.exists(path):
+            return HttpResponse('A folder with same name already exists', status=status.HTTP_400_BAD_REQUEST)
         folder = Folder(**serializer.validated_data)
         folder.save()
         user = request.user
@@ -104,26 +112,29 @@ class FolderViewSet(viewsets.ModelViewSet):
         upload_name = os.path.join(folder_path,
                                    folder_name)
         if not network_storage.exists(final_destination_path):
-            shutil.copy(initial_destination_path, final_destination_path)
-            create_folder(destination, folder_name)
-            create_folders_recursively()
+            new_folder = create_folder(destination, folder_name)
+            self.create_folders_recursively(
+                new_folder, initial_destination_path)
+            if os.path.exists(final_destination_path):
+                shutil.rmtree(final_destination_path)
+            shutil.copytree(initial_destination_path, final_destination_path)
             return Response(status=status.HTTP_200_OK)
         else:
             return HttpResponse('Folder with same name already exists', status=status.HTTP_400_BAD_REQUEST)
 
-    def create_folders_recursively(parent_folder):
-        parent_folder_path = os.path.join(
-            network_storage, parent_folder.get_path())
-
+    def create_folders_recursively(self, parent_folder, source_folder_path):
         folder_batch = []
-        for (dirpath, dirnames, filenames) in os.walk(parent_folder_path):
-            create_file(parent_folder, file_names)
-            new_folder = create_folder(parent_folder, dirnames)
-            folder_batch.append(new_folder)
+        for (dirpath, dirnames, filenames) in os.walk(source_folder_path):
+            for filename in filenames:
+                create_file(parent_folder, filename)
+            for foldername in dirnames:
+                new_folder = create_folder(parent_folder, foldername)
+                folder_batch.append(new_folder)
             break
 
         for folder in folder_batch:
-            create_folders_recursively(folder)
+            self.create_folders_recursively(folder, str(
+                os.path.join(source_folder_path, folder.folder_name)))
 
     @action(methods=['post'], detail=True, url_name='move_folder', url_path='move_folder')
     def move(self, request, pk):
