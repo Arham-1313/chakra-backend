@@ -5,6 +5,7 @@ from cms_auth.constants import (
     TRANSPILER_PATH, 
     TRANSPILER_COMPONENTS_PATH
 )
+from filemanager.models import Folder
 
 def generate_html(input_path: str, output_path: str, write_stdout: bool):
     # TODO: Correct the path of the header, footer parameters
@@ -54,3 +55,10 @@ def get_html_path_from_xml_path(html_path: str):
     _replaced_path = html_path.replace(XML_ROOT_URL, HTML_ROOT_URL)
     _replaced_path = _replaced_path.replace(".xml", ".html")
     return _replaced_path
+
+def get_html_folder_from_xml_folder(xml_folder):
+    # TODO: Think of a way to get corresponding html folder
+    path = xml_folder.relative_path
+    _replaced_path = path.replace("XML/", "HTML/")
+    html_folder = [folder for folder in Folder.objects.all() if folder.relative_path == _replaced_path][0]
+    return html_folder

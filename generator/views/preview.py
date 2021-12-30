@@ -5,7 +5,7 @@ from rest_framework.views import APIView
 from rest_framework import status
 from rest_framework.response import Response
 
-from cms_auth.permissions import IsNodeOrPageMaintainer
+from generator.permissions.page import IsNodeOrPageMaintainer
 
 from generator.models import XMLPage
 from generator.utils.transpiler import (
@@ -51,9 +51,12 @@ class PreviewDraftPageView(APIView):
         html_content = ""
 
         try:
-            write_xml(json.loads(page_data), f"{xml_page_obj.path}.draft")
+            write_xml(json.loads(page_data), xml_page_obj.draft_file.path)
+            
+            # Below thw output path to generate_html can be
+            # anything as the output will be served on stdout
             html_content = generate_html(
-                xml_page_obj.path, get_html_path_from_xml_path(xml_page_obj.path), True)
+                xml_page_obj.draft_file.path, "path", True)
         except Exception as e:
             return Response({"msg": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 

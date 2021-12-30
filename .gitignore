@@ -6,6 +6,7 @@ migrations/
 */utils/.env/
 env/*
 site-packages/*
+media/*
 
 # Configurations
 __pycache__/

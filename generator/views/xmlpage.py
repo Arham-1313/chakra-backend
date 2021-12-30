@@ -9,15 +9,24 @@ from rest_framework.permissions import IsAuthenticated
 
 from cms_auth.models import (
     Permission,
-    CMSUser
+    CMSUser,
 )
-from cms_auth.permissions import XMLPagePermission
+from generator.permissions.page import XMLPagePermission
 from cms_auth.constants import (
     XML_ROOT_URL,
     PAGE_MAINTAINER,
     MODIFIED
 )
-from generator.models import EditLog, XMLPage
+from generator.models import (
+    EditLog,
+    XMLPage,
+    Page
+)
+from filemanager.models import (
+    Folder,
+    File,
+)
+from filemanager.utils.file import create_file
 from generator.utils.write_xml import write_xml
 from generator.utils.parse_xml import json_from_file
 
@@ -46,8 +55,8 @@ class XMLPageViewset(viewsets.ModelViewSet):
         # If it does noit exist, then check for published page xml
         # If it also does not exist, then return empty json
 
-        if os.path.exists(f"{xml_page_obj.path}.draft"):
-            xml_path = f"{xml_page_obj.path}.draft"
+        if xml_page_obj.draft_file:
+            xml_path = xml_page_obj.draft_file.path
             json_data, id = json_from_file(xml_path)
             return Response(
                 data={
@@ -55,9 +64,15 @@ class XMLPageViewset(viewsets.ModelViewSet):
                     'body_id': json_data['children'][1]['id'],
                     'max_id': id},
                 status=status.HTTP_200_OK)
-        elif os.path.exists(xml_page_obj.path):
-            xml_path = xml_page_obj.path
-            return Response(json_from_file(xml_path), status=status.HTTP_200_OK)
+        elif xml_page_obj.file:
+            xml_path = xml_page_obj.file.path
+            json_data, id = json_from_file(xml_path)
+            return Response(
+                data={
+                    "json": json_data,
+                    'body_id': json_data['children'][1]['id'],
+                    'max_id': id},
+                status=status.HTTP_200_OK)
         else:
             return Response({}, status=status.HTTP_200_OK)
 
@@ -66,44 +81,62 @@ class XMLPageViewset(viewsets.ModelViewSet):
         POST request body
 
         data = {
-            "filename": "/index",
-            "node_path" : "/{node}",
+            "title": "index",
+            "description": "This is the index page",
+            "parent_node_pk" : pk,
             "page_maintainers":[1,2,3]
         }
 
         Creates a new XMLPage object and assign the page maintainers
         """
 
-        node_path = request.data.get('node_path', None)
-        filename = request.data.get('filename', None)
+        parent_node_pk = request.data.get('parent_node_pk', None)
+        title = request.data.get('title', None)
+        description = request.data.get('description', '')
         page_maintainers = request.data.get('page_maintainers', [])
 
-        if(node_path is None or filename is None):
-            return Response({"msg": "Missing parameter filename or node_path"}, status=status.HTTP_400_BAD_REQUEST)
+        if(parent_node_pk is None or title is None):
+            return Response({"msg": "Missing parameter filename or parent_node_pk"}, status=status.HTTP_400_BAD_REQUEST)
 
-        if node_path[0] != '/' or filename[0] != '/':
-            return Response({"msg": "node_path and filename should start with '/'"}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            parent_node = Folder.objects.get(pk=parent_node_pk)
+        except Folder.DoesNotExist:
+            return Response({"msg": "Parent node does not exist"}, status=status.HTTP_404_NOT_FOUND)
 
-        xml_page_url = f"{XML_ROOT_URL}{node_path}{filename}.xml"
+        if(XMLPage.objects.filter(title=title, file__folder__pk=parent_node_pk).exists()):
+            return Response({"msg": "XMLPage with Title already exists with the given name"}, status=status.HTTP_400_BAD_REQUEST)
 
-        if(XMLPage.objects.filter(path=xml_page_url).exists()):
-            return Response({"msg": "XMLPage already exists with the given path"}, status=status.HTTP_400_BAD_REQUEST)
-
+        cms_users = []
         for _pk in page_maintainers:
             try:
-                cms_user_obj = CMSUser.objects.get(pk=int(_pk))
+                cms_user_obj = CMSUser.objects.get(pk=_pk)
             except CMSUser.DoesNotExist:
                 return Response({"msg": f"CMSUser with id {_pk} does not exist"}, status=status.HTTP_404_NOT_FOUND)
-
-            Permission.objects.create(
-                user=cms_user_obj,
-                path=xml_page_url,
-                role=PAGE_MAINTAINER
-            )
+            cms_users.append(cms_user_obj)
         try:
-            XMLPage.objects.create(
-                path=xml_page_url,
+            xml_page_obj = XMLPage.objects.create(
+                title=title,
+                description=description,
             )
+            permission_objs = []
+            for cms_user in cms_users:
+                permission_objs.append(
+                    Permission(
+                        user=cms_user,
+                        content_object=xml_page_obj,
+                        role=PAGE_MAINTAINER
+                    )
+                )
+            Permission.objects.bulk_create(permission_objs)
+
+            # Make a draft file for the XMLPage
+
+            draft_file = create_file(
+                parent_folder=parent_node,
+                file_name=f"{title}.xml.draft",
+            )
+            xml_page_obj.draft_file = draft_file
+            xml_page_obj.save()
         except Exception as e:
             return Response({"msg": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -137,7 +170,7 @@ class XMLPageViewset(viewsets.ModelViewSet):
             return Response({"msg": "Missing parameter page_data"}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
-            write_xml(page_data, f"{xml_page_obj.path}.draft")
+            write_xml(page_data, xml_page_obj.draft_file.path)
         except Exception as e:
             return Response({"msg": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -147,7 +180,7 @@ class XMLPageViewset(viewsets.ModelViewSet):
             action=MODIFIED
         )
 
-        json_data, id = json_from_file(f"{xml_page_obj.path}.draft")
+        json_data, id = json_from_file(xml_page_obj.draft_file.path)
         return Response(
             data={
                 "json": json_data,
@@ -163,32 +196,40 @@ class XMLPageViewset(viewsets.ModelViewSet):
 
         self.check_object_permissions(request, xml_page_obj)
 
-        if os.path.exists(xml_page_obj.path):
-            os.remove(xml_page_obj.path)
-        if os.path.exists(f"{xml_page_obj.path}.draft"):
-            os.remove(f"{xml_page_obj.path}.draft")
-        if os.path.exists(f"{xml_page_obj.page.path}"):
-            os.remove(f"{xml_page_obj.page.path}")
-
         # Remove images from XML as well as HTML folder
-        html_path = xml_page_obj.page.path
-        html_node = str(Path(html_path).parent.as_posix())
-        xml_node = str(Path(xml_page_obj.path).parent.as_posix())
-        html_node_images = html_node + "/assets/"
+       
+        xml_node = xml_page_obj.get_folder.path        
         xml_node_images = xml_node + "/assets/"
-
-        for image in os.listdir(html_node_images):
-            if(image.startswith(sha256(str(pk).encode('utf-8')).hexdigest())):
-                image_path = os.path.join(html_node_images, image)
-                os.remove(image_path)
 
         for image in os.listdir(xml_node_images):
             if(image.startswith(sha256(str(pk).encode('utf-8')).hexdigest())):
                 image_path = os.path.join(xml_node_images, image)
                 os.remove(image_path)
 
-        xml_page_obj.page.delete()
-
+        if xml_page_obj.page:
+            html_node = xml_page_obj.page.file.folder.path
+            html_node_images = html_node + "/assets/"
+            for image in os.listdir(html_node_images):
+                if(image.startswith(sha256(f"{str(pk)}".encode('utf-8')).hexdigest())):
+                    image_path = os.path.join(html_node_images, image)
+                    os.remove(image_path)
+            
+            # Deleting the html file model
+            # will delete yhe page model which 
+            # will delete the XMLpage model
+            if xml_page_obj.draft_file:
+                xml_page_obj.draft_file.delete()
+            if xml_page_obj.file:
+                xml_page_obj.file.delete()
+            xml_page_obj.page.file.delete()
+        else:
+            if xml_page_obj.draft_file:
+                xml_page_obj.draft_file.delete()
+            if xml_page_obj.file:
+                xml_page_obj.file.delete()
+            else:
+                xml_page_obj.delete()   
+        
         return Response({
             "msg": "XMLPage deleted successfully",
         }, status=status.HTTP_200_OK)

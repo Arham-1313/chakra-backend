@@ -8,13 +8,15 @@ from rest_framework.views import APIView
 from rest_framework import status
 from rest_framework.response import Response
 
-from cms_auth.permissions import IsNodeOrPageMaintainer
+from generator.permissions.page import IsNodeOrPageMaintainer
 from cms_auth.constants import (
     PUBLISHED,
 )
+from filemanager.utils.file import create_file
 from generator.utils.transpiler import (
     generate_html,
     get_html_path_from_xml_path,
+    get_html_folder_from_xml_folder,
 )
 from generator.utils.write_xml import write_xml
 from generator.models import EditLog, Page, XMLPage
@@ -58,18 +60,31 @@ class PublishPageView(APIView):
             return Response({"msg": "Missing parameter page_data"}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
-            write_xml(json.loads(page_data), xml_page_obj.path)
-            generate_html(xml_page_obj.path, get_html_path_from_xml_path(
-                xml_page_obj.path), False)
+            xml_file = create_file(
+                parent_folder=xml_page_obj.get_folder,
+                file_name=f"{xml_page_obj.title}.xml",
+            )
+            write_xml(page_data, xml_file.path)
+            html_folder = get_html_folder_from_xml_folder(
+                xml_page_obj.get_folder,
+            )
+            html_file = create_file(
+                parent_folder=html_folder,
+                file_name=f"{xml_page_obj.title}.html",
+            )
+            generate_html(xml_file.path, html_file.path, False)
         except Exception as e:
             return Response({"msg": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
-        if os.path.exists(f"{xml_page_obj.path}.draft"):
-            os.remove(f"{xml_page_obj.path}.draft")
+        if xml_page_obj.draft_file:
+            xml_page_obj.draft_file.delete()
+        
+        xml_page_obj.file = xml_file
+        xml_page_obj.draft_file = None
 
         try:
             page_obj = Page.objects.create(
-                path=f"{get_html_path_from_xml_path(xml_page_obj.path)}",
+                file=html_file
             )
             xml_page_obj.page = page_obj
             xml_page_obj.save()
@@ -83,14 +98,13 @@ class PublishPageView(APIView):
             return Response({"msg": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
         # Transfer Images for that page
-        html_path = xml_page_obj.page.path
-        html_node = str(Path(html_path).parent.as_posix())
-        xml_node = str(Path(xml_page_obj.path).parent.as_posix())
+        html_node = page_obj.get_folder.path
+        xml_node = xml_page_obj.get_folder.path
         html_node_images = html_node + "/assets/"
         xml_node_images = xml_node + "/assets/"
 
         for image in os.listdir(xml_node_images):
-            if(image.startswith(sha256(xml_page_pk.encode('utf-8')).hexdigest())):
+            if(image.startswith(sha256(str(xml_page_pk).encode('utf-8')).hexdigest())):
                 source = os.path.join(xml_node_images, image)
                 destination = os.path.join(html_node_images, image)
                 if os.path.isfile(source):

@@ -8,7 +8,7 @@ from rest_framework import status
 from rest_framework.response import Response
 
 from generator.models import XMLPage
-from cms_auth.permissions import IsNodeOrPageMaintainer
+from generator.permissions.page import IsNodeOrPageMaintainer
 from cms_auth.constants import XML_ROOT_URL
 
 
@@ -38,7 +38,7 @@ class ImageView(APIView):
 
         # Retrieve Images from XML page and HTML page
 
-        xml_node = str(Path(xml_page_obj.path).parent.as_posix())
+        xml_node = xml_page_obj.get_folder.path
         xml_node_images = xml_node + "/assets/"
 
         images_list = list()
@@ -71,7 +71,6 @@ class ImageView(APIView):
 
         data = {
             "image": "image_data"
-            "node_path" : "/{node}",
             "xml_page_pk": pk of the XMLPage object,
         }
         """
@@ -80,14 +79,14 @@ class ImageView(APIView):
         if 'image' in request.FILES:
             image = request.FILES['image']
 
-        node_path = request.data.get('node_path', None)
         xml_page_pk = request.data.get('xml_page_pk', None)
         try:
             xml_page_obj = XMLPage.objects.get(pk=xml_page_pk)
         except XMLPage.DoesNotExist:
             return Response({"msg": "XMLPage does not exist"}, status=status.HTTP_404_NOT_FOUND)
         self.check_object_permissions(request, xml_page_obj)
-        if(image is None or node_path is None or xml_page_pk is None):
+        
+        if(image is None or xml_page_pk is None):
             return Response({"msg": "Missing Parameter"}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
@@ -97,7 +96,7 @@ class ImageView(APIView):
             return Response({"msg": "Invalid Image"}, status=status.HTTP_400_BAD_REQUEST)
 
         filename = f"{sha256(xml_page_pk.encode('utf-8')).hexdigest()}_{image.name}"
-        image_path = f"{XML_ROOT_URL}{node_path}/assets/{filename}"
+        image_path = f"{xml_page_obj.get_folder.path}/assets/{filename}"
 
         if os.path.exists(image_path):
             return Response({"msg": "Image with this name already exists"}, status=status.HTTP_400_BAD_REQUEST)
