@@ -1,10 +1,9 @@
+# Temp
+migrations/
+
 # Python virtual environments
 .env/
-*/utils/.env
-*/migrations/__pycache__
-*/models/__pycache__
-*/utils/__pycache__
-*/views/__pycache__
+*/utils/.env/
 env/*
 site-packages/*
 
