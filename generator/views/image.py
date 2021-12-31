@@ -49,7 +49,7 @@ class ImageView(APIView):
                 source = os.path.join(xml_node_images, image)
                 if os.path.isfile(source):
                     images_list.append(
-                        {'value': os.path.join("/assets/", image), 'key': name, 'label': name})
+                        {'value': os.path.join("./assets/", image), 'key': name, 'label': name})
         if xml_page_obj.page:
             html_path = xml_page_obj.page.path
             html_node = str(Path(html_path).parent.as_posix())
@@ -62,7 +62,7 @@ class ImageView(APIView):
 
                     if os.path.isfile(source):
                         images_list.append(
-                            {'value': os.path.join("/assets/", image), 'key': name, 'label': name})
+                            {'value': os.path.join("./assets/", image), 'key': name, 'label': name})
         return Response(data={"images": images_list}, status=status.HTTP_200_OK)
 
     def post(self, request, format=None):
