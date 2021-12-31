@@ -118,7 +118,8 @@ class FolderViewSet(viewsets.ModelViewSet):
             if os.path.exists(final_destination_path):
                 shutil.rmtree(final_destination_path)
             shutil.copytree(initial_destination_path, final_destination_path)
-            return Response(status=status.HTTP_200_OK)
+            serializer = self.get_serializer(new_folder)
+            return Response(serializer.data, status=status.HTTP_200_OK)
         else:
             return HttpResponse('Folder with same name already exists', status=status.HTTP_400_BAD_REQUEST)
 
@@ -160,7 +161,8 @@ class FolderViewSet(viewsets.ModelViewSet):
             os.rename(initial_destination_path, final_destination_path)
             folder.parent = destination
             folder.save(overide=True)
-            return Response(status=status.HTTP_200_OK)
+            serializer = self.get_serializer(folder)
+            return Response(serializer.data, status=status.HTTP_200_OK)
         else:
             return HttpResponse('Folder with same name already exists', status=status.HTTP_400_BAD_REQUEST)
 

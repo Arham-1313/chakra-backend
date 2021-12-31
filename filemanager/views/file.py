@@ -1,8 +1,11 @@
 import os
 import re
 import shutil
+
 from django.http import HttpResponse
 from django.conf import settings
+from django.utils.encoding import smart_str
+from django.views.static import serve
 
 from rest_framework import status, exceptions, viewsets
 from rest_framework.views import APIView
@@ -23,42 +26,6 @@ from cms_generator.settings import PERSONAL_ROOT, BASE_PROTECTED_URL
 # ToDo: Make the method work in django development mode also.
 
 
-class FileAccessView(APIView):
-    """
-    This view allows authenticated users to view the files.
-
-    The files can be viewed based on two conditions:
-    1. The file belongs to the user
-    2. The file is public
-    """
-
-    def get(self, request, format=None):
-        path = request.path
-        url = path.replace(BASE_PROTECTED_URL, '', 1)
-        pk_chars = re.search(r'^\d+', url)
-        pk = None
-        if pk_chars:
-            pk = int(pk_chars.group())
-        person = request.user
-
-        if File.objects.filter(relative_path=url).exists():
-            file_object = File.objects.get(relative_path=url)
-            response = HttpResponse(status=200)
-            response['Content-Type'] = ''
-            response['X-Accel-Redirect'] = '/external/{}'.format(url)
-            return response
-        if File.objects.filter(pk=pk).exists():
-            file_object = File.objects.get(pk=pk)
-            response = HttpResponse(status=200)
-            response['Content-Type'] = ''
-            response['X-Accel-Redirect'] = '/external/{}'.format(
-                file_object.relative_path)
-            return response
-
-        response = HttpResponse(status=404)
-        return response
-
-
 class FileView(viewsets.ModelViewSet):
     """
     This view allows a user to upload, edit and delete a file
@@ -73,7 +40,8 @@ class FileView(viewsets.ModelViewSet):
         'copy': [HasFileOwnerPermission],
         'move': [HasFileOwnerPermission],
         'rename': [HasFileOwnerPermission],
-        'destroy': [HasFileOwnerPermission]
+        'destroy': [HasFileOwnerPermission],
+        'download': [HasFileOwnerPermission]
     }
 
     def get_permissions(self):
@@ -137,8 +105,9 @@ class FileView(viewsets.ModelViewSet):
                                               file_name)
         if not network_storage.exists(final_destination_path):
             shutil.copy(initial_destination_path, final_destination_path)
-            create_file(folder, file_name)
-            return Response(status=status.HTTP_200_OK)
+            new_file = create_file(folder, file_name)
+            serializer = self.get_serializer(new_file)
+            return Response(serializer.data, status=status.HTTP_200_OK)
         else:
             return HttpResponse("a file with same name already exists", status=status.HTTP_400_BAD_REQUEST)
 
@@ -168,7 +137,8 @@ class FileView(viewsets.ModelViewSet):
             file.folder = destination
             file.upload.name = str(upload_name)
             file.save(overide=True)
-            return Response(status=status.HTTP_200_OK)
+            serializer = self.get_serializer(file)
+            return Response(serializer.data, status=status.HTTP_200_OK)
         else:
             return HttpResponse("a file with same name already exists", status=status.HTTP_400_BAD_REQUEST)
 
@@ -186,7 +156,6 @@ class FileView(viewsets.ModelViewSet):
         old_name = file.file_name
         if old_name and new_name and old_name != new_name:
             folder_path = str(file.folder.get_path())
-            path = file.path
             updated_filename = new_name
             initial_destination = file.path
             final_destination = os.path.join(
@@ -198,7 +167,7 @@ class FileView(viewsets.ModelViewSet):
                 folder_path,
                 updated_filename
             )
-            if not os.path.exists(path):
+            if not os.path.exists(final_destination):
                 os.rename(initial_destination, final_destination)
                 file.upload.name = str(upload_name)
                 file.file_name = new_name
@@ -209,3 +178,13 @@ class FileView(viewsets.ModelViewSet):
                 return HttpResponse("a file with same name already exists", status=status.HTTP_400_BAD_REQUEST)
         else:
             return HttpResponse("No Change in file name!", status=status.HTTP_400_BAD_REQUEST)
+
+    @action(methods=['get'], detail=True, url_name='download', url_path='download')
+    def download(self, request, pk):
+        try:
+            file = File.objects.get(pk=pk)
+        except File.DoesNotExist:
+            return HttpResponse("file not found", status=status.HTTP_400_BAD_REQUEST)
+        self.check_object_permissions(request, file)
+        filepath = file.path
+        return serve(request, os.path.basename(filepath), os.path.dirname(filepath))
