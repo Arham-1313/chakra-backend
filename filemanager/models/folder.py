@@ -41,7 +41,7 @@ class Folder(Model):
         :return: the string representation of the model
         """
 
-        return f'{self.folder_name}'
+        return f'{self.id}: {self.folder_name}'
 
     def get_path(self):
         if self.parent == None:

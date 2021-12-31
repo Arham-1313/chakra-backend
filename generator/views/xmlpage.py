@@ -204,8 +204,8 @@ class XMLPageViewset(viewsets.ModelViewSet):
         self.check_object_permissions(request, xml_page_obj)
 
         # Remove images from XML as well as HTML folder
-       
-        xml_node = xml_page_obj.get_folder.path        
+
+        xml_node = xml_page_obj.get_folder.path
         xml_node_images = xml_node + "/assets/"
 
         for image in os.listdir(xml_node_images):
@@ -220,9 +220,9 @@ class XMLPageViewset(viewsets.ModelViewSet):
                 if(image.startswith(sha256(f"{str(pk)}".encode('utf-8')).hexdigest())):
                     image_path = os.path.join(html_node_images, image)
                     os.remove(image_path)
-            
+
             # Deleting the html file model
-            # will delete yhe page model which 
+            # will delete yhe page model which
             # will delete the XMLpage model
             if xml_page_obj.draft_file:
                 draft_file = xml_page_obj.draft_file
@@ -240,8 +240,8 @@ class XMLPageViewset(viewsets.ModelViewSet):
                 file = xml_page_obj.file
                 file.delete()
             else:
-                xml_page_obj.delete()   
-        
+                xml_page_obj.delete()
+
         return Response({
             "msg": "XMLPage deleted successfully",
         }, status=status.HTTP_200_OK)

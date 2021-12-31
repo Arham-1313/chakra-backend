@@ -85,7 +85,7 @@ class ImageView(APIView):
         except XMLPage.DoesNotExist:
             return Response({"msg": "XMLPage does not exist"}, status=status.HTTP_404_NOT_FOUND)
         self.check_object_permissions(request, xml_page_obj)
-        
+
         if(image is None or xml_page_pk is None):
             return Response({"msg": "Missing Parameter"}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -110,7 +110,6 @@ class ImageView(APIView):
             "msg": "Image uploaded successfully",
         }, status=status.HTTP_201_CREATED)
 
-    
     def delete(self, request):
         """
         Returns the image name and path of a page
@@ -137,7 +136,7 @@ class ImageView(APIView):
         image_name = f"{sha256(xml_page_pk.encode('utf-8')).hexdigest()}_{image_name}"
 
         for image in os.listdir(xml_node_images):
-           if image==image_name:
+            if image == image_name:
                 source = os.path.join(xml_node_images, image)
                 if os.path.isfile(source):
                     os.remove(source)

@@ -3,12 +3,14 @@ from django.contrib.contenttypes.fields import GenericRelation
 from filemanager.models import File
 from cms_auth.models import Permission
 
+
 class Page(models.Model):
     """
     Pages abstracted into the Page model with the fields 
     essential for regulating permissions on different pages.
     """
-    file = models.OneToOneField(File, null=True, blank=True, on_delete=models.CASCADE)
+    file = models.OneToOneField(
+        File, null=True, blank=True, on_delete=models.CASCADE)
     short_url = models.CharField(max_length=100, null=True, blank=True)
 
     class Meta:
@@ -26,6 +28,7 @@ class Page(models.Model):
     def get_folder(self):
         return self.file.folder
 
+
 class XMLPage(models.Model):
     """
     This models will store the path to the XML file of
@@ -34,10 +37,14 @@ class XMLPage(models.Model):
 
     title = models.CharField(max_length=255, blank=True, null=True)
     description = models.TextField(blank=True, null=True)
-    file = models.OneToOneField(File, null=True, blank=True, on_delete=models.CASCADE, related_name="xml_page")
-    draft_file = models.OneToOneField(File, null=True, blank=True, on_delete=models.SET_NULL, related_name="draft_xml_page")
-    page = models.OneToOneField(Page, on_delete=models.CASCADE, blank=True, null=True, related_name="xml_page")
-    page_maintainers = GenericRelation(Permission, related_query_name='xml_pages')
+    file = models.OneToOneField(
+        File, null=True, blank=True, on_delete=models.CASCADE, related_name="xml_page")
+    draft_file = models.OneToOneField(
+        File, null=True, blank=True, on_delete=models.SET_NULL, related_name="draft_xml_page")
+    page = models.OneToOneField(
+        Page, on_delete=models.CASCADE, blank=True, null=True, related_name="xml_page")
+    page_maintainers = GenericRelation(
+        Permission, related_query_name='xml_pages')
 
     def __str__(self):
         """
@@ -46,12 +53,13 @@ class XMLPage(models.Model):
         """
 
         return f"{self.pk}--{self.title}"
-    
+
     @property
     def get_folder(self):
         if self.draft_file:
             return self.draft_file.folder
         elif self.file:
             return self.file.folder
+
     class Meta:
         app_label = "cms_auth"

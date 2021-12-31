@@ -15,6 +15,7 @@ from generator.utils.transpiler import (
 from generator.utils.write_xml import write_xml
 from filemanager.utils.file import create_file
 
+
 class PreviewDraftPageView(APIView):
     """
     Class View to preview a draft page
@@ -63,7 +64,7 @@ class PreviewDraftPageView(APIView):
 
             # Below thw output path to generate_html can be
             # anything as the output will be served on stdout
-            
+
             draft_file = xml_page_obj.draft_file
             path = ""
             if draft_file is None:

@@ -1,4 +1,5 @@
-import os, shutil
+import os
+import shutil
 import json
 from hashlib import sha256
 from pathlib import Path
@@ -50,13 +51,12 @@ class PublishPageView(APIView):
 
         self.check_object_permissions(request, xml_page_obj)
 
-
         try:
             xml_file = create_file(
                 parent_folder=xml_page_obj.get_folder,
                 file_name=f"{xml_page_obj.title}.xml",
             )
-            if page_data is not None:  
+            if page_data is not None:
                 write_xml(page_data, xml_file.path)
             else:
                 if xml_page_obj.draft_file is not None:
@@ -76,7 +76,7 @@ class PublishPageView(APIView):
 
         if xml_page_obj.draft_file:
             xml_page_obj.draft_file.delete()
-        
+
         xml_page_obj.file = xml_file
         xml_page_obj.draft_file = None
 
