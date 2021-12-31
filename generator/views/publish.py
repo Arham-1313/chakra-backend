@@ -1,4 +1,4 @@
-import os
+import os, shutil
 import json
 from hashlib import sha256
 from pathlib import Path
@@ -29,7 +29,7 @@ class PublishPageView(APIView):
     """
 
     http_method_names = ["post", ]
-    permissiom_classes = (IsAuthenticated, IsNodeOrPageMaintainer)
+    permission_classes = (IsAuthenticated, IsNodeOrPageMaintainer)
 
     def post(self, request):
         """
@@ -37,12 +37,6 @@ class PublishPageView(APIView):
 
         data = {
             "xml_page_pk": pk of the XMLPage object,
-            "page_data":{
-
-                This structure similar to as
-                mentioned in write_xml.py
-
-            }
         }
         """
 
@@ -56,15 +50,19 @@ class PublishPageView(APIView):
 
         self.check_object_permissions(request, xml_page_obj)
 
-        if not page_data:
-            return Response({"msg": "Missing parameter page_data"}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
             xml_file = create_file(
                 parent_folder=xml_page_obj.get_folder,
                 file_name=f"{xml_page_obj.title}.xml",
             )
-            write_xml(page_data, xml_file.path)
+            if page_data is not None:  
+                write_xml(page_data, xml_file.path)
+            else:
+                if xml_page_obj.draft_file is not None:
+                    shutil.copy(xml_page_obj.draft_file.path, xml_file.path)
+                else:
+                    return Response({"msg": "Draft file does not exist"}, status=status.HTTP_404_NOT_FOUND)
             html_folder = get_html_folder_from_xml_folder(
                 xml_page_obj.get_folder,
             )
@@ -103,11 +101,18 @@ class PublishPageView(APIView):
         html_node_images = html_node + "/assets/"
         xml_node_images = xml_node + "/assets/"
 
+        # Delete existing images in HTML folder for that page
+        if os.path.exists(html_node_images):
+            for image in os.listdir(html_node_images):
+                if image.startswith(sha256(str(xml_page_pk).encode('utf-8')).hexdigest()):
+                    source = os.path.join(html_node_images, image)
+                    os.remove(source)
+
         for image in os.listdir(xml_node_images):
             if(image.startswith(sha256(str(xml_page_pk).encode('utf-8')).hexdigest())):
                 source = os.path.join(xml_node_images, image)
                 destination = os.path.join(html_node_images, image)
                 if os.path.isfile(source):
-                    os.rename(source, destination)
+                    shutil.copyfile(source, destination)
 
         return Response({"msg": "Page published successfully"}, status=status.HTTP_200_OK)

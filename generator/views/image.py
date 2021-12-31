@@ -17,8 +17,8 @@ class ImageView(APIView):
     Class View to upload image
     """
 
-    http_method_names = ["get", "post"]
-    permissiom_classes = (IsAuthenticated, IsNodeOrPageMaintainer)
+    http_method_names = ["get", "post", "delete"]
+    permission_classes = (IsNodeOrPageMaintainer,)
 
     def get(self, request):
         """
@@ -109,3 +109,39 @@ class ImageView(APIView):
         return Response({
             "msg": "Image uploaded successfully",
         }, status=status.HTTP_201_CREATED)
+
+    
+    def delete(self, request):
+        """
+        Returns the image name and path of a page
+
+        params = {
+            "xml_page_pk" : pk of the XMLPage object
+            "image_name" : name of the image
+        }
+        """
+
+        xml_page_pk = request.query_params.get('xml_page_pk', None)
+        image_name = request.query_params.get('image_name', None)
+
+        try:
+            xml_page_obj = XMLPage.objects.get(pk=xml_page_pk)
+        except XMLPage.DoesNotExist:
+            return Response({"msg": "XMLPage does not exist"}, status=status.HTTP_404_NOT_FOUND)
+        self.check_object_permissions(request, xml_page_obj)
+
+        # Retrieve Images from XML page and HTML page
+
+        xml_node = xml_page_obj.get_folder.path
+        xml_node_images = xml_node + "/assets/"
+        image_name = f"{sha256(xml_page_pk.encode('utf-8')).hexdigest()}_{image_name}"
+
+        for image in os.listdir(xml_node_images):
+           if image==image_name:
+                source = os.path.join(xml_node_images, image)
+                if os.path.isfile(source):
+                    os.remove(source)
+
+                    return Response(data={"message": "Image deleted Sucessfully"}, status=status.HTTP_200_OK)
+
+        return Response({"msg": "Image does not exist"}, status=status.HTTP_404_NOT_FOUND)

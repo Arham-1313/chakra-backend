@@ -13,7 +13,7 @@ from generator.utils.transpiler import (
     get_html_path_from_xml_path,
 )
 from generator.utils.write_xml import write_xml
-
+from filemanager.utils.file import create_file
 
 class PreviewDraftPageView(APIView):
     """
@@ -22,7 +22,7 @@ class PreviewDraftPageView(APIView):
     """
 
     http_method_names = ["get", ]
-    permissiom_classes = (IsAuthenticated, IsNodeOrPageMaintainer)
+    permission_classes = (IsAuthenticated, IsNodeOrPageMaintainer)
 
     def get(self, request, format=None):
         """
@@ -51,12 +51,27 @@ class PreviewDraftPageView(APIView):
         html_content = ""
 
         try:
-            write_xml(json.loads(page_data), xml_page_obj.draft_file.path)
-            
+            if page_data is not None:
+                if not xml_page_obj.draft_file:
+                    draft_file = create_file(
+                        parent_folder=xml_page_obj.get_folder,
+                        file_name=f"{xml_page_obj.title}.xml.draft",
+                    )
+                    xml_page_obj.draft_file = draft_file
+                    xml_page_obj.save()
+                write_xml(json.loads(page_data), xml_page_obj.draft_file.path)
+
             # Below thw output path to generate_html can be
             # anything as the output will be served on stdout
+            
+            draft_file = xml_page_obj.draft_file
+            path = ""
+            if draft_file is None:
+                path = xml_page_obj.file.path
+            else:
+                path = draft_file.path
             html_content = generate_html(
-                xml_page_obj.draft_file.path, "path", True)
+                path, "path", True)
         except Exception as e:
             return Response({"msg": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 

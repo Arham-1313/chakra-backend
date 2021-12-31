@@ -53,13 +53,19 @@ class XMLPagePermission(IsAuthenticated):
 
 class IsNodeOrPageMaintainer(IsAuthenticated):
 
+    valid_roles = [NODE_MAINTAINER, PAGE_MAINTAINER]
+
     def has_permission(self, request, view):
         return super().has_permission(request, view)
     
     def has_object_permission(self, request, view, obj):
+        
+        ct_folder = ContentType.objects.get(model='folder')
+        ct_page = ContentType.objects.get(model='xmlpage')
+        
         if Permission.objects.filter(
                 Q(user=request.user) & Q(role__in=self.valid_roles) & 
-                ((Q(content_type__name='folder') & Q(object_id=obj.get_folder.pk)) | (Q(content_type__name='xml_page') & Q(object_id=obj.pk)))
+                ((Q(content_type=ct_folder) & Q(object_id=obj.get_folder.pk)) | (Q(content_type=ct_page) & Q(object_id=obj.pk)))
             ).exists():
                 return True
         else:

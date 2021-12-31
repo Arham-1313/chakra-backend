@@ -170,6 +170,13 @@ class XMLPageViewset(viewsets.ModelViewSet):
             return Response({"msg": "Missing parameter page_data"}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
+            if not xml_page_obj.draft_file:
+                draft_file = create_file(
+                    parent_folder=xml_page_obj.get_folder,
+                    file_name=f"{xml_page_obj.title}.xml.draft",
+                )
+                xml_page_obj.draft_file = draft_file
+                xml_page_obj.save()
             write_xml(page_data, xml_page_obj.draft_file.path)
         except Exception as e:
             return Response({"msg": str(e)}, status=status.HTTP_400_BAD_REQUEST)
@@ -218,15 +225,20 @@ class XMLPageViewset(viewsets.ModelViewSet):
             # will delete yhe page model which 
             # will delete the XMLpage model
             if xml_page_obj.draft_file:
-                xml_page_obj.draft_file.delete()
+                draft_file = xml_page_obj.draft_file
+                draft_file.delete()
             if xml_page_obj.file:
-                xml_page_obj.file.delete()
-            xml_page_obj.page.file.delete()
+                file = xml_page_obj.file
+                file.delete()
+            page_file = xml_page_obj.page.file
+            page_file.delete()
         else:
             if xml_page_obj.draft_file:
-                xml_page_obj.draft_file.delete()
+                draft_file = xml_page_obj.draft_file
+                draft_file.delete()
             if xml_page_obj.file:
-                xml_page_obj.file.delete()
+                file = xml_page_obj.file
+                file.delete()
             else:
                 xml_page_obj.delete()   
         
