@@ -61,8 +61,8 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'cms_auth.middlewares.extract_cookie.ExtractCookieMiddleware'
 ]
-
 
 
 ROOT_URLCONF = 'cms_generator.urls'
@@ -172,5 +172,5 @@ CORS_EXPOSE_HEADERS = ["Content-Type", "X-CSRFToken"]
 CORS_ALLOW_CREDENTIALS = True
 
 # Filemanager global variables
-PERSONAL_ROOT = os.path.join(BASE_DIR,'media')
+PERSONAL_ROOT = os.path.join(BASE_DIR, 'media')
 BASE_PROTECTED_URL = '/api/cms_filemanager/media_files/'
