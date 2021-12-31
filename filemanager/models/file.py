@@ -3,7 +3,7 @@ import uuid
 import shutil
 
 
-from django.db.models.signals import pre_delete
+from django.db.models.signals import pre_delete, post_save
 from django.db import models
 from django.core.files.storage import FileSystemStorage
 from django.conf import settings
@@ -46,7 +46,7 @@ class File(Model):
         related_name='files',
         on_delete=models.CASCADE,
     )
-    
+
     permissions = GenericRelation(Permission, related_query_name='files')
 
     @property
@@ -91,4 +91,14 @@ def remove_file(sender, instance, **kwargs):
         pass
 
 
+def correct_name(sender, instance, **kwargs):
+    created = kwargs.get('created', True)
+    if created:
+        os_file_name = os.path.basename(instance.upload.name)
+        if os_file_name != instance.file_name:
+            instance.file_name = os_file_name
+            instance.save(overide=True)
+
+
 pre_delete.connect(remove_file, sender=File)
+post_save.connect(correct_name, sender=File)
