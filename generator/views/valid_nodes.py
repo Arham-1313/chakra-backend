@@ -31,15 +31,19 @@ class ValidNodesApiView(APIView):
         usr_prms = request.user.user_perms.all()
         resp_dict = {k: [] for k in VALID_CHILDREN.keys()}
         ctype = ContentType.objects.get(model='folder')
+        user_special_nodes = set()
         for perm in usr_prms:
             if perm.content_type == ctype:
                 if perm.role == NODE_MAINTAINER:
                     curr = perm.folders.all()[0]
                     while curr.parent.parent is not None:
                         curr = curr.parent
-
+                    user_special_nodes.add(curr)
                     resp_dict[curr.folder_name].append(
                         perm.folders.all()[0].folder_name)
+        final_dict = {}
+        for item in iter(user_special_nodes):
+            final_dict[item.folder_name] = resp_dict[item.folder_name]
 
-        return Response(resp_dict, status.HTTP_200_OK)
+        return Response(final_dict, status.HTTP_200_OK)
 # Note: Can we have NODE_MAINTAINER permission on each sub folder?
