@@ -19,10 +19,8 @@ class ValidNodesApiView(APIView):
 
         for folder in parent.folders.all():
             subfolders.add(folder.folder_name)
-            print(subfolders)
 
             for child in folder.folders.all():
-                print(child.folder_name)
                 self.get_folders(child, subfolders)
 
     def get(self, request):
@@ -40,27 +38,21 @@ class ValidNodesApiView(APIView):
         }
         """
         usr_prms = request.user.user_perms.all()
-        resp_dict = {k: set() for k in VALID_CHILDREN.keys()}
+        node_dict = {}
         ctype = ContentType.objects.get(model='folder')
-        user_special_nodes = set()
         for perm in usr_prms:
-            if perm.content_type == ctype:
-                if perm.role == NODE_MAINTAINER:
-                    curr = perm.folders.all()[0]
-                    parent_subfolders = set()
 
-                    while curr.parent.parent is not None:
-                        curr = curr.parent
-                    user_special_nodes.add(curr)
+            if perm.content_type != ctype:
+                continue
 
-                    self.get_folders(perm.folders.all()[0], parent_subfolders)
-                    print(parent_subfolders)
+            if perm.role == NODE_MAINTAINER:
+                curr_folder = perm.folders.get()
+                parent_subfolders = set()
+                while curr_folder.parent.parent is not None:
+                    curr_folder = curr_folder.parent
+                node_dict[curr_folder.folder_name] = set()
+                self.get_folders(perm.folders.get(), parent_subfolders)
+                for item in iter(parent_subfolders):
+                    node_dict[curr_folder.folder_name].add(item)
 
-                    for item in iter(parent_subfolders):
-                        resp_dict[curr.folder_name].add(item)
-
-        final_dict = {}
-        for item in iter(user_special_nodes):
-            final_dict[item.folder_name] = resp_dict[item.folder_name]
-
-        return Response(final_dict, status.HTTP_200_OK)
+        return Response(node_dict, status.HTTP_200_OK)

@@ -7,6 +7,8 @@ from django.db.models import Q
 from generator.models import Page, XMLPage
 from cms_auth.models import Permission
 from rest_framework import status
+from django.db.models import Q
+from django.contrib.contenttypes.models import ContentType
 import json
 import copy
 
@@ -53,13 +55,34 @@ class HomePageView(APIView):
             mydt = mydt['parent_node']
 
         return cnt >= len(val)
-# Not Working as expected
 
     def searchChildNode(self, lt: list, val: list, file):
         for mydict in lt:
             if self.search(mydict, val[:: -1], file):
                 return True
         return False
+
+    def get_files(self, parent, files: set):
+
+        for item in parent.files.all():
+            if self.xml_from_file(item) is not None:
+                files.add(self.xml_from_file(item))
+
+        for folder in parent.folders.all():
+
+            for child in folder.folders.all():
+                self.get_files(child, files)
+
+    def xml_from_file(self, file):
+
+        if file.draft_xml_page is not None:
+            return file.draft_xml_page
+
+        elif file.xml_page is not None:
+            return file.xml_page
+
+        else:
+            return None
 
     def get(self, request):
         """
@@ -83,7 +106,7 @@ class HomePageView(APIView):
                 },
 
             ],
-            leaf:[
+            special_leaf_nodes:[
                 {
                     page: <file>,
                     status : <status>
@@ -94,8 +117,8 @@ class HomePageView(APIView):
         }
 
         """
-        xmlpages = XMLPage.objects.all()
-        user_xml_pages = []
+
+        user_xml_pages = set()
         resp_dict = {k: {} for k in VALID_CHILDREN.keys()}
         user_special_nodes = set()
 
@@ -104,11 +127,20 @@ class HomePageView(APIView):
             resp_dict[key]['special_leaf_nodes'] = list()
             resp_dict[key]['nodes'] = list()
 
-        for xml_page in xmlpages:
-            for perm in xml_page.page_maintainers.all():
-                if perm.user == request.user:
-                    user_xml_pages.append(xml_page)
-                    break
+        ct_xml_page = ContentType.objects.get(model='xmlpage')
+        ct_folder = ContentType.objects.get(model='folder')
+
+        xml_page_perms = Permission.objects.filter(Q(user=request.user) & Q(
+            role=PAGE_MAINTAINER) & Q(content_type=ct_xml_page))
+        folder_perms = Permission.objects.filter(Q(user=request.user) & Q(
+            role=NODE_MAINTAINER) & Q(content_type=ct_folder))
+
+        for perm in xml_page_perms.all():
+            user_xml_pages.add(perm.xml_pages.get())
+
+        for perm in folder_perms.all():
+            folder = perm.folders.get()
+            self.get_files(folder, user_xml_pages)
 
         for xmlpage in user_xml_pages:
             f = xmlpage.draft_file if xmlpage.draft_file is not None else xmlpage.file
