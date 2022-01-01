@@ -1,11 +1,10 @@
 import os
 import re
 import shutil
+import mimetypes
 
 from django.http import HttpResponse
 from django.conf import settings
-from django.utils.encoding import smart_str
-from django.views.static import serve
 
 from rest_framework import status, exceptions, viewsets
 from rest_framework.views import APIView
@@ -187,4 +186,8 @@ class FileView(viewsets.ModelViewSet):
             return HttpResponse("file not found", status=status.HTTP_400_BAD_REQUEST)
         self.check_object_permissions(request, file)
         filepath = file.path
-        return serve(request, os.path.basename(filepath), os.path.dirname(filepath))
+        path = open(filepath, 'rb')
+        mime_type, _ = mimetypes.guess_type(filepath)
+        response = HttpResponse(path, content_type=mime_type)
+        response['Content-Disposition'] = "attachment; filename=%s" % file.file_name
+        return response
