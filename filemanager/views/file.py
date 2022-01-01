@@ -21,9 +21,7 @@ from filemanager.permissions.folder import HasFolderOwnerPermission
 
 from cms_generator.settings import PERSONAL_ROOT, BASE_PROTECTED_URL
 
-# Below method will be working in production version when nginx will serve.
-# ToDo: Make the method work in django development mode also.
-
+# TODO: remove list view from model viewset
 
 class FileView(viewsets.ModelViewSet):
     """
@@ -40,7 +38,8 @@ class FileView(viewsets.ModelViewSet):
         'move': [HasFileOwnerPermission],
         'rename': [HasFileOwnerPermission],
         'destroy': [HasFileOwnerPermission],
-        'download': [HasFileOwnerPermission]
+        'download': [HasFileOwnerPermission],
+        'get_root_files': [IsAuthenticated],
     }
 
     def get_permissions(self):
@@ -191,3 +190,12 @@ class FileView(viewsets.ModelViewSet):
         response = HttpResponse(path, content_type=mime_type)
         response['Content-Disposition'] = "attachment; filename=%s" % file.file_name
         return response
+
+    @action(methods=['get'], detail=False, url_name='get_root_files', url_path='get_root_files')
+    def get_root_files(self, request):
+        person = self.request.user
+        files = File.objects.filter(permissions__user=person)
+        serializer = self.get_serializer(
+            files, many=True
+        )
+        return Response(serializer.data, status=status.HTTP_200_OK)
