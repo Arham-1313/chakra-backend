@@ -3,15 +3,15 @@ Valid parent nodes within each of the special nodes
 """
 from generator.utils.specialnodes_config import *
 
-INSTITUTE_CHILDREN = [
+INSTITUTE_CHILDREN = (
     'About the instiute'
-]
+)
 
-ADMISSIONS_CHILDREN = [
+ADMISSIONS_CHILDREN = (
     'UG Admissions', 'PG Admissions', 'PHD Admissions'
-]
+)
 
-ADMINISTRATION_CHILDREN = [
+ADMINISTRATION_CHILDREN = (
     'Overview',
     'Administrative Positions',
     'Organization'
@@ -19,8 +19,8 @@ ADMINISTRATION_CHILDREN = [
     'Deans Structure',
     'Resources'
 
-]
-ACADEMICS_CHILDREN = [
+)
+ACADEMICS_CHILDREN = (
     'About'
     'Noticeboard',
     'Calendar'
@@ -30,9 +30,9 @@ ACADEMICS_CHILDREN = [
     'Quick Downloads',
     'Centres',
     'Resources for all'
-]
+)
 
-CAMPUS_LIFE_CHILDREN = [
+CAMPUS_LIFE_CHILDREN = (
     'Overview',
     'Hostel Life',
     'Guest House',
@@ -46,8 +46,8 @@ CAMPUS_LIFE_CHILDREN = [
     'Freshers’ FAQ',
     'Map and Telephone Directory'
 
-]
-DEPARTMENTS_CHILDREN = [
+)
+DEPARTMENTS_CHILDREN = (
     'About Us'
     'Announcements'
     'Academics'
@@ -57,26 +57,26 @@ DEPARTMENTS_CHILDREN = [
     'Research'
     'Placement Stats',
     'Miscellaneous'
-]
-RESEARCH_CHILDREN = [
+)
+RESEARCH_CHILDREN = (
     'Departmental Research',
     'Industrial Research'
-]
-CAREERS_CHILDREN = [
+)
+CAREERS_CHILDREN = (
     'Intern@IITR',
     'Faculty Positions',
     'Other job openings',
     'Recruitment Exam Archives',
     'FAQs'
-]
-PLACEMENTS_CHILDREN = [
+)
+PLACEMENTS_CHILDREN = (
     'Overview',
     'Why recruit?',
     'Placement Anaylsis',
     'FAQs',
     'Contact Us'
-]
-RESOURCES_CHILDREN = [
+)
+RESOURCES_CHILDREN = (
     'Administrative',
     'Academic',
     'Funds Transfer',
@@ -88,7 +88,7 @@ RESOURCES_CHILDREN = [
     'Services and Support',
     'Budding startups from IITR',
     'For alumni',
-]
+)
 
 VALID_CHILDREN = {
     INSTITUTE: INSTITUTE_CHILDREN,

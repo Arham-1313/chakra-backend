@@ -25,15 +25,15 @@ class HomePageView(APIView):
         if len(elements) > 1:
             result[elements[0]] = self.add_key(elements[1:], value[1:])
             result['folder_name'] = value[0]
-            result['childNode'] = []
+            result['child_node'] = []
         else:
             result[elements[0]] = value[0]
-            result['childNode'] = []
+            result['child_node'] = []
         return result
 
     def search(self, dt: dict, val: list, file):
         """
-        Search for a nested level to append childNode, returns False if no such nested structure exists
+        Search for a nested level to append child_node, returns False if no such nested structure exists
         """
         cnt = 0
         mydt = dt
@@ -44,13 +44,13 @@ class HomePageView(APIView):
             if mydt.get('folder_name') is not None:
                 if mydt['folder_name'] != val[cnt]:
                     return False
-            elif mydt['parentNode'] != val[cnt]:
+            elif mydt['parent_node'] != val[cnt]:
                 return False
             cnt += 1
             if cnt >= len(val):
-                mydt['childNode'].append(file)
+                mydt['child_node'].append(file)
                 break
-            mydt = mydt['parentNode']
+            mydt = mydt['parent_node']
 
         return cnt >= len(val)
 # Not Working as expected
@@ -68,12 +68,12 @@ class HomePageView(APIView):
         sp1:{
             nodes:[
                 {
-                    parentNode:{
-                        parentNode :{
+                    parent_node:{
+                        parent_node :{
                             .
                             .
                             {
-                                parentNode: <folder-name>
+                                parent_node: <folder-name>
                                 children = []
                             }
                         }
@@ -97,11 +97,11 @@ class HomePageView(APIView):
         xmlpages = XMLPage.objects.all()
         user_xml_pages = []
         resp_dict = {k: {} for k in VALID_CHILDREN.keys()}
+        user_special_nodes = set()
 
         for key in VALID_CHILDREN.keys():
-            # for i in range(1, self.MAX_FOLDER_DEPTH):
-            #     resp_dict[key][i] = list()
-            resp_dict[key]['spLeafNode'] = list()
+
+            resp_dict[key]['special_leaf_nodes'] = list()
             resp_dict[key]['nodes'] = list()
 
         for xml_page in xmlpages:
@@ -125,9 +125,9 @@ class HomePageView(APIView):
                 folder = folder.parent
                 cnt += 1
             sp_name = folder.folder_name
-            print(sp_name)
+            user_special_nodes.add(sp_name)
             if len(val) == 0:
-                resp_dict[sp_name]['spLeafNode'].append(file_dict)
+                resp_dict[sp_name]['special_leaf_nodes'].append(file_dict)
 
             else:
                 exists = False
@@ -136,7 +136,12 @@ class HomePageView(APIView):
 
                 if not exists:
                     resp_dict[sp_name]['nodes'].append(self.add_key(
-                        ['parentNode' for x in range(cnt)], val[::-1]))
+                        ['parent_node' for x in range(cnt)], val[::-1]))
                     self.searchChildNode(
                         resp_dict[sp_name]['nodes'], val, file_dict)
-        return Response(resp_dict, status.HTTP_200_OK)
+
+            final_dict = {}
+
+            for item in iter(user_special_nodes):
+                final_dict[item] = resp_dict[item]
+        return Response(final_dict, status.HTTP_200_OK)
