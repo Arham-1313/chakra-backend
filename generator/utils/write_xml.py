@@ -1,4 +1,6 @@
 from lxml import etree as ET
+from .parse_csv import parse_csv
+
 """
 JSON Format Reference
 label is the tag, innerText and children are self-explanatory 
@@ -42,6 +44,9 @@ def json_to_xml(data: dict):
     label = data.get('label', None)
     if label is None:
         raise("Label none of an element!")
+    if (label == 'Table' and data.get("src", None) is not None):
+        data = parse_csv(data.get("src"))
+
     root = ET.Element(label)
     for key in data.keys():
         if key in ['children', 'label', 'innerText', 'id']:

@@ -22,9 +22,10 @@ def xml_to_json(xml_element: ET._Element):
     for key in xml_element.attrib:
         component[key] = xml_element.attrib.get(key)
     children = list()
-    for child in xml_element:
-        id += 1
-        children.append(xml_to_json(child))
+    if (xml_element.tag != 'Table'):
+        for child in xml_element:
+            id += 1
+            children.append(xml_to_json(child))
     if(len(children) != 0):
         component['children'] = children
     return component
