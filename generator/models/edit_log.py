@@ -3,6 +3,7 @@ from cms_auth.models import CMSUser
 from cms_auth.constants import ACTIONS
 from generator.models import XMLPage
 
+
 class EditLog(models.Model):
     """
     Model for recording the add and edit logs 
@@ -17,3 +18,6 @@ class EditLog(models.Model):
 
     class Meta:
         app_label = "generator"
+
+    def __str__(self):
+        return f"{self.id}:{self.action}"

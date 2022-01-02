@@ -4,6 +4,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from rest_framework import status, viewsets
+from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 
@@ -29,6 +30,7 @@ from filemanager.models import (
 from filemanager.utils.file import create_file
 from generator.utils.write_xml import write_xml
 from generator.utils.parse_xml import json_from_file
+from generator.serializers import EditLogSerializer
 
 
 class XMLPageViewset(viewsets.ModelViewSet):
@@ -245,3 +247,17 @@ class XMLPageViewset(viewsets.ModelViewSet):
         return Response({
             "msg": "XMLPage deleted successfully",
         }, status=status.HTTP_200_OK)
+
+    @action(methods=['get'], detail=False, name="get_logs")
+    def get_logs(self, request):
+        page_id = request.GET.get("xml_page_pk", None)
+        if page_id is None:
+            return Response({"error": "Missing get parameter xml_page_pk"}, status.HTTP_400_BAD_REQUEST)
+
+        xmlpage = XMLPage.objects.get(id=page_id)
+        log_queryset = xmlpage.page_logs.all()
+        self.check_object_permissions(request, xmlpage)
+        if log_queryset.exists():
+            serializer = EditLogSerializer(log_queryset, many=True)
+            return Response(serializer.data, status.HTTP_200_OK)
+        return Response({"error": "No logs found for requested page"}, status.HTTP_404_NOT_FOUND)

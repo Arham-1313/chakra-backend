@@ -75,10 +75,10 @@ class HomePageView(APIView):
 
     def xml_from_file(self, file):
 
-        if file.draft_xml_page is not None:
+        if getattr(file, "draft_xml_page", None) is not None:
             return file.draft_xml_page
 
-        elif file.xml_page is not None:
+        elif getattr(file, "xml_page", None) is not None:
             return file.xml_page
 
         else:
@@ -142,7 +142,7 @@ class HomePageView(APIView):
             folder = perm.folders.get()
             self.get_files(folder, user_xml_pages)
 
-        for xmlpage in user_xml_pages:
+        for xmlpage in iter(user_xml_pages):
             f = xmlpage.draft_file if xmlpage.draft_file is not None else xmlpage.file
             folder = f.folder
             file_dict = {
@@ -172,8 +172,8 @@ class HomePageView(APIView):
                     self.searchChildNode(
                         resp_dict[sp_name]['nodes'], val, file_dict)
 
-            final_dict = {}
+        final_dict = {}
 
-            for item in iter(user_special_nodes):
-                final_dict[item] = resp_dict[item]
+        for item in iter(user_special_nodes):
+            final_dict[item] = resp_dict[item]
         return Response(final_dict, status.HTTP_200_OK)
