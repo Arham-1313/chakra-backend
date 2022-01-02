@@ -7,6 +7,17 @@ from cms_auth.models import Permission
 from cms_auth.constants import XML_ROOT_URL, HTML_ROOT_URL
 
 
+def check_parent_folder(folder, ct_folder, request):
+    while folder.parent.parent is not None:
+        if Permission.objects.filter(Q(user=request.user) & Q(role=NODE_MAINTAINER) &
+                                     ((Q(content_type=ct_folder)
+                                      & Q(object_id=folder.pk)))
+                                     ).exists():
+            return True
+        folder = folder.parent
+    return Permission.objects.filter(Q(user=request.user) & Q(role=NODE_MAINTAINER) & ((Q(content_type=ct_folder) & Q(object_id=folder.pk)))).exists()
+
+
 class XMLPagePermission(IsAuthenticated):
     """
     Check permissions for XML Pages
@@ -24,7 +35,8 @@ class XMLPagePermission(IsAuthenticated):
                 return True
             ct = ContentType.objects.get(model='folder')
             if Permission.objects.filter(
-                Q(user=user) & Q(content_type=ct) & Q(object_id=parent_node_pk) & Q(role=NODE_MAINTAINER)
+                Q(user=user) & Q(content_type=ct) & Q(
+                    object_id=parent_node_pk) & Q(role=NODE_MAINTAINER)
             ).exists():
                 return True
             else:
@@ -33,22 +45,14 @@ class XMLPagePermission(IsAuthenticated):
     def has_object_permission(self, request, view, obj):
         ct_folder = ContentType.objects.get(model='folder')
         ct_page = ContentType.objects.get(model='xmlpage')
-        
+
         if request.method == "DELETE":
-            if Permission.objects.filter(
-                Q(user=request.user) & Q(content_type=ct_folder) & Q(object_id=obj.get_folder.pk) & Q(role=NODE_MAINTAINER)
-            ).exists():
-                return True
-            else:
-                return False
+            return check_parent_folder(obj.get_folder, ct_folder, request)
+
         elif request.method in ["PUT", "GET"]:
-            if Permission.objects.filter(
-                Q(user=request.user) & Q(role__in=self.valid_roles) & 
-                ((Q(content_type=ct_folder) & Q(object_id=obj.get_folder.pk)) | (Q(content_type=ct_page) & Q(object_id=obj.pk)))
-            ).exists():
-                return True
-            else:
-                return False
+            page_maintainer = Permission.objects.filter(
+                Q(user=request.user) & Q(role=PAGE_MAINTAINER) & (Q(content_type=ct_page) & Q(object_id=obj.pk))).exists()
+            return check_parent_folder(obj.get_folder, ct_folder, request) | page_maintainer
 
 
 class IsNodeOrPageMaintainer(IsAuthenticated):
@@ -57,16 +61,12 @@ class IsNodeOrPageMaintainer(IsAuthenticated):
 
     def has_permission(self, request, view):
         return super().has_permission(request, view)
-    
+
     def has_object_permission(self, request, view, obj):
-        
+
         ct_folder = ContentType.objects.get(model='folder')
         ct_page = ContentType.objects.get(model='xmlpage')
-        
-        if Permission.objects.filter(
-                Q(user=request.user) & Q(role__in=self.valid_roles) & 
-                ((Q(content_type=ct_folder) & Q(object_id=obj.get_folder.pk)) | (Q(content_type=ct_page) & Q(object_id=obj.pk)))
-            ).exists():
-                return True
-        else:
-            return False
+
+        page_maintainer = Permission.objects.filter(
+            Q(user=request.user) & Q(role=PAGE_MAINTAINER) & (Q(content_type=ct_page) & Q(object_id=obj.pk))).exists()
+        return check_parent_folder(obj.get_folder, ct_folder, request) | page_maintainer

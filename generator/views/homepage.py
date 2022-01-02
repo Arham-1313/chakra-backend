@@ -66,7 +66,7 @@ class HomePageView(APIView):
 
         for item in parent.files.all():
             if self.xml_from_file(item) is not None:
-                files.add(self.xml_from_file(item))
+                files.add((self.xml_from_file(item), True))
 
         for folder in parent.folders.all():
 
@@ -136,19 +136,20 @@ class HomePageView(APIView):
             role=NODE_MAINTAINER) & Q(content_type=ct_folder))
 
         for perm in xml_page_perms.all():
-            user_xml_pages.add(perm.xml_pages.get())
+            user_xml_pages.add((perm.xml_pages.get(), False))
 
         for perm in folder_perms.all():
             folder = perm.folders.get()
             self.get_files(folder, user_xml_pages)
 
-        for xmlpage in iter(user_xml_pages):
+        for xmlpage, can_duplicate in iter(user_xml_pages):
             f = xmlpage.draft_file if xmlpage.draft_file is not None else xmlpage.file
             folder = f.folder
             file_dict = {
-                "page": f.file_name,
+                "page": xmlpage.title,
                 "status": "draft" if xmlpage.page is None else "publish",
-                "id": xmlpage.id
+                "id": xmlpage.id,
+                "can_duplicate": can_duplicate
             }
             cnt = 0
             val = []
