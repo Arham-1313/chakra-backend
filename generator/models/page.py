@@ -1,8 +1,10 @@
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.contrib.contenttypes.fields import GenericRelation
+from django.contrib.contenttypes.models import ContentType
 from filemanager.models import File
 from cms_auth.models import Permission
+from cms_auth.constants import NODE_MAINTAINER
 
 
 class Page(models.Model):
@@ -60,6 +62,21 @@ class XMLPage(models.Model):
             return self.draft_file.folder
         elif self.file:
             return self.file.folder
+
+    @property
+    def get_node_maintainers_permissions(self):
+        folder = self.get_folder
+        ct_folder = ContentType.objects.get(model='folder')
+        node_maintainers = Permission.objects.none()
+        while folder.parent.parent is not None:
+            node_maintainers |= Permission.objects.filter(
+                content_type=ct_folder, object_id=folder.pk, role=NODE_MAINTAINER)
+            folder = folder.parent
+
+        node_maintainers |= Permission.objects.filter(
+            content_type=ct_folder, object_id=folder.pk, role=NODE_MAINTAINER)
+
+        return node_maintainers.distinct()
 
     def clean(self) -> None:
         super().clean()

@@ -247,16 +247,58 @@ class XMLPageViewset(viewsets.ModelViewSet):
             "msg": "XMLPage deleted successfully",
         }, status=status.HTTP_200_OK)
 
-    @action(methods=['get'], detail=False, name="get_logs")
-    def get_logs(self, request):
-        page_id = request.GET.get("xml_page_pk", None)
-        if page_id is None:
-            return Response({"error": "Missing get parameter xml_page_pk"}, status.HTTP_400_BAD_REQUEST)
+    @action(methods=['get'], detail=True, name="get_logs")
+    def get_logs(self, request, pk):
+        
+        try:
+            xmlpage = XMLPage.objects.get(id=int(pk))
+        except XMLPage.DoesNotExist:
+            return Response({"error": "XMLPage does not exist"}, status.HTTP_404_NOT_FOUND)
 
-        xmlpage = XMLPage.objects.get(id=page_id)
         log_queryset = xmlpage.page_logs.all()
         self.check_object_permissions(request, xmlpage)
         if log_queryset.exists():
             serializer = EditLogSerializer(log_queryset, many=True)
             return Response(serializer.data, status.HTTP_200_OK)
         return Response({"error": "No logs found for requested page"}, status.HTTP_404_NOT_FOUND)
+
+    @action(methods=['get'], detail=True, name="get_page_maintainers")
+    def get_page_maintainers(self, request, pk):
+        try:
+            xmlpage = XMLPage.objects.get(id=int(pk))
+        except XMLPage.DoesNotExist:
+            return Response({"error": "XMLPage does not exist"}, status.HTTP_404_NOT_FOUND)
+        
+        self.check_object_permissions(request, xmlpage)
+        response = []
+        page_maintainers = xmlpage.page_maintainers.all(
+        ).values_list("user__pk", "user__username")
+        node_maintainers = xmlpage.get_node_maintainers_permissions.values_list(
+            "user__pk", "user__username").distinct()
+        edit_logs = xmlpage.page_logs.all()
+        for page_maintainer in page_maintainers:
+            entry = {}
+            entry["user_pk"] = page_maintainer[0]
+            entry["user_name"] = page_maintainer[1]
+            entry["permission"] = "Page Maintianer"
+            last_log = edit_logs.filter(
+                page=xmlpage, user__pk=page_maintainer[0]).order_by('-time')
+            if last_log:
+                entry["last_log"] = last_log[0].time
+            else:
+                entry["last_log"] = None
+            response.append(entry)
+        for node_maintainer in node_maintainers:
+            entry = {}
+            entry["user_pk"] = node_maintainer[0]
+            entry["user_name"] = node_maintainer[1]
+            entry["permission"] = "Node Maintianer"
+            last_log = edit_logs.filter(
+                page=xmlpage, user__pk=node_maintainer[0]).order_by('-time')
+            if last_log:
+                entry["last_log"] = last_log[0].time
+            else:
+                entry["last_log"] = None
+            response.append(entry)
+
+        return Response(response, status.HTTP_200_OK)
