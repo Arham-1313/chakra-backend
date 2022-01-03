@@ -1,7 +1,5 @@
 import os
-import json
 from hashlib import sha256
-from pathlib import Path
 
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -12,20 +10,18 @@ from cms_auth.models import (
     Permission,
     CMSUser,
 )
+from generator.utils.write_meta import get_new_json
 from generator.permissions.page import XMLPagePermission
 from cms_auth.constants import (
-    XML_ROOT_URL,
     PAGE_MAINTAINER,
     MODIFIED
 )
 from generator.models import (
     EditLog,
     XMLPage,
-    Page
 )
 from filemanager.models import (
     Folder,
-    File,
 )
 from filemanager.utils.file import create_file
 from generator.utils.write_xml import write_xml
@@ -105,7 +101,7 @@ class XMLPageViewset(viewsets.ModelViewSet):
         except Folder.DoesNotExist:
             return Response({"msg": "Parent node does not exist"}, status=status.HTTP_404_NOT_FOUND)
 
-        if(XMLPage.objects.filter(title=title, file__folder__pk=parent_node_pk).exists()):
+        if(XMLPage.objects.filter(file__file_name=title, file__folder__pk=parent_node_pk).exists()):
             return Response({"msg": "XMLPage with Title already exists with the given name"}, status=status.HTTP_400_BAD_REQUEST)
 
         cms_users = []
@@ -116,9 +112,17 @@ class XMLPageViewset(viewsets.ModelViewSet):
                 return Response({"msg": f"CMSUser with id {_pk} does not exist"}, status=status.HTTP_404_NOT_FOUND)
             cms_users.append(cms_user_obj)
         try:
+
+            # Make a draft file for the XMLPage
+
+            draft_file = create_file(
+                parent_folder=parent_node,
+                file_name=f"{title}.xml.draft",
+            )
+
             xml_page_obj = XMLPage.objects.create(
                 title=title,
-                description=description,
+                draft_file=draft_file
             )
             permission_objs = []
             for cms_user in cms_users:
@@ -131,14 +135,9 @@ class XMLPageViewset(viewsets.ModelViewSet):
                 )
             Permission.objects.bulk_create(permission_objs)
 
-            # Make a draft file for the XMLPage
+            write_xml(get_new_json(title, description),
+                      xml_page_obj.draft_file.path)
 
-            draft_file = create_file(
-                parent_folder=parent_node,
-                file_name=f"{title}.xml.draft",
-            )
-            xml_page_obj.draft_file = draft_file
-            xml_page_obj.save()
         except Exception as e:
             return Response({"msg": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 

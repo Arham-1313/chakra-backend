@@ -1,3 +1,4 @@
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.contrib.contenttypes.fields import GenericRelation
 from filemanager.models import File
@@ -14,7 +15,7 @@ class Page(models.Model):
     short_url = models.CharField(max_length=100, null=True, blank=True)
 
     class Meta:
-        app_label = "cms_auth"
+        app_label = "generator"
 
     def __str__(self):
         """
@@ -36,7 +37,6 @@ class XMLPage(models.Model):
     """
 
     title = models.CharField(max_length=255, blank=True, null=True)
-    description = models.TextField(blank=True, null=True)
     file = models.OneToOneField(
         File, null=True, blank=True, on_delete=models.CASCADE, related_name="xml_page")
     draft_file = models.OneToOneField(
@@ -61,5 +61,10 @@ class XMLPage(models.Model):
         elif self.file:
             return self.file.folder
 
+    def clean(self) -> None:
+        super().clean()
+        if self.file is None and self.draft_file is None:
+            raise ValidationError("Both file and draft_file cannot be None!")
+
     class Meta:
-        app_label = "cms_auth"
+        app_label = "generator"
