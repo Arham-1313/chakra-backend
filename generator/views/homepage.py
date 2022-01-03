@@ -110,7 +110,8 @@ class HomePageView(APIView):
                 {
                     page: <file>,
                     status : <status>
-                    id : <id>
+                    id : <id>,
+                    can_duplicate: <bool>
                 },
 
             ]

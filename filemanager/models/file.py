@@ -66,7 +66,7 @@ class File(Model):
         Return the string representation of the model
         """
         file_name = self.file_name
-        return f'{self.id}: {file_name}'
+        return f'{self.id}: {file_name}--{self.relative_path}'
 
     def clean(self):
         if os.path.exists(self.path):

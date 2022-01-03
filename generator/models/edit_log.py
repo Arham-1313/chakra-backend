@@ -20,4 +20,4 @@ class EditLog(models.Model):
         app_label = "generator"
 
     def __str__(self):
-        return f"{self.id}:{self.action}"
+        return f"{self.id}:{self.action}|{self.page}"

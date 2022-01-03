@@ -23,7 +23,17 @@ class Permission(models.Model):
     content_object = GenericForeignKey()
 
     def __str__(self):
-        return f"{self.user} | {self.role}"
+
+        ref_obj = self.content_object
+        ref_prop = f"{ref_obj}"
+        model_class = ref_obj.__class__.__name__
+        if model_class in ['File', 'Folder']:
+
+            if model_class == 'File':
+                ref_prop = f"{ref_obj.id} {ref_obj.file_name}"
+            else:
+                ref_prop = f"{ref_obj.id} {ref_obj.folder_name}"
+        return f"{self.user}:{self.role} -- {model_class}: {ref_prop}"
 
     class Meta:
         app_label = "cms_auth"

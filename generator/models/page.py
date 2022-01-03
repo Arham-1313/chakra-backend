@@ -52,7 +52,7 @@ class XMLPage(models.Model):
         :return: the string representation of the model
         """
 
-        return f"{self.pk}--{self.title}"
+        return f"{self.pk}: {self.title}"
 
     @property
     def get_folder(self):
