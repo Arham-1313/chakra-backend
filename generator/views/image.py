@@ -45,7 +45,7 @@ class ImageView(APIView):
 
         for image in os.listdir(xml_node_images):
             if(image.startswith(sha256(xml_page_pk.encode('utf-8')).hexdigest())):
-                name = image.split('_')[1]
+                name = image.split('_', 1)[1]
                 source = os.path.join(xml_node_images, image)
                 if os.path.isfile(source):
                     images_list.append(
