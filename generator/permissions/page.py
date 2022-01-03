@@ -44,8 +44,8 @@ class XMLPagePermission(IsAuthenticated):
 
     def has_object_permission(self, request, view, obj):
         ct_folder = ContentType.objects.get(model='folder')
-        ct_page = ContentType.objects.get(model='xmlpage')
-
+        ct_page = ContentType.objects.get(
+            app_label='generator', model='xmlpage')
         if request.method == "DELETE":
             return check_parent_folder(obj.get_folder, ct_folder, request)
 
@@ -65,8 +65,8 @@ class IsNodeOrPageMaintainer(IsAuthenticated):
     def has_object_permission(self, request, view, obj):
 
         ct_folder = ContentType.objects.get(model='folder')
-        ct_page = ContentType.objects.get(model='xmlpage')
-
+        ct_page = ContentType.objects.get(
+            app_label='generator', model='xmlpage')
         page_maintainer = Permission.objects.filter(
             Q(user=request.user) & Q(role=PAGE_MAINTAINER) & (Q(content_type=ct_page) & Q(object_id=obj.pk))).exists()
         return check_parent_folder(obj.get_folder, ct_folder, request) | page_maintainer

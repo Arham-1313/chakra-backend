@@ -1,9 +1,13 @@
 import json
+import os, shutil
+from hashlib import sha256
 from django.http import HttpResponse
+from generator.utils.preview_xml import get_preview_xml
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 from rest_framework import status
 from rest_framework.response import Response
+from generator.constants import TMP_FOLDER_PATH
 
 from generator.permissions.page import IsNodeOrPageMaintainer
 
@@ -71,8 +75,20 @@ class PreviewDraftPageView(APIView):
                 path = xml_page_obj.file.path
             else:
                 path = draft_file.path
+            xml_content = get_preview_xml(path)
             html_content = generate_html(
-                path, "path", True)
+                xml_content, "path", True)
+            
+            xml_node = xml_page_obj.get_folder.path
+            xml_node_images = xml_node+"/assets/"
+            
+            for image in os.listdir(xml_node_images):
+                if(image.startswith(sha256(str(xml_page_pk).encode('utf-8')).hexdigest())):
+                    source = os.path.join(xml_node_images, image)
+                    destination = os.path.join(TMP_FOLDER_PATH, image)
+                    if os.path.isfile(source):
+                        shutil.copyfile(source, destination)
+
         except Exception as e:
             return Response({"msg": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 

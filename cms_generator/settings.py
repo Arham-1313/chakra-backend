@@ -49,7 +49,8 @@ INSTALLED_APPS = [
     'generator',
     'cms_auth',
     'filemanager',
-    'corsheaders'
+    'corsheaders',
+    'django_crontab'
 ]
 
 MIDDLEWARE = [
@@ -174,3 +175,7 @@ CORS_ALLOW_CREDENTIALS = True
 # Filemanager global variables
 PERSONAL_ROOT = os.path.join(BASE_DIR, 'media')
 BASE_PROTECTED_URL = '/api/cms_filemanager/media_files/'
+# CronJobs
+CRONJOBS = [
+    ('*/60 * * * *', 'generator.cron.my_scheduled_job')
+]

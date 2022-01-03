@@ -11,11 +11,12 @@ def generate_html(input_path: str, output_path: str, write_stdout: bool):
     # TODO: Correct the path of the header, footer parameters
     if write_stdout:
         _process = subprocess.Popen(f"./cms-transpiler \
+            --stdin-input \
             --write-stdout \
-            -i {input_path} \
+            -i \'{input_path}\' \
             -o {output_path} \
-            -f {input_path} \
-            --header-spec {input_path} \
+            -f {output_path} \
+            --header-spec {output_path} \
             -c {TRANSPILER_COMPONENTS_PATH}",
             stdout=subprocess.PIPE, shell=True,
             cwd=TRANSPILER_PATH
