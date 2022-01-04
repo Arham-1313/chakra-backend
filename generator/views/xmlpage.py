@@ -257,10 +257,8 @@ class XMLPageViewset(viewsets.ModelViewSet):
 
         log_queryset = xmlpage.page_logs.all()
         self.check_object_permissions(request, xmlpage)
-        if log_queryset.exists():
-            serializer = EditLogSerializer(log_queryset, many=True)
-            return Response(serializer.data, status.HTTP_200_OK)
-        return Response({"error": "No logs found for requested page"}, status.HTTP_404_NOT_FOUND)
+        serializer = EditLogSerializer(log_queryset, many=True)
+        return Response(serializer.data, status.HTTP_200_OK)
 
     @action(methods=['get'], detail=True, name="get_page_maintainers")
     def get_page_maintainers(self, request, pk):
