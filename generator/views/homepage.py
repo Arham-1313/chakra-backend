@@ -9,15 +9,24 @@ from cms_auth.models import Permission
 from rest_framework import status
 from django.db.models import Q
 from django.contrib.contenttypes.models import ContentType
-import json
-import copy
-
+from collections import namedtuple
 
 class HomePageView(APIView):
 
     permission_classes = [IsAuthenticated]
     valid_roles = [NODE_MAINTAINER, PAGE_MAINTAINER]
     MAX_FOLDER_DEPTH = 10
+
+    # We create a named tuple to store the (xml_page, can_duplicate) tuple. We do this
+    # because the tuple is unique when the xml page is unique
+    
+    BaseXMLPageTuple = namedtuple('BaseXMLPageTuple', ['xml_page', 'can_duplicate'])
+
+    class XMLPageTuple(BaseXMLPageTuple):
+        def __hash__(self):
+            return hash(self.xml_page)
+        def __eq__(self, other):
+            return (self.xml_page == other.xml_page)
 
     def add_key(self, elements: list, value: list):
         """
@@ -66,7 +75,7 @@ class HomePageView(APIView):
 
         for item in parent.files.all():
             if self.xml_from_file(item) is not None:
-                files.add((self.xml_from_file(item), True))
+                files.add(self.XMLPageTuple(self.xml_from_file(item), True))
 
         for folder in parent.folders.all():
 
@@ -128,7 +137,7 @@ class HomePageView(APIView):
             resp_dict[key]['special_leaf_nodes'] = list()
             resp_dict[key]['nodes'] = list()
 
-        ct_xml_page = ContentType.objects.get(model='xmlpage')
+        ct_xml_page = ContentType.objects.get(model='xmlpage', app_label="generator")
         ct_folder = ContentType.objects.get(model='folder')
 
         xml_page_perms = Permission.objects.filter(Q(user=request.user) & Q(
@@ -136,12 +145,14 @@ class HomePageView(APIView):
         folder_perms = Permission.objects.filter(Q(user=request.user) & Q(
             role=NODE_MAINTAINER) & Q(content_type=ct_folder))
 
-        for perm in xml_page_perms.all():
-            user_xml_pages.add((perm.xml_pages.get(), False))
-
+        # Add the XML pages on which we have NODE MAINTAINER first
+        # as it is higher permission. 
         for perm in folder_perms.all():
             folder = perm.folders.get()
             self.get_files(folder, user_xml_pages)
+
+        for perm in xml_page_perms.all():
+            user_xml_pages.add(self.XMLPageTuple(perm.xml_pages.get(), False))
 
         for xmlpage, can_duplicate in iter(user_xml_pages):
             f = xmlpage.draft_file if xmlpage.draft_file is not None else xmlpage.file
