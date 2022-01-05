@@ -179,3 +179,4 @@ BASE_PROTECTED_URL = '/api/cms_filemanager/media_files/'
 CRONJOBS = [
     ('*/60 * * * *', 'generator.cron.my_scheduled_job')
 ]
+CSRF_TRUSTED_ORIGINS = ['http://localhost:3000']

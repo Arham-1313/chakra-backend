@@ -7,6 +7,8 @@ from rest_framework.permissions import IsAuthenticated
 class UserListView(generics.ListAPIView):
     """
     Class for searching CMS Users based on their username
+    url : '/cms_auth/search_user/?search={paramter}'
+    where the user query is done on {parameter}
     returns : array of users that match the query
     data =[
         {
