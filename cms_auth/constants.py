@@ -14,5 +14,5 @@ XML_ROOT_URL = str(settings.BASE_DIR) + '/XML/'
 HTML_ROOT_URL = str(settings.BASE_DIR) + '/HTML/'
 
 
-TRANSPILER_PATH = "/home/th3_st4rk/cms-transpiler/target/universal/cms-transpiler-0.1.0-SNAPSHOT/bin"
-TRANSPILER_COMPONENTS_PATH = "/home/th3_st4rk/cms-transpiler/components.json"
+TRANSPILER_PATH = "/home/cyborg/img/cms-transpiler/target/universal/cms-transpiler-0.1.0-SNAPSHOT/bin"
+TRANSPILER_COMPONENTS_PATH = "/home/cyborg/img/cms-transpiler/components.json"

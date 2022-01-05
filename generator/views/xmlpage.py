@@ -1,4 +1,5 @@
-import os,shutil
+import os, shutil
+import urllib.parse
 from hashlib import sha256
 
 from rest_framework import status, viewsets
@@ -330,3 +331,27 @@ class XMLPageViewset(viewsets.ModelViewSet):
             duplicate_xmlpage = XMLPage.objects.create(title=title, file=file, page=xmlpage.page)
 
         return Response({"message": "Page duplicated successfully", "duplicate_id":duplicate_xmlpage.id}, status.HTTP_201_CREATED)
+
+    @action(methods=['get'], detail=True, name="get_link")
+    def page_info(self, request, pk):
+        xmlpage = None
+        try:
+            xmlpage = XMLPage.objects.get(id=int(pk))
+        except XMLPage.DoesNotExist:
+            return Response({"error": "XMLPage does not exist"}, status.HTTP_404_NOT_FOUND)
+        
+        node_maintainer = xmlpage.get_node_maintainers_permissions.filter(user=request.user).exists()
+        page_maintainer = xmlpage.page_maintainers.filter(user=request.user).exists()
+
+        if page_maintainer | node_maintainer:
+            special_node = parent_node = xmlpage.get_folder
+            
+            while special_node.parent.parent is not None:
+                special_node = special_node.parent
+            folder_parent = urllib.parse.quote(f"{parent_node.folder_name}")
+
+            link =  f"https://iitr.ac.in/{special_node.folder_name}/{folder_parent}/{xmlpage.title}"
+            
+            return Response({"special_node":special_node.folder_name, "parent_node": parent_node.folder_name, "link": link, "title": xmlpage.title}, status.HTTP_200_OK)
+        
+        return Response({"error":"You do not have permission to perform this action"}, status.HTTP_401_UNAUTHORIZED)
