@@ -78,9 +78,7 @@ class HomePageView(APIView):
                 files.add(self.XMLPageTuple(self.xml_from_file(item), True))
 
         for folder in parent.folders.all():
-
-            for child in folder.folders.all():
-                self.get_files(child, files)
+            self.get_files(folder, files)
 
     def xml_from_file(self, file):
 
