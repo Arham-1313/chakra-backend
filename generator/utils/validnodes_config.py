@@ -4,7 +4,7 @@ Valid parent nodes within each of the special nodes
 from generator.utils.specialnodes_config import *
 
 INSTITUTE_CHILDREN = (
-    'About the instiute',
+    'About the Institute',
 )
 
 ADMISSIONS_CHILDREN = (

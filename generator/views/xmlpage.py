@@ -1,10 +1,11 @@
-import os
+import os,shutil
 from hashlib import sha256
 
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from cms_generator.settings import PERSONAL_ROOT
 
 from cms_auth.models import (
     Permission,
@@ -317,14 +318,15 @@ class XMLPageViewset(viewsets.ModelViewSet):
         
         title = request.data.get('title', None)
         
+        file = create_file(
+            parent_folder=xmlpage.file.folder,
+            file_name=f"{title}.xml",
+        )
+        
+        path_duplicate_file = os.path.join(PERSONAL_ROOT, file.relative_path)
+        shutil.copy(xmlpage.file.path, path_duplicate_file)
+
         if title is not None:
-            duplicate_xmlpage = XMLPage.objects.create(title=title, file=self.duplicate_file(xmlpage.file), page=xmlpage.page)
+            duplicate_xmlpage = XMLPage.objects.create(title=title, file=file, page=xmlpage.page)
 
         return Response({"message": "Page duplicated successfully", "duplicate_id":duplicate_xmlpage.id}, status.HTTP_201_CREATED)
-
-    def duplicate_file(self, f: File):
-        file = File.objects.get(pk=f.id)
-        file.pk = None
-        file.file_name = f.file_name + "_copy"
-        file.save()
-        return file

@@ -1,6 +1,10 @@
+from cms_generator.settings import PERSONAL_ROOT
 from filemanager.models import Folder
 from generator.utils.validnodes_config import VALID_CHILDREN
+from pathlib import Path
 import sys
+import os
+
 
 html_folder = xml_folder = None
 
@@ -18,4 +22,6 @@ for parent in [html_folder, xml_folder]:
         for subfolders in VALID_CHILDREN[key]:
             subf = Folder.objects.create(
                 folder_name=subfolders, parent_id=f.id)
-            Folder.objects.create(folder_name="assets", parent_id=subf.id)
+            path = os.path.join(PERSONAL_ROOT, subf.relative_path)
+            assets_path = os.path.join(path, "assets")
+            os.makedirs(Path(assets_path))

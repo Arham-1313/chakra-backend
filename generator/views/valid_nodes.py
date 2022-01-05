@@ -15,10 +15,10 @@ class ValidNodesApiView(APIView):
 
     def get_folders(self, parent, subfolders: set):
 
-        subfolders.add(parent.folder_name)
+        subfolders.add((parent.folder_name, parent.id))
 
         for folder in parent.folders.all():
-            subfolders.add(folder.folder_name)
+            subfolders.add((folder.folder_name, folder.id))
 
             for child in folder.folders.all():
                 self.get_folders(child, subfolders)
@@ -54,5 +54,13 @@ class ValidNodesApiView(APIView):
                 self.get_folders(perm.folders.get(), parent_subfolders)
                 for item in iter(parent_subfolders):
                     node_dict[curr_folder.folder_name].add(item)
+        
+        for key in node_dict.keys():
+            lt = []
+            for item in node_dict[key]:
+                if item[0] != key:
+                    parent_node_dict = {"id":item[1], "name": item[0]}
+                    lt.append(parent_node_dict)
+            node_dict[key] = lt
 
         return Response(node_dict, status.HTTP_200_OK)
