@@ -1,6 +1,7 @@
 from pathlib import Path
 from django.db.models import Q
 from django.contrib.contenttypes.models import ContentType
+from filemanager.models.folder import Folder
 from rest_framework.permissions import IsAuthenticated
 from cms_auth.constants import NODE_MAINTAINER, PAGE_MAINTAINER
 from cms_auth.models import Permission
@@ -23,9 +24,21 @@ class XMLPagePermission(IsAuthenticated):
             if parent_node_pk is None:
                 return True
             ct = ContentType.objects.get(model='folder')
+            try :
+                folder = Folder.objects.get(pk =parent_node_pk)
+            except Folder.DoesNotExist:
+                return False
+
+            while folder.parent.parent is not None:
+                if Permission.objects.filter(
+                    Q(user=user) & Q(content_type=ct) & Q(
+                    object_id=folder.id) & Q(role=NODE_MAINTAINER)
+                    ).exists():
+                    return True
+                folder = folder.parent
             if Permission.objects.filter(
                 Q(user=user) & Q(content_type=ct) & Q(
-                    object_id=parent_node_pk) & Q(role=NODE_MAINTAINER)
+                    object_id=folder.id) & Q(role=NODE_MAINTAINER)
             ).exists():
                 return True
             else:
