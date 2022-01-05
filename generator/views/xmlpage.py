@@ -10,6 +10,7 @@ from cms_auth.models import (
     Permission,
     CMSUser,
 )
+from generator.serializers.xmlpage import XMLPageSerializer
 from generator.utils.write_meta import get_new_json
 from generator.permissions.page import XMLPagePermission
 from cms_auth.constants import (
@@ -27,7 +28,7 @@ from filemanager.utils.file import create_file
 from generator.utils.write_xml import write_xml
 from generator.utils.parse_xml import json_from_file
 from generator.serializers import EditLogSerializer
-
+from filemanager.models import File
 
 class XMLPageViewset(viewsets.ModelViewSet):
     """
@@ -37,6 +38,7 @@ class XMLPageViewset(viewsets.ModelViewSet):
     queryset = XMLPage.objects.all()
     http_method_names = ["get", "post", "put", "delete"]
     permission_classes = (IsAuthenticated, XMLPagePermission)
+    serializer_class = XMLPageSerializer
 
     def retrieve(self, request, pk):
         """
@@ -300,3 +302,29 @@ class XMLPageViewset(viewsets.ModelViewSet):
             response.append(entry)
 
         return Response(response, status.HTTP_200_OK)
+
+    @action(methods=['post'], detail=True, name="duplicate_page")
+    def duplicate_page(self, request, pk):
+        xmlpage = None
+        try:
+            xmlpage = XMLPage.objects.get(id=int(pk))
+        except XMLPage.DoesNotExist:
+            return Response({"error": "XMLPage does not exist"}, status.HTTP_404_NOT_FOUND)
+        
+        node_maintainer = xmlpage.get_node_maintainers_permissions.filter(user=request.user).exists()
+        if not node_maintainer:
+            return Response({"error":"You do not have permission to duplicate a page"}, status.HTTP_401_UNAUTHORIZED)
+        
+        title = request.data.get('title', None)
+        
+        if title is not None:
+            duplicate_xmlpage = XMLPage.objects.create(title=title, file=self.duplicate_file(xmlpage.file), page=xmlpage.page)
+
+        return Response({"message": "Page duplicated successfully", "duplicate_id":duplicate_xmlpage.id}, status.HTTP_201_CREATED)
+
+    def duplicate_file(self, f: File):
+        file = File.objects.get(pk=f.id)
+        file.pk = None
+        file.file_name = f.file_name + "_copy"
+        file.save()
+        return file
