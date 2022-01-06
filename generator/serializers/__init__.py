@@ -1,1 +1,2 @@
 from generator.serializers.editLog import EditLogSerializer
+from generator.serializers.xmlpage import XMLPageSerializer

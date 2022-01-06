@@ -8,7 +8,7 @@ class IsCMSAdmin(BasePermission):
     Provides permission to cms admins
     """
 
-    def has_permission(self, request):
+    def has_permission(self, request, view):
         """Checks whether user cms-admin or not and
         gives permission
 
