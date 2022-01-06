@@ -10,6 +10,7 @@ class EditLogSerializer(serializers.ModelSerializer):
     """
     id = serializers.IntegerField(read_only=True)
     user = CMSUserSerializer(read_only=True)
+    action = serializers.CharField(source='get_action_display')
 
     class Meta:
         """

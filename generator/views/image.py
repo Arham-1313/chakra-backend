@@ -108,6 +108,7 @@ class ImageView(APIView):
 
         return Response({
             "msg": "Image uploaded successfully",
+            "image": {'value': os.path.join("./assets/", image.name), 'key': image.name, 'label': image.name}
         }, status=status.HTTP_201_CREATED)
 
     def delete(self, request):

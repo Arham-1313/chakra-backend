@@ -21,11 +21,11 @@ def get_new_json(title, description):
                      'name': 'description',
                      'content': description
                  },
-                 {
-                     'label': 'Meta',
-                     'name': 'viewport',
-                     'content': 'width=device-width, initial-scale=1.0'
-                 },
+                #  {
+                #      'label': 'Meta',
+                #      'name': 'viewport',
+                #      'content': 'width=device-width, initial-scale=1.0'
+                #  },
                  {
                      'label': 'Meta',
                      'name': 'keywords',
