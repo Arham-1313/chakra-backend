@@ -318,17 +318,19 @@ class XMLPageViewset(viewsets.ModelViewSet):
             return Response({"error":"You do not have permission to duplicate a page"}, status.HTTP_401_UNAUTHORIZED)
         
         title = request.data.get('title', None)
-        
+        xml_file = xmlpage.file
+        if xml_file is None:
+            xml_file = xmlpage.draft_file
         file = create_file(
-            parent_folder=xmlpage.file.folder,
-            file_name=f"{title}.xml",
+            parent_folder=xml_file.folder,
+            file_name=f"{title}.xml.draft",
         )
         
         path_duplicate_file = os.path.join(PERSONAL_ROOT, file.relative_path)
-        shutil.copy(xmlpage.file.path, path_duplicate_file)
+        shutil.copy(xml_file.path, path_duplicate_file)
 
         if title is not None:
-            duplicate_xmlpage = XMLPage.objects.create(title=title, file=file, page=xmlpage.page)
+            duplicate_xmlpage = XMLPage.objects.create(title=title, draft_file=file, page=xmlpage.page)
 
         return Response({"message": "Page duplicated successfully", "duplicate_id":duplicate_xmlpage.id}, status.HTTP_201_CREATED)
 
