@@ -8,7 +8,7 @@ from generator.models import XMLPage
 from generator.serializers import XMLPageSerializer
 from filemanager.serializers import RootFolderSerializer
 from cms_auth.models import CMSUser, Permission
-from cms_auth.constants import JOSH_USER, NODE_MAINTAINER, PAGE_MAINTAINER
+from cms_auth.constants import JOSH_USER, NODE_MAINTAINER, PAGE_MAINTAINER, JSOH_USER_FOLDER
 from cms_auth.permissions import IsCMSAdmin
 from cms_auth.serializers import PermissionSerializer
 
@@ -26,7 +26,7 @@ class UserPermissionsViewset(viewsets.ViewSet):
         List the permissions objects
         
         params = {
-            "role": "nod",
+            "role": "nod"|"jos"|"pag",
             "pk": Could be of Folder or XMLPage,
         }
         """
@@ -39,20 +39,39 @@ class UserPermissionsViewset(viewsets.ViewSet):
             return Response({"error": "Invalid pk"}, status=status.HTTP_400_BAD_REQUEST)
         
         if role == PAGE_MAINTAINER:
-            ct = ContentType.objects.get_for_model(XMLPage)
+            ct_page = ContentType.objects.get_for_model(XMLPage)
             permissions = Permission.objects.filter(
-                content_type=ct,
+                content_type=ct_page,
                 object_id=pk,
                 role=PAGE_MAINTAINER,
             )
+            # Also send Node maintainers permissions for that page
+            try:
+                xml_page_obj = XMLPage.objects.get(pk=pk)
+            except XMLPage.DoesNotExist:
+                return Response({"msg": f"XMLPage with id {pk} does not exist"}, status=status.HTTP_404_NOT_FOUND)
+            permissions = permissions.union(xml_page_obj.get_node_maintainers_permissions)
+
         else:
             # For Josh Users and Node Maintainers
             ct = ContentType.objects.get_for_model(Folder)
-            permissions = Permission.objects.filter(
-                content_type=ct,
-                object_id=pk,
-                role=role,
-            )
+            try:
+                folder_obj = Folder.objects.get(pk=pk)
+            except Folder.DoesNotExist:
+                return Response({"msg": f"Folder with id {pk} does not exist"}, status=status.HTTP_404_NOT_FOUND)
+            
+            permissions = Permission.objects.none()
+
+            while folder_obj.parent.parent is not None:
+                permissions |= Permission.objects.filter(
+                    content_type=ct,
+                    object_id=folder_obj.pk,
+                    role=role,
+                )
+                folder_obj = folder_obj.parent
+            
+            permissions |= Permission.objects.filter(
+                content_type=ct, object_id=folder_obj.pk, role=role)
         
         serializer = PermissionSerializer(permissions, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
@@ -64,7 +83,7 @@ class UserPermissionsViewset(viewsets.ViewSet):
 
         data = {
             "users_pk": [],
-            "role": "nod"
+            "role": "nod"|"jos"|"pag",
             "pk": Could be of Folder or XMLPage,
         }
         """
@@ -121,39 +140,50 @@ class UserPermissionsViewset(viewsets.ViewSet):
 
         data = {
             "users_pk": [],
-            "role": "nod"
+            "role": "nod"|"jos"|"pag",
             "pk": Could be of Folder or XMLPage,
-            "content_type": "xmlpage" or "folder"
         }
         """
         
         users_pk = request.data.get('users_pk', [])
         role = request.data.get('role', '')
         pk = request.data.get('pk', None)
-        content_type = request.data.get('content_type', '')
         if role not in [NODE_MAINTAINER, JOSH_USER, PAGE_MAINTAINER]:
             return Response({"error": "Invalid role"}, status=status.HTTP_400_BAD_REQUEST)
         if pk is None:
             return Response({"error": "Invalid pk"}, status=status.HTTP_400_BAD_REQUEST)
-        if content_type not in ['xmlpage', 'folder']:
-            return Response({"error": "Invalid content_type"}, status=status.HTTP_400_BAD_REQUEST)
 
-        ct = ContentType.objects.get(model=content_type)
-        permission_objs = Permission.objects.filter(
-            user__pk__in=users_pk,
-            role=role,
-            content_type=ct,
-            object_id=pk
-        )
-        permission_objs.delete()
+        if role == PAGE_MAINTAINER:
+            ct = ContentType.objects.get_for_model(XMLPage)
+            permission_objs = Permission.objects.filter(
+                user__pk__in=users_pk,
+                content_type=ct,
+                object_id=pk,
+                role=role,
+            )
+            permission_objs.delete()
+        else:
+            # For Josh Users and Node Maintainers
+            ct = ContentType.objects.get_for_model(Folder)
+            permission_objs = Permission.objects.filter(
+                user__pk__in=users_pk,
+                content_type=ct,
+                object_id=pk,
+                role=role,
+            )
+            permission_objs.delete()
 
         return Response({"msg": "Permissions deleted successfully"}, status=status.HTTP_200_OK)
         
-    @action(methods=["get"], detail=False, permission_classes=[IsAuthenticated])
+    @action(methods=["get"], detail=False)
     def get_pages(self, request):
         """
         Returns the list of pages from
         given parent node
+
+        params = {
+            "parent_node_pk": pk of parent node,
+        }
         """
 
         parent_node_pk = request.query_params.get('parent_node_pk', None)
@@ -167,16 +197,27 @@ class UserPermissionsViewset(viewsets.ViewSet):
         except Folder.DoesNotExist:
             return Response({"msg": "Parent node does not exist"}, status=status.HTTP_404_NOT_FOUND)
         
-        pages = [page for page in  XMLPage.objects.all() if page.get_folder == parent_node]
+        files = parent_node.files.all()
+        pages = []
+        for file in files:
+            if getattr(file, "draft_xml_page", None):
+                pages.append(file.draft_xml_page)
+            elif getattr(file, "xml_page", None):
+                pages.append(file.xml_page)
+
         serializer = XMLPageSerializer(pages, many=True)
         
         return Response(serializer.data)
     
-    @action(methods=["get"], detail=False, permission_classes=[IsAuthenticated])
+    @action(methods=["get"], detail=False)
     def get_nodes(self, request):
         """
         Returns the list of nodes from
-        given parent node
+        given special node
+
+        params = {
+            "parent_node_pk": pk of special node,
+        }
         """
 
         parent_node_pk = request.query_params.get('parent_node_pk', None)
@@ -195,13 +236,13 @@ class UserPermissionsViewset(viewsets.ViewSet):
         
         return Response(serializer.data)
     
-    @action(methods=["get"], detail=False, permission_classes=[IsAuthenticated])
+    @action(methods=["get"], detail=False)
     def get_josh_folders(self, request):
         """
         Returns the list of josh folders
         """
         
-        parent = Folder.objects.get(folder_name="JoshUsers")
+        parent = Folder.objects.get(folder_name=JSOH_USER_FOLDER)
         nodes = parent.folders.all()
         serializer = RootFolderSerializer(nodes, many=True)
         
