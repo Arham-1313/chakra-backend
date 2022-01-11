@@ -6,9 +6,11 @@ from django.contrib.contenttypes.models import ContentType
 from filemanager.models import Folder
 from generator.models import XMLPage
 from generator.serializers import XMLPageSerializer
+from generator.utils.validnodes_config import VALID_CHILDREN
 from filemanager.serializers import RootFolderSerializer
 from cms_auth.models import CMSUser, Permission
-from cms_auth.constants import JOSH_USER, NODE_MAINTAINER, PAGE_MAINTAINER, JSOH_USER_FOLDER
+from cms_auth.constants import JOSH_USER, NODE_MAINTAINER, PAGE_MAINTAINER
+from generator.constants import JSOH_USER_FOLDER, XML_FOLDER
 from cms_auth.permissions import IsCMSAdmin
 from cms_auth.serializers import PermissionSerializer
 
@@ -84,17 +86,17 @@ class UserPermissionsViewset(viewsets.ViewSet):
         data = {
             "users_pk": [],
             "role": "nod"|"jos"|"pag",
-            "pk": Could be of Folder or XMLPage,
+            "pk": [Could be of Folder or XMLPage],
         }
         """
         
         users_pk = request.data.get('users_pk', [])
         role = request.data.get('role', '')
-        pk = request.data.get('pk', None)
+        pk = request.data.get('pk', [])
         if role not in [NODE_MAINTAINER, JOSH_USER, PAGE_MAINTAINER]:
             return Response({"error": "Invalid role"}, status=status.HTTP_400_BAD_REQUEST)
-        if pk is None:
-            return Response({"error": "Invalid pk"}, status=status.HTTP_400_BAD_REQUEST)
+        if not pk:
+            return Response({"error": "Empty pk"}, status=status.HTTP_400_BAD_REQUEST)
         cms_users = []
         for _pk in users_pk:
             try:
@@ -104,32 +106,41 @@ class UserPermissionsViewset(viewsets.ViewSet):
             cms_users.append(cms_user_obj)
 
         if role == PAGE_MAINTAINER:
-            try:
-                xml_page_obj = XMLPage.objects.get(pk=pk)
-            except XMLPage.DoesNotExist:
-                return Response({"msg": f"XMLPage with id {pk} does not exist"}, status=status.HTTP_404_NOT_FOUND)
+            for page_pk in pk:
+                try:
+                    xml_page_obj = XMLPage.objects.get(pk=page_pk)
+                except XMLPage.DoesNotExist:
+                    return Response({"msg": f"XMLPage with id {pk} does not exist"}, status=status.HTTP_404_NOT_FOUND)
             ct = ContentType.objects.get_for_model(XMLPage)
-            for cms_user in cms_users:
-                Permission.objects.get_or_create(
-                    user=cms_user,
-                    content_type=ct,
-                    object_id=pk,
-                    role=PAGE_MAINTAINER
-                )
+            for page_pk in pk:
+                for cms_user in cms_users:
+                    Permission.objects.get_or_create(
+                        user=cms_user,
+                        content_type=ct,
+                        object_id=page_pk,
+                        role=PAGE_MAINTAINER
+                    )
+
         else:
             # For Josh Users and Node Maintainers
-            try:
-                folder_obj = Folder.objects.get(pk=pk)
-            except Folder.DoesNotExist:
-                return Response({"msg": f"Folder with id {pk} does not exist"}, status=status.HTTP_404_NOT_FOUND)
+            
+            for folder_pk in pk: 
+                try:
+                    folder_obj = Folder.objects.get(pk=folder_pk)
+                except Folder.DoesNotExist:
+                    return Response({"msg": f"Folder with id {pk} does not exist"}, status=status.HTTP_404_NOT_FOUND)
+            
             ct = ContentType.objects.get_for_model(Folder)
-            for cms_user in cms_users:
-                Permission.objects.get_or_create(
-                    user=cms_user,
-                    content_type=ct,
-                    object_id=pk,
-                    role=role
-                )
+            permission_objs = []
+            
+            for folder_pk in pk:
+                for cms_user in cms_users:
+                    Permission.objects.get_or_create(
+                        user=cms_user,
+                        content_type=ct,
+                        object_id=folder_pk,
+                        role=role
+                    )
             
         return Response({"msg": "Permissions created successfully"}, status=status.HTTP_201_CREATED)
     
@@ -141,24 +152,24 @@ class UserPermissionsViewset(viewsets.ViewSet):
         data = {
             "users_pk": [],
             "role": "nod"|"jos"|"pag",
-            "pk": Could be of Folder or XMLPage,
+            "pk": [Could be of Folder or XMLPage],
         }
         """
         
         users_pk = request.data.get('users_pk', [])
         role = request.data.get('role', '')
-        pk = request.data.get('pk', None)
+        pk = request.data.get('pk', [])
         if role not in [NODE_MAINTAINER, JOSH_USER, PAGE_MAINTAINER]:
             return Response({"error": "Invalid role"}, status=status.HTTP_400_BAD_REQUEST)
-        if pk is None:
-            return Response({"error": "Invalid pk"}, status=status.HTTP_400_BAD_REQUEST)
+        if not pk:
+            return Response({"error": "Empty pk"}, status=status.HTTP_400_BAD_REQUEST)
 
         if role == PAGE_MAINTAINER:
             ct = ContentType.objects.get_for_model(XMLPage)
             permission_objs = Permission.objects.filter(
                 user__pk__in=users_pk,
                 content_type=ct,
-                object_id=pk,
+                object_id__in=pk,
                 role=role,
             )
             permission_objs.delete()
@@ -168,7 +179,7 @@ class UserPermissionsViewset(viewsets.ViewSet):
             permission_objs = Permission.objects.filter(
                 user__pk__in=users_pk,
                 content_type=ct,
-                object_id=pk,
+                object_id__in=pk,
                 role=role,
             )
             permission_objs.delete()
@@ -245,5 +256,16 @@ class UserPermissionsViewset(viewsets.ViewSet):
         parent = Folder.objects.get(folder_name=JSOH_USER_FOLDER)
         nodes = parent.folders.all()
         serializer = RootFolderSerializer(nodes, many=True)
+        
+        return Response(serializer.data)
+
+    @action(methods=["get"], detail=False)
+    def get_special_nodes(self, request):
+        """
+        Returns the list of special nodes
+        """
+        
+        special_nodes = Folder.objects.filter(folder_name__in=VALID_CHILDREN.keys(), parent__folder_name=XML_FOLDER)
+        serializer = RootFolderSerializer(special_nodes, many=True)
         
         return Response(serializer.data)
