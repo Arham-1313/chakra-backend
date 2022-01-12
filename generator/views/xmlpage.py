@@ -1,4 +1,5 @@
-import os, shutil
+import os
+import shutil
 import urllib.parse
 from hashlib import sha256
 
@@ -31,6 +32,7 @@ from generator.utils.write_xml import write_xml
 from generator.utils.parse_xml import json_from_file
 from generator.serializers import EditLogSerializer
 from filemanager.models import File
+
 
 class XMLPageViewset(viewsets.ModelViewSet):
     """
@@ -122,6 +124,7 @@ class XMLPageViewset(viewsets.ModelViewSet):
             draft_file = create_file(
                 parent_folder=parent_node,
                 file_name=f"{title}.xml.draft",
+                override=False
             )
 
             xml_page_obj = XMLPage.objects.create(
@@ -139,7 +142,7 @@ class XMLPageViewset(viewsets.ModelViewSet):
                 )
             Permission.objects.bulk_create(permission_objs)
 
-            write_xml(get_new_json(title, description),
+            write_xml(get_new_json(description=description, xml_page=xml_page_obj),
                       xml_page_obj.draft_file.path)
 
         except Exception as e:
@@ -179,6 +182,7 @@ class XMLPageViewset(viewsets.ModelViewSet):
                 draft_file = create_file(
                     parent_folder=xml_page_obj.get_folder,
                     file_name=f"{xml_page_obj.title}.xml.draft",
+                    override=False
                 )
                 xml_page_obj.draft_file = draft_file
                 xml_page_obj.save()
@@ -253,7 +257,7 @@ class XMLPageViewset(viewsets.ModelViewSet):
 
     @action(methods=['get'], detail=True, name="get_logs")
     def get_logs(self, request, pk):
-        
+
         try:
             xmlpage = XMLPage.objects.get(id=int(pk))
         except XMLPage.DoesNotExist:
@@ -270,7 +274,7 @@ class XMLPageViewset(viewsets.ModelViewSet):
             xmlpage = XMLPage.objects.get(id=int(pk))
         except XMLPage.DoesNotExist:
             return Response({"error": "XMLPage does not exist"}, status.HTTP_404_NOT_FOUND)
-        
+
         self.check_object_permissions(request, xmlpage)
         response = []
         page_maintainers = xmlpage.page_maintainers.all(
@@ -312,11 +316,12 @@ class XMLPageViewset(viewsets.ModelViewSet):
             xmlpage = XMLPage.objects.get(id=int(pk))
         except XMLPage.DoesNotExist:
             return Response({"error": "XMLPage does not exist"}, status.HTTP_404_NOT_FOUND)
-        
-        node_maintainer = xmlpage.get_node_maintainers_permissions.filter(user=request.user).exists()
+
+        node_maintainer = xmlpage.get_node_maintainers_permissions.filter(
+            user=request.user).exists()
         if not node_maintainer:
-            return Response({"error":"You do not have permission to duplicate a page"}, status.HTTP_401_UNAUTHORIZED)
-        
+            return Response({"error": "You do not have permission to duplicate a page"}, status.HTTP_401_UNAUTHORIZED)
+
         title = request.data.get('title', None)
         xml_file = xmlpage.file
         if xml_file is None:
@@ -324,15 +329,17 @@ class XMLPageViewset(viewsets.ModelViewSet):
         file = create_file(
             parent_folder=xml_file.folder,
             file_name=f"{title}.xml.draft",
+            override=False
         )
-        
+
         path_duplicate_file = os.path.join(PERSONAL_ROOT, file.relative_path)
         shutil.copy(xml_file.path, path_duplicate_file)
 
         if title is not None:
-            duplicate_xmlpage = XMLPage.objects.create(title=title, draft_file=file, page=xmlpage.page)
+            duplicate_xmlpage = XMLPage.objects.create(
+                title=title, draft_file=file, page=xmlpage.page)
 
-        return Response({"message": "Page duplicated successfully", "duplicate_id":duplicate_xmlpage.id}, status.HTTP_201_CREATED)
+        return Response({"message": "Page duplicated successfully", "duplicate_id": duplicate_xmlpage.id}, status.HTTP_201_CREATED)
 
     @action(methods=['get'], detail=True, name="get_link")
     def page_info(self, request, pk):
@@ -341,19 +348,21 @@ class XMLPageViewset(viewsets.ModelViewSet):
             xmlpage = XMLPage.objects.get(id=int(pk))
         except XMLPage.DoesNotExist:
             return Response({"error": "XMLPage does not exist"}, status.HTTP_404_NOT_FOUND)
-        
-        node_maintainer = xmlpage.get_node_maintainers_permissions.filter(user=request.user).exists()
-        page_maintainer = xmlpage.page_maintainers.filter(user=request.user).exists()
+
+        node_maintainer = xmlpage.get_node_maintainers_permissions.filter(
+            user=request.user).exists()
+        page_maintainer = xmlpage.page_maintainers.filter(
+            user=request.user).exists()
 
         if page_maintainer | node_maintainer:
             special_node = parent_node = xmlpage.get_folder
-            
+
             while special_node.parent.parent is not None:
                 special_node = special_node.parent
             folder_parent = urllib.parse.quote(f"{parent_node.folder_name}")
+            # TODO: move base url to env
+            link = f"https://iitr.ac.in/{special_node.folder_name}/{folder_parent}/{xmlpage.title}"
 
-            link =  f"https://iitr.ac.in/{special_node.folder_name}/{folder_parent}/{xmlpage.title}"
-            
-            return Response({"special_node":special_node.folder_name, "parent_node": parent_node.folder_name, "link": link, "title": xmlpage.title}, status.HTTP_200_OK)
-        
-        return Response({"error":"You do not have permission to perform this action"}, status.HTTP_401_UNAUTHORIZED)
+            return Response({"special_node": special_node.folder_name, "parent_node": parent_node.folder_name, "link": link, "title": xmlpage.title}, status.HTTP_200_OK)
+
+        return Response({"error": "You do not have permission to perform this action"}, status.HTTP_401_UNAUTHORIZED)

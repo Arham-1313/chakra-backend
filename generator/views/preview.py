@@ -14,10 +14,7 @@ from generator.permissions.page import IsNodeOrPageMaintainer
 from generator.models import XMLPage
 from generator.utils.transpiler import (
     generate_html,
-    get_html_path_from_xml_path,
 )
-from generator.utils.write_xml import write_xml
-from filemanager.utils.file import create_file
 
 
 class PreviewDraftPageView(APIView):
