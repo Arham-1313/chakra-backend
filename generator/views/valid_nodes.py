@@ -14,7 +14,6 @@ class ValidNodesApiView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get_folders(self, parent, subfolders: set):
-
         subfolders.add((parent.folder_name, parent.id))
 
         for folder in parent.folders.all():
@@ -54,13 +53,12 @@ class ValidNodesApiView(APIView):
                 self.get_folders(perm.folders.get(), parent_subfolders)
                 for item in iter(parent_subfolders):
                     node_dict[curr_folder.folder_name].add(item)
-        
+
         for key in node_dict.keys():
             lt = []
             for item in node_dict[key]:
-                if item[0] != key:
-                    parent_node_dict = {"id":item[1], "name": item[0]}
-                    lt.append(parent_node_dict)
+                parent_node_dict = {"id": item[1], "name": item[0]}
+                lt.append(parent_node_dict)
             node_dict[key] = lt
 
         return Response(node_dict, status.HTTP_200_OK)
