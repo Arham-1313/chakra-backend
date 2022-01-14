@@ -15,12 +15,10 @@ def generate_html(input_path: str, output_path: str = None, write_stdout: bool =
             --write-stdout \
             -i \'{input_path}\' \
             -o \'{output_path}\' \
-            -f \'{output_path}\' \
-            --header-spec \'{output_path}\' \
             -c \'{TRANSPILER_COMPONENTS_PATH}\'",
-            stdout=subprocess.PIPE, shell=True,
-            cwd=TRANSPILER_PATH
-            )
+                                    stdout=subprocess.PIPE, shell=True,
+                                    cwd=TRANSPILER_PATH
+                                    )
         stdoutdata, stderrdata = _process.communicate()
 
         if _process.returncode != 0:
@@ -32,12 +30,10 @@ def generate_html(input_path: str, output_path: str = None, write_stdout: bool =
         _process = subprocess.Popen(f"./cms-transpiler \
             -i \'{input_path}\' \
             -o \'{output_path}\' \
-            -f \'{input_path}\' \
-            --header-spec \'{input_path}\' \
             -c \'{TRANSPILER_COMPONENTS_PATH}\'",
-            stdout=subprocess.PIPE, shell=True,
-            cwd=TRANSPILER_PATH
-            )
+                                    stdout=subprocess.PIPE, shell=True,
+                                    cwd=TRANSPILER_PATH
+                                    )
 
         _process.communicate()
         if _process.returncode != 0:
