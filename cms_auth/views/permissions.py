@@ -33,8 +33,8 @@ class UserPermissionsViewset(viewsets.ViewSet):
         }
         """
 
-        role = request.data.get('role', '')
-        pk = request.data.get('pk', None)
+        role = request.GET.get('role', '')
+        pk = request.GET.get('pk', None)
         if role not in [NODE_MAINTAINER, JOSH_USER, PAGE_MAINTAINER]:
             return Response({"error": "Invalid role"}, status=status.HTTP_400_BAD_REQUEST)
         if pk is None:
