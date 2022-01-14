@@ -7,7 +7,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 from rest_framework import status
 from rest_framework.response import Response
-from generator.constants import TMP_FOLDER_PATH
+from cms_generator.settings import PREVIEW_IMAGE_PATH
 
 from generator.permissions.page import IsNodeOrPageMaintainer
 
@@ -66,7 +66,7 @@ class PreviewDraftPageView(APIView):
         for image in os.listdir(xml_node_images):
             if(image.startswith(sha256(str(xml_page_pk).encode('utf-8')).hexdigest())):
                 source = os.path.join(xml_node_images, image)
-                destination = os.path.join(TMP_FOLDER_PATH, image)
+                destination = os.path.join(PREVIEW_IMAGE_PATH, image)
                 if os.path.isfile(source):
                     shutil.copyfile(source, destination)
 

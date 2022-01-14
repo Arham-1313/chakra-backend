@@ -5,7 +5,7 @@ from filemanager.models.folder import Folder
 from rest_framework.permissions import IsAuthenticated
 from cms_auth.constants import NODE_MAINTAINER, PAGE_MAINTAINER
 from cms_auth.models import Permission
-from cms_auth.constants import XML_ROOT_URL, HTML_ROOT_URL
+from cms_generator.settings import XML_ROOT_URL, HTML_ROOT_URL
 
 
 class XMLPagePermission(IsAuthenticated):
@@ -24,16 +24,16 @@ class XMLPagePermission(IsAuthenticated):
             if parent_node_pk is None:
                 return True
             ct = ContentType.objects.get(model='folder')
-            try :
-                folder = Folder.objects.get(pk =parent_node_pk)
+            try:
+                folder = Folder.objects.get(pk=parent_node_pk)
             except Folder.DoesNotExist:
                 return False
 
             while folder.parent.parent is not None:
                 if Permission.objects.filter(
                     Q(user=user) & Q(content_type=ct) & Q(
-                    object_id=folder.id) & Q(role=NODE_MAINTAINER)
-                    ).exists():
+                        object_id=folder.id) & Q(role=NODE_MAINTAINER)
+                ).exists():
                     return True
                 folder = folder.parent
             if Permission.objects.filter(

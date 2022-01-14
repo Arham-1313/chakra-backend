@@ -1,5 +1,5 @@
 import subprocess
-from cms_auth.constants import (
+from cms_generator.settings import (
     XML_ROOT_URL,
     HTML_ROOT_URL,
     TRANSPILER_PATH,

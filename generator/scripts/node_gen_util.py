@@ -1,7 +1,7 @@
 from cms_generator.settings import PERSONAL_ROOT
 from filemanager.models import Folder
 from generator.utils.validnodes_config import VALID_CHILDREN
-from generator.constants import JSOH_USER_FOLDER, HTML_FOLDER, XML_FOLDER
+from generator.constants import JOSH_USER_FOLDER, HTML_FOLDER, XML_FOLDER
 from pathlib import Path
 import sys
 import os
@@ -12,7 +12,7 @@ html_folder = xml_folder = None
 try:
     html_folder = Folder.objects.get(folder_name=HTML_FOLDER)
     xml_folder = Folder.objects.get(folder_name=XML_FOLDER)
-    josh_folder = Folder.objects.get(folder_name=JSOH_USER_FOLDER)
+    josh_folder = Folder.objects.get(folder_name=JOSH_USER_FOLDER)
 
 except Folder.DoesNotExist:
     print("Create HTML, XML and JoshUsers as root folder in media directory")

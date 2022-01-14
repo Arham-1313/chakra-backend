@@ -12,7 +12,9 @@ https://docs.djangoproject.com/en/4.0/ref/settings/
 import os
 from pathlib import Path
 import os
-
+import environ
+env = environ.Env()
+environ.Env.read_env()
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -173,8 +175,13 @@ CORS_EXPOSE_HEADERS = ["Content-Type", "X-CSRFToken"]
 CORS_ALLOW_CREDENTIALS = True
 
 # Filemanager global variables
-PERSONAL_ROOT = os.path.join(BASE_DIR, 'media')
-BASE_PROTECTED_URL = '/api/cms_filemanager/media_files/'
+PERSONAL_ROOT = env('PERSONAL_ROOT')
+BASE_PROTECTED_URL = env('BASE_PROTECTED_URL')
+XML_ROOT_URL = env('XML_ROOT_URL')
+HTML_ROOT_URL = env('HTML_ROOT_URL')
+PREVIEW_IMAGE_PATH = env('PREVIEW_IMAGE_PATH')
+TRANSPILER_PATH = env('TRANSPILER_PATH')
+TRANSPILER_COMPONENTS_PATH = env('TRANSPILER_COMPONENTS_PATH')
 # CronJobs
 CRONJOBS = [
     ('*/60 * * * *', 'generator.cron.my_scheduled_job')

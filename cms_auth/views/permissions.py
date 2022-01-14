@@ -10,7 +10,7 @@ from generator.utils.validnodes_config import VALID_CHILDREN
 from filemanager.serializers import RootFolderSerializer
 from cms_auth.models import CMSUser, Permission
 from cms_auth.constants import JOSH_USER, NODE_MAINTAINER, PAGE_MAINTAINER
-from generator.constants import JSOH_USER_FOLDER, XML_FOLDER
+from generator.constants import JOSH_USER_FOLDER, XML_FOLDER
 from cms_auth.permissions import IsCMSAdmin
 from cms_auth.serializers import PermissionSerializer
 
@@ -253,7 +253,7 @@ class UserPermissionsViewset(viewsets.ViewSet):
         Returns the list of josh folders
         """
 
-        parent = Folder.objects.get(folder_name=JSOH_USER_FOLDER)
+        parent = Folder.objects.get(folder_name=JOSH_USER_FOLDER)
         nodes = parent.folders.all()
         serializer = RootFolderSerializer(nodes, many=True)
 
