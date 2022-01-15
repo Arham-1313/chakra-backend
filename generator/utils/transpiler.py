@@ -1,43 +1,33 @@
 import subprocess
+from turtle import write_docstringdict
+import requests
+import urllib.parse
 from cms_generator.settings import (
     XML_ROOT_URL,
     HTML_ROOT_URL,
     TRANSPILER_PATH,
-    TRANSPILER_COMPONENTS_PATH
+    TRANSPILER_COMPONENTS_PATH,
+    SERVER_URL
+
 )
 from filemanager.models import Folder
+from rest_framework import status
 
 
 def generate_html(input_path: str, output_path: str = None, write_stdout: bool = False):
     # TODO: Correct the path of the header, footer parameters
+    params = {
+        'write_stdout': write_stdout,
+        'input_path': input_path,
+        'output_path': output_path if output_path is not None else "",
+        'transpiler_components_path': urllib.parse.quote_plus(TRANSPILER_COMPONENTS_PATH),
+        'transpiler_path': urllib.parse.quote_plus(TRANSPILER_PATH)
+    }
+    res = requests.get(SERVER_URL, params=params)
+    if res.status_code != status.HTTP_200_OK:
+        raise "Error in generating html"
     if write_stdout:
-        _process = subprocess.Popen(f"./cms-transpiler \
-            --write-stdout \
-            -i \'{input_path}\' \
-            -o \'{output_path}\' \
-            -c \'{TRANSPILER_COMPONENTS_PATH}\'",
-                                    stdout=subprocess.PIPE, shell=True,
-                                    cwd=TRANSPILER_PATH
-                                    )
-        stdoutdata, stderrdata = _process.communicate()
-
-        if _process.returncode != 0:
-            raise "Error in generating html"
-
-        return stdoutdata.decode('utf-8')
-
-    else:
-        _process = subprocess.Popen(f"./cms-transpiler \
-            -i \'{input_path}\' \
-            -o \'{output_path}\' \
-            -c \'{TRANSPILER_COMPONENTS_PATH}\'",
-                                    stdout=subprocess.PIPE, shell=True,
-                                    cwd=TRANSPILER_PATH
-                                    )
-
-        _process.communicate()
-        if _process.returncode != 0:
-            raise "Error in generating html"
+        return res.content
 
 
 def get_xml_path_from_html_path(html_path: str):
