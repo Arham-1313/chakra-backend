@@ -7,7 +7,8 @@ from cms_generator.settings import (
     HTML_ROOT_URL,
     TRANSPILER_PATH,
     TRANSPILER_COMPONENTS_PATH,
-    SERVER_URL
+    SERVER_URL,
+    SECRET_FLASK
 
 )
 from filemanager.models import Folder
@@ -21,7 +22,8 @@ def generate_html(input_path: str, output_path: str = None, write_stdout: bool =
         'input_path': input_path,
         'output_path': output_path if output_path is not None else "",
         'transpiler_components_path': urllib.parse.quote_plus(TRANSPILER_COMPONENTS_PATH),
-        'transpiler_path': urllib.parse.quote_plus(TRANSPILER_PATH)
+        'transpiler_path': urllib.parse.quote_plus(TRANSPILER_PATH),
+        'secret_token': SECRET_FLASK
     }
     res = requests.get(SERVER_URL, params=params)
     if res.status_code != status.HTTP_200_OK:
@@ -47,11 +49,8 @@ def get_html_path_from_xml_path(html_path: str):
 def get_html_folder_from_xml_folder(xml_folder):
     # TODO: Think of a way to get corresponding html folder
     path = xml_folder.relative_path
-    print(path)
     _replaced_path = path.replace("XML/", "HTML/")
-    print(_replaced_path)
-    print([folder for folder in Folder.objects.all(
-    ) if folder.relative_path == _replaced_path])
+
     html_folder = [folder for folder in Folder.objects.all(
     ) if folder.relative_path == _replaced_path][0]
     return html_folder
