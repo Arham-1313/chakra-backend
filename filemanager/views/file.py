@@ -19,7 +19,7 @@ from filemanager.utils.file import create_file
 from filemanager.permissions.file import HasFileOwnerPermission
 from filemanager.permissions.folder import HasFolderOwnerPermission
 
-from cms_generator.settings import PERSONAL_ROOT, BASE_PROTECTED_URL
+from chakra_backend.settings import PERSONAL_ROOT, BASE_PROTECTED_URL
 
 # TODO: remove list view from model viewset
 

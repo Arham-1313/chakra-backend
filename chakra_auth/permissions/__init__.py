@@ -1,0 +1,1 @@
+from chakra_auth.permissions.is_chakra_admin import IsChakraAdmin

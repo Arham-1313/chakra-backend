@@ -9,7 +9,7 @@ class HasFolderOwnerPermission(permissions.IsAuthenticated):
         user = request.user
         if user is None:
             return False
-        if user.is_cms_admin:
+        if user.is_chakra_admin:
             return True
         folder = obj
         while folder:

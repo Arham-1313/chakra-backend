@@ -1,6 +1,6 @@
 from django.db import models
-from cms_auth.models import CMSUser
-from cms_auth.constants import ACTIONS
+from chakra_auth.models import ChakraUser
+from chakra_auth.constants import ACTIONS
 from generator.models import XMLPage
 
 
@@ -14,7 +14,7 @@ class EditLog(models.Model):
     page = models.ForeignKey(
         XMLPage, on_delete=models.CASCADE, related_name="page_logs")
     user = models.ForeignKey(
-        CMSUser, on_delete=models.CASCADE, related_name="user_logs")
+        ChakraUser, on_delete=models.CASCADE, related_name="user_logs")
 
     class Meta:
         app_label = "generator"

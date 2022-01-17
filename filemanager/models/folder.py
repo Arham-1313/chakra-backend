@@ -12,9 +12,9 @@ from django.contrib.contenttypes.fields import GenericRelation
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 
-from cms_auth.models import Permission
+from chakra_auth.models import Permission
 
-from cms_generator.settings import PERSONAL_ROOT
+from chakra_backend.settings import PERSONAL_ROOT
 
 
 class Folder(Model):

@@ -9,7 +9,7 @@ from rest_framework.response import Response
 
 from generator.models import XMLPage
 from generator.permissions.page import IsNodeOrPageMaintainer
-from cms_generator.settings import XML_ROOT_URL
+from chakra_backend.settings import XML_ROOT_URL
 
 
 class ImageView(APIView):

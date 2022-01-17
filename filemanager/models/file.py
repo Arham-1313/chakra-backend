@@ -15,8 +15,8 @@ from django.utils.translation import gettext_lazy as _
 from filemanager.models.folder import Folder
 from filemanager.utils.upload_to import UploadTo
 
-from cms_auth.models import Permission
-from cms_generator.settings import BASE_PROTECTED_URL
+from chakra_auth.models import Permission
+from chakra_backend.settings import BASE_PROTECTED_URL
 
 
 network_storage = FileSystemStorage(

@@ -3,8 +3,8 @@ from django.db import models
 from django.contrib.contenttypes.fields import GenericRelation
 from django.contrib.contenttypes.models import ContentType
 from filemanager.models import File
-from cms_auth.models import Permission
-from cms_auth.constants import NODE_MAINTAINER
+from chakra_auth.models import Permission
+from chakra_auth.constants import NODE_MAINTAINER
 
 
 class Page(models.Model):

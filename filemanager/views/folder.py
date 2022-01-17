@@ -14,7 +14,7 @@ from filemanager.utils.file import create_file
 from filemanager.utils.folder import create_folder
 from filemanager.permissions.folder import HasFolderOwnerPermission
 
-from cms_generator.settings import PERSONAL_ROOT
+from chakra_backend.settings import PERSONAL_ROOT
 
 
 class FolderViewSet(viewsets.ModelViewSet):

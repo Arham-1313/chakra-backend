@@ -2,7 +2,7 @@ import subprocess
 from turtle import write_docstringdict
 import requests
 import urllib.parse
-from cms_generator.settings import (
+from chakra_backend.settings import (
     XML_ROOT_URL,
     HTML_ROOT_URL,
     TRANSPILER_PATH,

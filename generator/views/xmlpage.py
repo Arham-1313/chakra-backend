@@ -7,16 +7,16 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from cms_generator.settings import PERSONAL_ROOT
+from chakra_backend.settings import PERSONAL_ROOT
 
-from cms_auth.models import (
+from chakra_auth.models import (
     Permission,
-    CMSUser,
+    ChakraUser,
 )
 from generator.serializers.xmlpage import XMLPageSerializer
 from generator.utils.write_meta import get_new_json
 from generator.permissions.page import XMLPagePermission
-from cms_auth.constants import (
+from chakra_auth.constants import (
     PAGE_MAINTAINER,
     MODIFIED
 )
@@ -110,13 +110,13 @@ class XMLPageViewset(viewsets.ModelViewSet):
         if(XMLPage.objects.filter(file__file_name=title, file__folder__pk=parent_node_pk).exists()):
             return Response({"msg": "XMLPage with Title already exists with the given name"}, status=status.HTTP_400_BAD_REQUEST)
 
-        cms_users = []
+        chakra_users = []
         for _pk in page_maintainers:
             try:
-                cms_user_obj = CMSUser.objects.get(pk=_pk)
-            except CMSUser.DoesNotExist:
-                return Response({"msg": f"CMSUser with id {_pk} does not exist"}, status=status.HTTP_404_NOT_FOUND)
-            cms_users.append(cms_user_obj)
+                chakra_user_obj = ChakraUser.objects.get(pk=_pk)
+            except ChakraUser.DoesNotExist:
+                return Response({"msg": f"ChakraUser with id {_pk} does not exist"}, status=status.HTTP_404_NOT_FOUND)
+            chakra_users.append(chakra_user_obj)
         try:
 
             # Make a draft file for the XMLPage
@@ -132,10 +132,10 @@ class XMLPageViewset(viewsets.ModelViewSet):
                 draft_file=draft_file
             )
             permission_objs = []
-            for cms_user in cms_users:
+            for chakra_user in chakra_users:
                 permission_objs.append(
                     Permission(
-                        user=cms_user,
+                        user=chakra_user,
                         content_object=xml_page_obj,
                         role=PAGE_MAINTAINER
                     )

@@ -1,4 +1,4 @@
-from cms_generator.settings import PERSONAL_ROOT
+from chakra_backend.settings import PERSONAL_ROOT
 from filemanager.models import Folder
 from generator.utils.validnodes_config import VALID_CHILDREN
 from generator.constants import JOSH_USER_FOLDER, HTML_FOLDER, XML_FOLDER

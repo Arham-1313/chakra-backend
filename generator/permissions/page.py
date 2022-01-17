@@ -3,9 +3,9 @@ from django.db.models import Q
 from django.contrib.contenttypes.models import ContentType
 from filemanager.models.folder import Folder
 from rest_framework.permissions import IsAuthenticated
-from cms_auth.constants import NODE_MAINTAINER, PAGE_MAINTAINER
-from cms_auth.models import Permission
-from cms_generator.settings import XML_ROOT_URL, HTML_ROOT_URL
+from chakra_auth.constants import NODE_MAINTAINER, PAGE_MAINTAINER
+from chakra_auth.models import Permission
+from chakra_backend.settings import XML_ROOT_URL, HTML_ROOT_URL
 
 
 class XMLPagePermission(IsAuthenticated):

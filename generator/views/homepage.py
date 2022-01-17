@@ -2,10 +2,10 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from generator.utils.validnodes_config import VALID_CHILDREN
-from cms_auth.constants import NODE_MAINTAINER, PAGE_MAINTAINER
+from chakra_auth.constants import NODE_MAINTAINER, PAGE_MAINTAINER
 from django.db.models import Q
 from generator.models import Page, XMLPage
-from cms_auth.models import Permission
+from chakra_auth.models import Permission
 from rest_framework import status
 from django.db.models import Q
 from django.contrib.contenttypes.models import ContentType

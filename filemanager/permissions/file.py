@@ -9,7 +9,7 @@ class HasFileOwnerPermission(permissions.IsAuthenticated):
         user = request.user
         if user is None:
             return False
-        if user.is_cms_admin:
+        if user.is_chakra_admin:
             return True
         persons = obj.permissions.values_list('user', flat=True).distinct()
         if user.id in persons:

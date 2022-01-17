@@ -1,2 +1,0 @@
-from cms_auth.serializers.users import CMSUserSerializer
-from cms_auth.serializers.permissions import PermissionSerializer

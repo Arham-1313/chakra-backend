@@ -10,7 +10,7 @@ from rest_framework import status
 from rest_framework.response import Response
 
 from generator.permissions.page import IsNodeOrPageMaintainer
-from cms_auth.constants import (
+from chakra_auth.constants import (
     PUBLISHED,
 )
 from filemanager.utils.file import create_file

@@ -1,6 +1,3 @@
-# Temp
-migrations/
-
 # Python virtual environments
 .env/
 */utils/.env/

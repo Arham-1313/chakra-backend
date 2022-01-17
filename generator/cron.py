@@ -1,6 +1,6 @@
 import subprocess
 import os
-from cms_generator.settings import BASE_DIR
+from chakra_backend.settings import BASE_DIR
 
 
 def my_scheduled_job():

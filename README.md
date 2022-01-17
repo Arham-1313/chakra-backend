@@ -42,7 +42,7 @@
 - Each dept is itself a subdomain
 - Short Urls (TBD)
 - Maintain special files like header, footer change of which affects many.
-- Changes to Omniport CMS
+- Changes to Omniport Chakra
 
 # Later Goals
  - Search on iitr website
