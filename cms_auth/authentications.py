@@ -13,6 +13,11 @@ class CheckUser(ModelBackend):
         """
         try:
             user = CMSUser.objects.get(id=user_json["userId"])
+            user.email=user_json["contactInformation"]["instituteWebmailAddress"]
+            display_picture = user_json['person'].get('displayPicture', None)
+            if  display_picture != '' and display_picture is not None:
+                user.display_picture = 'https://channeli.in' + display_picture
+            user.save()
             return user
         except CMSUser.DoesNotExist:
             user = CMSUser.objects.create(
