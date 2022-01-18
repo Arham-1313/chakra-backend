@@ -172,11 +172,6 @@ CORS_ALLOW_METHODS = [
     "PUT",
 ]
 
-CORS_ALLOWED_ORIGINS = [
-    'http://localhost:3000',
-    'http://127.0.0.1:3000',
-    'http://0.0.0.0:61000'
-]
 
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = True
@@ -196,8 +191,12 @@ SECRET_FLASK = env('SECRET_FLASK')
 CLIENT_ID = env('CLIENT_ID')
 SECRET_TOKEN = env('SECRET_TOKEN')
 OAUTH_REDIRECT_URI = env('OAUTH_REDIRECT_URI')
+
+CSRF_TRUSTED_ORIGINS = ALLOWED_HOSTS
+
+CORS_ALLOWED_ORIGINS = ALLOWED_HOSTS
+
 # CronJobs
 CRONJOBS = [
     ('*/60 * * * *', 'generator.cron.my_scheduled_job')
 ]
-CSRF_TRUSTED_ORIGINS = ['http://localhost:61000']
