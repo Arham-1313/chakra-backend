@@ -38,19 +38,18 @@ start_django_server() {
         --rm \
         --userns host \
         --user $(id -u $(whoami)) \
-        --network=chakra-docker_network \
+        --network=host \
         --publish ${PORT}:${PORT}/tcp \
-        --mount type=bind,src=${CWD},dst=/chakra \
+        --mount type=bind,src=${CWD},dst=/chakra-backend \
         --mount type=bind,src=${CWD}/static_files,dst=/static_files \
         --mount type=bind,src=${CWD}/media_files,dst=/media_files \
-        --mount type=bind,src=${CWD}/media,dst=/website \
+        --mount type=bind,src=${CWD}/website,dst=/website \
         --mount type=bind,src=${CWD}/web_server_logs,dst=/web_server_logs \
         --mount type=bind,src=${CWD}/supervisor.d,dst=/supervisor.d \
         --mount type=bind,src=${CWD}/history_dir,dst=/.history/ \
         --name=${NAME} \
-        --network-alias	django${NAME} \
         chakra-backend:latest \
-        bash -c "source /chakra/chakra_backend/.env && python /chakra/manage.py runserver ${BIND}"
+        bash -c "source /chakra-backend/chakra_backend/.env && python /chakra-backend/manage.py runserver ${BIND}"
 }
 
 if [[ ${PREFERRED_PORT} -ne -1 ]]; then
