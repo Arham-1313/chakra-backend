@@ -1,5 +1,4 @@
 import subprocess
-from turtle import write_docstringdict
 import requests
 import urllib.parse
 from chakra_backend.settings import (

@@ -34,9 +34,7 @@ AUTHENTICATION_BACKENDS = [
 ]
 
 
-ALLOWED_HOSTS = [
-    '127.0.0.1',
-    'localhost'
+ALLOWED_HOSTS = [env('ALLOWED_HOSTS')
 ]
 # Application definition
 
@@ -176,7 +174,8 @@ CORS_ALLOW_METHODS = [
 
 CORS_ALLOWED_ORIGINS = [
     'http://localhost:3000',
-    'http://127.0.0.1:3000'
+    'http://127.0.0.1:3000',
+    'http://0.0.0.0:61000'
 ]
 
 SESSION_COOKIE_HTTPONLY = True
@@ -198,4 +197,4 @@ SECRET_FLASK = env('SECRET_FLASK')
 CRONJOBS = [
     ('*/60 * * * *', 'generator.cron.my_scheduled_job')
 ]
-CSRF_TRUSTED_ORIGINS = ['http://localhost:3000']
+CSRF_TRUSTED_ORIGINS = ['http://localhost:61000']
