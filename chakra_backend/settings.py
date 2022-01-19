@@ -158,6 +158,8 @@ CSRF_COOKIE_NAME = 'chakra_csrftoken'
 
 STATIC_URL = 'static/'
 
+MEDIA_URL = 'media/'
+MEDIA_ROOT = os.path.join('/media_files/')
 # Default primary key field type
 # https://docs.djangoproject.com/en/4.0/ref/settings/#default-auto-field
 
@@ -193,8 +195,7 @@ SECRET_TOKEN = env('SECRET_TOKEN')
 OAUTH_REDIRECT_URI = env('OAUTH_REDIRECT_URI')
 
 CSRF_TRUSTED_ORIGINS = [
-    f"http://{env('ALLOWED_HOSTS')}",
-    f"https://{env('ALLOWED_HOSTS')}"
+    env('TRUSTED_ORIGIN')
 ]
 
 CORS_ALLOWED_ORIGINS = CSRF_TRUSTED_ORIGINS
