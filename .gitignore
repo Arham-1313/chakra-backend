@@ -2,27 +2,17 @@
 .env/
 */utils/.env/
 env/*
-site-packages/*
-media/*
 
 # Configurations
 __pycache__/
 pyvenv.cfg
 site-packages/*
 
-# Database files
-*.sqlite3
-
 # Editor configurations
 .vscode/
 .idea/
 
-# Node modules
-node_modules/
-venv/*
-
 *.pyc 
 
-# FILES
-XML/
-HTML/
+# file that contains custom environment variables
+chakra_backend/.env
