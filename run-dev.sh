@@ -40,6 +40,7 @@ start_django_server() {
         --network=chakra-dev-network \
         --link 5432:5432 \
         --publish ${PORT}:${PORT}/tcp \
+        --add-host=host.docker.internal:host-gateway \
         --mount type=bind,src=${CWD},dst=/chakra-backend \
         --mount type=bind,src=${CWD}/static_files,dst=/static_files \
         --mount type=bind,src=${CWD}/media_files,dst=/media_files \
