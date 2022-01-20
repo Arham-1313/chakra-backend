@@ -16,3 +16,11 @@ site-packages/*
 
 # file that contains custom environment variables
 chakra_backend/.env
+
+website/*
+media_files/*
+media_files/preview/*
+static_files/*
+supervisor.d/*
+history_dir/*
+web_server_logs/*

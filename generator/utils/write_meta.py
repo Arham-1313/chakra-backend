@@ -62,6 +62,8 @@ def get_new_json(description: str, xml_page: XMLPage):
              ]},
             {'label': 'Body',
              'children': [
+                 {'label': 'Header',
+                  'children': []},
                  {'label': 'FullWidthContainer',
                   'background-color': 'gradient-blue',
                   'children': [
@@ -81,6 +83,8 @@ def get_new_json(description: str, xml_page: XMLPage):
                            'innerText': description,
                        }]}
                   ]},
+                 {'label': 'Footer',
+                  'children': []},
              ]
              }
         ]
