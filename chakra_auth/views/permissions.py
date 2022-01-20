@@ -215,13 +215,17 @@ class UserPermissionsViewset(viewsets.ViewSet):
             folders = Folder.objects.filter(parent__folder_name=XML_FOLDER)
         else:
             ct = ContentType.objects.get(model='folder')
-            folders = Permission.objects.filter(
+            permissions = Permission.objects.filter(
                 user=user,
                 content_type=ct,
                 role=NODE_MAINTAINER
             )
 
-        serializer = RootFolderSerializer(folders, many=True)
+        folders = Folder.objects.none()
+        for permission in permissions:
+            folders |= permission.folders.get()
+        
+        serializer = RootFolderSerializer(folders.distinct(), many=True)
         return Response(serializer.data)
 
     @action(methods=['GET'], detail=False)
@@ -232,19 +236,18 @@ class UserPermissionsViewset(viewsets.ViewSet):
 
         user = request.user
 
-        if (user.is_chakra_admin):
-            root_folders = Folder.objects.filter(parent__folder_name=XML_FOLDER)
-        else:
-            ct = ContentType.objects.get(model='folder')
-            root_folders = Permission.objects.filter(
-                user=user,
-                content_type=ct,
-                role=NODE_MAINTAINER
-            )
+        ct = ContentType.objects.get(model='folder')
+        permissions = Permission.objects.filter(
+            user=user,
+            content_type=ct,
+            role=NODE_MAINTAINER
+        )
+        all_folders = Folder.objects.none()
+        for permission in permissions:
+            folder = permission.folders.all()
+            all_folders |= folder
+            all_folders |= folder[0].descendents
 
-        all_folders = root_folders
-        for folder in root_folders:
-            all_folders |= folder.descendents
         all_folders.distinct()
 
         serializer = RootFolderSerializer(all_folders, many=True)
@@ -287,15 +290,19 @@ class UserPermissionsViewset(viewsets.ViewSet):
         user = request.user
 
         if (user.is_chakra_admin):
-            folders = Folder.objects.filter(parent__folder_name=JOSH_USER_FOLDER)
+            folders = Folder.objects.filter(
+                parent__folder_name=JOSH_USER_FOLDER)
         else:
             ct = ContentType.objects.get(model='folder')
-            folders = Permission.objects.filter(
+            permissions = Permission.objects.filter(
                 user=user,
                 content_type=ct,
                 role=JOSH_USER
             )
-
+            folders= Folder.objects.none()
+            for permission in permissions:
+                folders |= permission.folders.get()
+            folders.distinct()
         serializer = RootFolderSerializer(folders, many=True)
         return Response(serializer.data)
 
