@@ -27,6 +27,12 @@ class FolderSerializer(serializers.ModelSerializer):
 
 class RootFolderSerializer(serializers.ModelSerializer):
 
+    path = serializers.SerializerMethodField()
+
     class Meta:
         model = Folder
         fields = '__all__'
+
+    # this is done for get_all_folders view in permission.py 
+    def get_path(self, obj):
+        return obj.relative_path.strip('XML/')

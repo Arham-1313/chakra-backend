@@ -1,5 +1,4 @@
 import os
-import uuid
 import shutil
 
 
@@ -56,7 +55,7 @@ class Folder(Model):
     @property
     def path(self):
         return os.path.join(settings.PERSONAL_ROOT, self.get_path())
-    
+
     @property
     def maintainers(self):
         folder = self
@@ -70,6 +69,13 @@ class Folder(Model):
             content_type=ct_folder, object_id=folder.pk)
 
         return maintainers.distinct()
+
+    @property
+    def descendents(self):
+        descendents = self.folders.all()
+        for folder in self.folders.all():
+            descendents |= folder.descendents
+        return descendents
 
     def clean(self):
         path = os.path.join(settings.PERSONAL_ROOT, self.get_path())
