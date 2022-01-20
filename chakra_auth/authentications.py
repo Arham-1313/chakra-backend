@@ -22,7 +22,8 @@ class CheckUser(ModelBackend):
         except ChakraUser.DoesNotExist:
             user = ChakraUser.objects.create(
                 id=user_json["userId"],
-                username=user_json["person"]["fullName"],
+                username=f"{(user_json['person']['fullName']).replace(' ', '_')}_{user_json['userId']}",
+                full_name=user_json["person"]["fullName"],
                 email=user_json["contactInformation"]["instituteWebmailAddress"],
                 is_chakra_admin=self.check_admin(user_json['person']['roles']),
             )

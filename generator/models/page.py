@@ -31,6 +31,9 @@ class Page(models.Model):
     def get_folder(self):
         return self.file.folder
 
+    @property
+    def path(self):
+        return self.file.path
 
 class XMLPage(models.Model):
     """

@@ -2,14 +2,12 @@ import os
 from hashlib import sha256
 from pathlib import Path
 from PIL import Image
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 from rest_framework import status
 from rest_framework.response import Response
 
 from generator.models import XMLPage
 from generator.permissions.page import IsNodeOrPageMaintainer
-from chakra_backend.settings import XML_ROOT_URL
 
 
 class ImageView(APIView):

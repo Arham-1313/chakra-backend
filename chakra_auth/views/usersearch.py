@@ -18,7 +18,9 @@ class UserListView(generics.ListAPIView):
             is_conf_admin: "value,
             is_staff: "value",
             username: "value",
-            display_picture: "value"
+            display_picture: "value",
+            email: "value",
+            full_name: "value"
         },
         ...
     ]
@@ -27,5 +29,5 @@ class UserListView(generics.ListAPIView):
     queryset = ChakraUser.objects.all()
     serializer_class = ChakraUserSerializer
     filter_backends = [filters.SearchFilter]
-    search_fields = ['username']
+    search_fields = ['email', 'full_name']
     permission_classes = [IsAuthenticated]

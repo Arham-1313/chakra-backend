@@ -8,4 +8,4 @@ class ChakraUserSerializer(serializers.ModelSerializer):
     class Meta:
         model = ChakraUser
         fields = ['id', 'is_active', 'is_staff',
-                  'is_chakra_admin', 'is_conf_admin', 'username', 'display_picture']
+                  'is_chakra_admin', 'is_conf_admin', 'username', 'display_picture', 'email', 'full_name']

@@ -37,10 +37,9 @@ start_django_server() {
         --interactive \
         --rm \
         --userns host \
-        --network=chakra-dev-network \
-        --link 5432:5432 \
+        --user $(id -u $(whoami)) \
+        --network=host \
         --publish ${PORT}:${PORT}/tcp \
-        --add-host=host.docker.internal:host-gateway \
         --mount type=bind,src=${CWD},dst=/chakra-backend \
         --mount type=bind,src=${CWD}/static_files,dst=/static_files \
         --mount type=bind,src=${CWD}/media_files,dst=/media_files \
@@ -49,7 +48,6 @@ start_django_server() {
         --mount type=bind,src=${CWD}/supervisor.d,dst=/supervisor.d \
         --mount type=bind,src=${CWD}/history_dir,dst=/.history/ \
         --name=${NAME} \
-        --network-alias	django${NAME} \
         chakra-backend:latest \
         bash -c "source /chakra-backend/chakra_backend/.env && python /chakra-backend/manage.py runserver ${BIND}"
 }

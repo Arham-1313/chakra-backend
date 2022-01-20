@@ -5,7 +5,6 @@ from filemanager.models.folder import Folder
 from rest_framework.permissions import IsAuthenticated
 from chakra_auth.constants import NODE_MAINTAINER, PAGE_MAINTAINER
 from chakra_auth.models import Permission
-from chakra_backend.settings import XML_ROOT_URL, HTML_ROOT_URL
 
 
 class XMLPagePermission(IsAuthenticated):
