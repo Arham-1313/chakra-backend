@@ -4,7 +4,7 @@ from django.contrib.contenttypes.fields import GenericRelation
 from django.contrib.contenttypes.models import ContentType
 from filemanager.models import File
 from chakra_auth.models import Permission
-from chakra_auth.constants import NODE_MAINTAINER
+from chakra_auth.constants import NODE_MAINTAINER, PAGE_MAINTAINER
 
 
 class Page(models.Model):
@@ -34,6 +34,7 @@ class Page(models.Model):
     @property
     def path(self):
         return self.file.path
+
 
 class XMLPage(models.Model):
     """
@@ -80,6 +81,28 @@ class XMLPage(models.Model):
             content_type=ct_folder, object_id=folder.pk, role=NODE_MAINTAINER)
 
         return node_maintainers.distinct()
+
+    @property
+    def maintainers(self):
+        folder = self.get_folder
+        ct_folder = ContentType.objects.get(model='folder')
+        maintainers = Permission.objects.none()
+        while folder.parent.parent is not None:
+            maintainers |= Permission.objects.filter(
+                content_type=ct_folder, object_id=folder.pk, role=NODE_MAINTAINER)
+            folder = folder.parent
+
+        maintainers |= Permission.objects.filter(
+            content_type=ct_folder, object_id=folder.pk, role=NODE_MAINTAINER)
+
+        ct_page = ContentType.objects.get(
+            model='xmlpage', app_label='generator')
+        maintainers |= Permission.objects.filter(
+            content_type=ct_page,
+            object_id=self.id,
+            role=PAGE_MAINTAINER
+        )
+        return maintainers.distinct()
 
     def clean(self) -> None:
         super().clean()

@@ -8,6 +8,7 @@ from django.db import models
 from django.core.files.storage import FileSystemStorage
 from django.conf import settings
 from django.db.models import Model
+from django.contrib.contenttypes.models import ContentType
 from django.contrib.contenttypes.fields import GenericRelation
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
@@ -55,6 +56,20 @@ class Folder(Model):
     @property
     def path(self):
         return os.path.join(settings.PERSONAL_ROOT, self.get_path())
+    
+    @property
+    def maintainers(self):
+        folder = self
+        ct_folder = ContentType.objects.get(model='folder')
+        maintainers = Permission.objects.none()
+        while folder.parent.parent is not None:
+            maintainers |= Permission.objects.filter(
+                content_type=ct_folder, object_id=folder.pk)
+            folder = folder.parent
+        maintainers |= Permission.objects.filter(
+            content_type=ct_folder, object_id=folder.pk)
+
+        return maintainers.distinct()
 
     def clean(self):
         path = os.path.join(settings.PERSONAL_ROOT, self.get_path())
