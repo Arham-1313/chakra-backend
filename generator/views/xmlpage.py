@@ -355,7 +355,7 @@ class XMLPageViewset(viewsets.ModelViewSet):
         page_maintainer = xmlpage.page_maintainers.filter(
             user=request.user).exists()
 
-        if page_maintainer | node_maintainer:
+        if page_maintainer | node_maintainer | request.user.is_chakra_admin:
             # special_node = parent_node = xmlpage.get_folder
 
             # while special_node.parent.parent is not None:
