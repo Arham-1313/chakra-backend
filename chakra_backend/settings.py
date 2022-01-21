@@ -204,4 +204,4 @@ CORS_ALLOWED_ORIGINS = CSRF_TRUSTED_ORIGINS
 CRONJOBS = [
     ('*/60 * * * *', 'generator.cron.my_scheduled_job')
 ]
-TEMPLATES_PATH='/home/jack_0f_spades/projects/chakra-docker/codebase/chakra-backend/static_files'
+TEMPLATES_PATH=env('TEMPLATES_PATH')

@@ -21,6 +21,10 @@ except Folder.DoesNotExist:
 for parent in [html_folder, xml_folder]:
     for key in VALID_CHILDREN.keys():
         f = Folder.objects.create(folder_name=key, parent=parent)
+        path = os.path.join(PERSONAL_ROOT, f.relative_path)
+        assets_path = os.path.join(path, "assets")
+        os.makedirs(Path(assets_path))
+
         for subfolders in VALID_CHILDREN[key]:
             subf = Folder.objects.create(
                 folder_name=subfolders, parent_id=f.id)
