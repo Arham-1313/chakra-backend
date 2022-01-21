@@ -19,14 +19,21 @@ class NodeSerializer(serializers.ModelSerializer):
         children = obj.folders.all()
 
         serializers = NodeSerializer(children, many=True, context=self.context)
-        return serializers.data
+        return serializers.dataF
 
     def get_pages(self, obj):
-        # _context = { 'request': self.context.get('request', None)}
+        request = self.context.get('request', None)
         files = obj.files.all()
         pages = XMLPage.objects.filter(
-            Q(file__in=files) | Q(draft_file__in=files))       
-        serializers = XMLPageSerializer(pages, many=True, context=self.context)        
+            Q(file__in=files) | Q(draft_file__in=files))
+        if request.user.is_chakra_admin is not True:
+            permitted_pages = set()
+            for page in pages:
+                if request.user.id in page.maintainers.values_list('user')[0]:
+                    permitted_pages.add(page)
+        else:
+            permitted_pages = pages
+        serializers = XMLPageSerializer(permitted_pages, many=True, context=self.context)        
 
         return serializers.data
 

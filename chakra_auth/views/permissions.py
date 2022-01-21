@@ -1,6 +1,7 @@
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated
 from django.contrib.contenttypes.models import ContentType
 from filemanager.models import Folder
 from generator.models import XMLPage
@@ -19,8 +20,15 @@ class UserPermissionsViewset(viewsets.ViewSet):
     Class Viewsey to handle permissions related
     to node, page maintainer and josh users
     """
-
-    permission_classes = (IsChakraAdmin,)
+    permission_classes_by_action = {'create': [IsChakraAdmin],
+                                    'list': [IsChakraAdmin],
+                                    'delete': [IsChakraAdmin],
+                                    'get_pages': [IsChakraAdmin],
+                                    'get_folders': [IsAuthenticated],
+                                    'get_all_folders': [IsAuthenticated],
+                                    'get_josh_folders': [IsAuthenticated],
+                                    'get_nodes': [IsChakraAdmin],
+                                    'get_special_nodes': [IsChakraAdmin]}
 
     def list(self, request):
         """
@@ -184,7 +192,6 @@ class UserPermissionsViewset(viewsets.ViewSet):
         }
         """
 
-
         try:
             parent_node = Folder.objects.get(pk=pk)
         except Folder.DoesNotExist:
@@ -219,8 +226,19 @@ class UserPermissionsViewset(viewsets.ViewSet):
             folders = Folder.objects.none()
             for permission in permissions:
                 folders |= permission.folders.get()
-
-        serializer = RootFolderSerializer(folders.distinct(), many=True)
+            ct = ContentType.objects.get(
+                model='xmlpage', app_label='generator')
+            permissions = Permission.objects.filter(
+                user=user,
+                content_type=ct,
+                role=PAGE_MAINTAINER
+            )
+            for permission in permissions:
+                page = permission.xml_pages.get()
+                folder = page.draft_file.folder if page.draft_file else page.file.folder
+                folders |= Folder.objects.filter(id=folder.id)
+        folders.distinct()
+        serializer = RootFolderSerializer(folders, many=True)
         return Response(serializer.data)
 
     @action(methods=['GET'], detail=False)

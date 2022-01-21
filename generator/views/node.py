@@ -6,7 +6,7 @@ from generator.serializers import NodeSerializer
 
 
 class NodeAPIView(RetrieveAPIView):
-    permission_classes = [IsAuthenticated, HasFolderOwnerPermission]
+    permission_classes = [IsAuthenticated]
     serializer_class=NodeSerializer
     queryset=Folder.objects.all()
 

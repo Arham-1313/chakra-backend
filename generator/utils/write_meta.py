@@ -1,4 +1,5 @@
-from generator.models import XMLPage
+from generator.models import XMLPage, Template
+from generator.utils.parse_xml import json_from_file
 
 
 def get_breadcrumb_children(xml_page: XMLPage):
@@ -31,13 +32,14 @@ def get_breadcrumb_children(xml_page: XMLPage):
     return breadcrumb_children
 
 
-def get_new_json(description: str, xml_page: XMLPage):
+def get_new_json(description: str, xml_page: XMLPage, template_id: None):
     """Generates Initial XML files
 
     Args:
         description (str): description of the xml page
         xml_page (XMLPage): XMLPage object for which the file is being generated
     """
+    template_json = None
 
     draft_json = {
         'label': 'HTML',
@@ -82,12 +84,19 @@ def get_new_json(description: str, xml_page: XMLPage):
                            'type': 'one-liner-captions',
                            'innerText': description,
                        }]}
-                  ]},
-                 {'label': 'Footer',
-                  'children': []},
+                  ]}
              ]
              }
         ]
     }
-
+    if template_id is not None:
+        try:
+            template = Template.objects.get(id=template_id)
+            template_json, _ = json_from_file(template.path)
+            draft_json['children'][1]['children'].append(template_json)
+        except Template.DoesNotExist:
+            pass
+    draft_json['children'][1]['children'].append({
+        'label': 'Footer'
+    })
     return draft_json

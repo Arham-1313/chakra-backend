@@ -6,7 +6,8 @@ from generator.views import (
     ImageView,
     PublishPageView,
     HomePageView,
-    NodeAPIView
+    NodeAPIView,
+    TemplateAPIView
 )
 from generator.views.valid_nodes import ValidNodesApiView
 
@@ -21,6 +22,7 @@ urlpatterns = [
     path('home/', HomePageView.as_view(), name='home'),
     path('valid_nodes/', ValidNodesApiView.as_view(), name='valid_nodes'),
     path('node/<pk>/', NodeAPIView.as_view(), name='node'),
+    path('templates/', TemplateAPIView.as_view(), name='templates')
 ]
 
 urlpatterns += router.urls

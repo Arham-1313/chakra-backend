@@ -98,6 +98,7 @@ class XMLPageViewset(viewsets.ModelViewSet):
         title = request.data.get('title', None)
         description = request.data.get('description', '')
         page_maintainers = request.data.get('page_maintainers', [])
+        template_id = request.data.get('template_id', None)
 
         if(parent_node_pk is None or title is None):
             return Response({"msg": "Missing parameter filename or parent_node_pk"}, status=status.HTTP_400_BAD_REQUEST)
@@ -142,7 +143,7 @@ class XMLPageViewset(viewsets.ModelViewSet):
                 )
             Permission.objects.bulk_create(permission_objs)
 
-            write_xml(get_new_json(description=description, xml_page=xml_page_obj),
+            write_xml(get_new_json(description=description, xml_page=xml_page_obj, template_id=template_id),
                       xml_page_obj.draft_file.path)
 
         except Exception as e:
