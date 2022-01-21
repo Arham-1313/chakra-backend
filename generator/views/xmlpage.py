@@ -356,14 +356,15 @@ class XMLPageViewset(viewsets.ModelViewSet):
             user=request.user).exists()
 
         if page_maintainer | node_maintainer:
-            special_node = parent_node = xmlpage.get_folder
+            # special_node = parent_node = xmlpage.get_folder
 
-            while special_node.parent.parent is not None:
-                special_node = special_node.parent
-            folder_parent = urllib.parse.quote(f"{parent_node.folder_name}")
+            # while special_node.parent.parent is not None:
+            #     special_node = special_node.parent
+            folder = xmlpage.get_folder
+            folder_url = urllib.parse.quote(f"{folder.relative_path}")
             # TODO: move base url to env
-            link = f"https://iitr.ac.in/{special_node.folder_name}/{folder_parent}/{xmlpage.title}"
-
-            return Response({"special_node": special_node.folder_name, "parent_node": parent_node.folder_name, "link": link, "title": xmlpage.title}, status.HTTP_200_OK)
+            link = f"https://iitr.ac.in/{folder_url}/{xmlpage.title}"
+            data = {"parents": folder.relative_path, "link": link, "title": xmlpage.title}
+            return Response(data, status.HTTP_200_OK)
 
         return Response({"error": "You do not have permission to perform this action"}, status.HTTP_401_UNAUTHORIZED)

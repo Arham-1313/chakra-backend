@@ -19,7 +19,7 @@ class NodeSerializer(serializers.ModelSerializer):
         children = obj.folders.all()
 
         serializers = NodeSerializer(children, many=True, context=self.context)
-        return serializers.dataF
+        return serializers.data
 
     def get_pages(self, obj):
         request = self.context.get('request', None)
