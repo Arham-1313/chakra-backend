@@ -173,8 +173,8 @@ class UserPermissionsViewset(viewsets.ViewSet):
 
         return Response({"msg": "Permissions deleted successfully"}, status=status.HTTP_200_OK)
 
-    @action(methods=["get"], detail=False)
-    def get_pages(self, request):
+    @action(methods=["get"], detail=True)
+    def get_pages(self, request, pk):
         """
         Returns the list of pages from
         given parent node
@@ -184,14 +184,9 @@ class UserPermissionsViewset(viewsets.ViewSet):
         }
         """
 
-        parent_node_pk = request.query_params.get('parent_node_pk', None)
-        if parent_node_pk is None:
-            return Response({
-                "msg": "parent_node_pk is required"
-            }, status=status.HTTP_400_BAD_REQUEST)
 
         try:
-            parent_node = Folder.objects.get(pk=parent_node_pk)
+            parent_node = Folder.objects.get(pk=pk)
         except Folder.DoesNotExist:
             return Response({"msg": "Parent node does not exist"}, status=status.HTTP_404_NOT_FOUND)
         xml_pages = XMLPage.objects.exclude(
