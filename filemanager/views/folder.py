@@ -68,7 +68,7 @@ class FolderViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'])
     def get_root_folders(self, request):
         person = self.request.user
-        folders = Folder.objects.filter(permissions__user=person)
+        folders = Folder.objects.filter(permissions__user=person,permissions__role='jos')
         serializer = RootFolderSerializer(
             folders, many=True
         )
@@ -81,9 +81,12 @@ class FolderViewSet(viewsets.ModelViewSet):
         except Folder.DoesNotExist:
             return HttpResponse('Folder Not available', status=status.HTTP_400_BAD_REQUEST)
         self.check_object_permissions(self.request, folder)
+        user = request.user
         parents = []
         while folder != None:
             parents.insert(0, folder)
+            if folder.permissions.filter(role='jos',user=user).exists():
+                break
             folder = folder.parent
 
         serializer = SubFolderSerializer(parents, many=True)

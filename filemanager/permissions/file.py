@@ -11,12 +11,12 @@ class HasFileOwnerPermission(permissions.IsAuthenticated):
             return False
         if user.is_chakra_admin:
             return True
-        persons = obj.permissions.values_list('user', flat=True).distinct()
+        persons = obj.permissions.filter(role='jos').values_list('user', flat=True).distinct()
         if user.id in persons:
             return True
         folder = obj.folder
         while folder:
-            persons = folder.permissions.values_list('user', flat=True).distinct()
+            persons = folder.permissions.filter(role='jos').values_list('user', flat=True).distinct()
             if user.id in persons:
                 return True
             folder = folder.parent
