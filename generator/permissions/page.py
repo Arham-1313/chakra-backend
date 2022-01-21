@@ -19,6 +19,8 @@ class XMLPagePermission(IsAuthenticated):
             return True
         elif request.method == "POST":
             user = request.user
+            if user.is_chakra_admin is True:
+                return True
             parent_node_pk = request.data.get('parent_node_pk', None)
             if parent_node_pk is None:
                 return True
@@ -44,7 +46,8 @@ class XMLPagePermission(IsAuthenticated):
                 return False
 
     def has_object_permission(self, request, view, obj):
-        ct_folder = ContentType.objects.get(model='folder')
+        if request.user.is_chakra_admin is True:
+            return True
         ct_page = ContentType.objects.get(
             app_label='generator', model='xmlpage')
         if request.method == "DELETE":
@@ -63,10 +66,13 @@ class IsNodeOrPageMaintainer(IsAuthenticated):
     valid_roles = [NODE_MAINTAINER, PAGE_MAINTAINER]
 
     def has_permission(self, request, view):
+        if request.user.is_chakra_admin:
+            return True
         return super().has_permission(request, view)
 
     def has_object_permission(self, request, view, obj):
-
+        if request.user.is_chakra_admin:
+            return True
         ct_folder = ContentType.objects.get(model='folder')
         ct_page = ContentType.objects.get(
             app_label='generator', model='xmlpage')
