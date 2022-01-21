@@ -279,9 +279,9 @@ class XMLPageViewset(viewsets.ModelViewSet):
         self.check_object_permissions(request, xmlpage)
         response = []
         page_maintainers = xmlpage.page_maintainers.all(
-        ).values_list("user__pk", "user__username")
+        ).values_list("user__pk", "user__full_name")
         node_maintainers = xmlpage.get_node_maintainers_permissions.values_list(
-            "user__pk", "user__username").distinct()
+            "user__pk", "user__full_name").distinct()
         edit_logs = xmlpage.page_logs.all()
         for page_maintainer in page_maintainers:
             entry = {}
@@ -320,7 +320,7 @@ class XMLPageViewset(viewsets.ModelViewSet):
 
         node_maintainer = xmlpage.get_node_maintainers_permissions.filter(
             user=request.user).exists()
-        if not node_maintainer:
+        if not node_maintainer and not request.user.is_chakra_admin:
             return Response({"error": "You do not have permission to duplicate a page"}, status.HTTP_401_UNAUTHORIZED)
 
         title = request.data.get('title', None)
