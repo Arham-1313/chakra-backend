@@ -1,6 +1,13 @@
 from rest_framework import routers
 from django.urls import include, path
-from generator.views import PreviewDraftPageView, XMLPageViewset, ImageView, PublishPageView, HomePageView
+from generator.views import (
+    PreviewDraftPageView,
+    XMLPageViewset,
+    ImageView,
+    PublishPageView,
+    HomePageView,
+    NodeAPIView
+)
 from generator.views.valid_nodes import ValidNodesApiView
 
 router = routers.SimpleRouter()
@@ -13,6 +20,7 @@ urlpatterns = [
     path('image/', ImageView.as_view(), name='image'),
     path('home/', HomePageView.as_view(), name='home'),
     path('valid_nodes/', ValidNodesApiView.as_view(), name='valid_nodes'),
+    path('node/<pk>/', NodeAPIView.as_view(), name='node'),
 ]
 
 urlpatterns += router.urls

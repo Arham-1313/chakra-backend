@@ -1,7 +1,7 @@
 # Python virtual environments
 .env/
 */utils/.env/
-env/*
+venv/*
 
 # Configurations
 __pycache__/

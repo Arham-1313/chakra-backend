@@ -221,10 +221,10 @@ class UserPermissionsViewset(viewsets.ViewSet):
                 role=NODE_MAINTAINER
             )
 
-        folders = Folder.objects.none()
-        for permission in permissions:
-            folders |= permission.folders.get()
-        
+            folders = Folder.objects.none()
+            for permission in permissions:
+                folders |= permission.folders.get()
+
         serializer = RootFolderSerializer(folders.distinct(), many=True)
         return Response(serializer.data)
 
@@ -235,23 +235,23 @@ class UserPermissionsViewset(viewsets.ViewSet):
         """
 
         user = request.user
-
-        ct = ContentType.objects.get(model='folder')
-        permissions = Permission.objects.filter(
-            user=user,
-            content_type=ct,
-            role=NODE_MAINTAINER
-        )
-        all_folders = Folder.objects.none()
-        for permission in permissions:
-            folder = permission.folders.all()
-            all_folders |= folder
-            all_folders |= folder[0].descendents
-
+        if (user.is_chakra_admin):
+            folders = Folder.objects.filter(parent__folder_name=XML_FOLDER)
+        else:
+            ct = ContentType.objects.get(model='folder')
+            permissions = Permission.objects.filter(
+                user=user,
+                content_type=ct,
+                role=NODE_MAINTAINER
+            )
+            folders = Folder.objects.none()
+            for permission in permissions:
+                folders |= permission.folders.all()
+        all_folders = folders
+        for folder in folders:
+            all_folders |= folder.descendents
         all_folders.distinct()
-
         serializer = RootFolderSerializer(all_folders, many=True)
-
         return Response(serializer.data)
 
     @action(methods=["get"], detail=False)
@@ -299,7 +299,7 @@ class UserPermissionsViewset(viewsets.ViewSet):
                 content_type=ct,
                 role=JOSH_USER
             )
-            folders= Folder.objects.none()
+            folders = Folder.objects.none()
             for permission in permissions:
                 folders |= permission.folders.get()
             folders.distinct()
