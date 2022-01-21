@@ -99,7 +99,10 @@ class XMLPageViewset(viewsets.ModelViewSet):
         description = request.data.get('description', '')
         page_maintainers = request.data.get('page_maintainers', [])
         template_id = request.data.get('template_id', None)
-
+        try:
+            template_id = int(template_id)
+        except ValueError:
+            template_id = None
         if(parent_node_pk is None or title is None):
             return Response({"msg": "Missing parameter filename or parent_node_pk"}, status=status.HTTP_400_BAD_REQUEST)
 
