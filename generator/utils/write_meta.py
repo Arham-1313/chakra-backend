@@ -93,7 +93,7 @@ def get_new_json(description: str, xml_page: XMLPage, template_id: None):
         try:
             template = Template.objects.get(id=template_id)
             template_json, _ = json_from_file(template.path)
-            draft_json['children'][1]['children'].append(template_json)
+            draft_json['children'][1]['children'] += template_json['children']
         except Template.DoesNotExist:
             pass
     draft_json['children'][1]['children'].append({
