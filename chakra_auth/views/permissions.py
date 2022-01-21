@@ -139,47 +139,16 @@ class UserPermissionsViewset(viewsets.ViewSet):
 
         return Response({"msg": "Permissions created successfully"}, status=status.HTTP_201_CREATED)
 
-    @action(detail=False, methods=['post'])
-    def delete(self, request):
+    def destroy(self, request, pk=None):
         """
         Delete user permissions
-
-        data = {
-            "users_pk": [],
-            "role": "nod"|"jos"|"pag",
-            "pk": [Could be of Folder or XMLPage],
-        }
         """
-
-        users_pk = request.data.get('users_pk', [])
-        role = request.data.get('role', '')
-        pk = request.data.get('pk', [])
-        if role not in [NODE_MAINTAINER, JOSH_USER, PAGE_MAINTAINER]:
-            return Response({"error": "Invalid role"}, status=status.HTTP_400_BAD_REQUEST)
-        if not pk:
-            return Response({"error": "Empty pk"}, status=status.HTTP_400_BAD_REQUEST)
-
-        if role == PAGE_MAINTAINER:
-            ct = ContentType.objects.get_for_model(XMLPage)
-            permission_objs = Permission.objects.filter(
-                user__pk__in=users_pk,
-                content_type=ct,
-                object_id__in=pk,
-                role=role,
-            )
-            permission_objs.delete()
-        else:
-            # For Josh Users and Node Maintainers
-            ct = ContentType.objects.get_for_model(Folder)
-            permission_objs = Permission.objects.filter(
-                user__pk__in=users_pk,
-                content_type=ct,
-                object_id__in=pk,
-                role=role,
-            )
-            permission_objs.delete()
-
-        return Response({"msg": "Permissions deleted successfully"}, status=status.HTTP_200_OK)
+        try:            
+            permission = Permission.objects.get(pk=pk)
+            permission.delete()
+            return Response({"msg": "Permissions deleted successfully"}, status=status.HTTP_200_OK)
+        except Permission.DoesNotExist:
+            return Response("Permission object does not exist", status=status.HTTP_404_NOT_FOUND)
 
     @action(methods=["get"], detail=True)
     def get_pages(self, request, pk):
