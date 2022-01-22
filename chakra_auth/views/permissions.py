@@ -194,7 +194,7 @@ class UserPermissionsViewset(viewsets.ViewSet):
 
             folders = Folder.objects.none()
             for permission in permissions:
-                folders |= permission.folders.get()
+                folders |= permission.folders.all()
             ct = ContentType.objects.get(
                 model='xmlpage', app_label='generator')
             permissions = Permission.objects.filter(
@@ -283,7 +283,7 @@ class UserPermissionsViewset(viewsets.ViewSet):
             )
             folders = Folder.objects.none()
             for permission in permissions:
-                folders |= permission.folders.get()
+                folders |= permission.folders.all()
             folders.distinct()
         serializer = RootFolderSerializer(folders, many=True)
         return Response(serializer.data)
