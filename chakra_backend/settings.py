@@ -10,9 +10,11 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/4.0/ref/settings/
 """
 import os
-from pathlib import Path
-import os
 import environ
+from pathlib import Path
+
+from chakra_backend.sentry import initialize_sentry
+
 env = environ.Env()
 environ.Env.read_env()
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -35,7 +37,7 @@ AUTHENTICATION_BACKENDS = [
 
 
 ALLOWED_HOSTS = [env('ALLOWED_HOSTS')
-]
+                 ]
 # Application definition
 
 INSTALLED_APPS = [
@@ -194,6 +196,10 @@ CLIENT_ID = env('CLIENT_ID')
 SECRET_TOKEN = env('SECRET_TOKEN')
 OAUTH_REDIRECT_URI = env('OAUTH_REDIRECT_URI')
 
+# Sentry Integration Settings! Populate in env ONLY if you want sentry
+SENTRY_DSN = env('SENTRY_DSN', default=None)
+initialize_sentry(SENTRY_DSN)
+
 CSRF_TRUSTED_ORIGINS = [
     env('TRUSTED_ORIGIN')
 ]
@@ -204,4 +210,4 @@ CORS_ALLOWED_ORIGINS = CSRF_TRUSTED_ORIGINS
 CRONJOBS = [
     ('*/60 * * * *', 'generator.cron.my_scheduled_job')
 ]
-TEMPLATES_PATH=env('TEMPLATES_PATH')
+TEMPLATES_PATH = env('TEMPLATES_PATH')
