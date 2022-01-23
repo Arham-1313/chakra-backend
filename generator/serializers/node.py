@@ -29,7 +29,7 @@ class NodeSerializer(serializers.ModelSerializer):
         if request.user.is_chakra_admin is not True:
             permitted_pages = set()
             for page in pages:
-                if request.user.id in page.maintainers.values_list('user')[0]:
+                if request.user.id in page.maintainers.values_list('user', flat=True):
                     permitted_pages.add(page)
         else:
             permitted_pages = pages
