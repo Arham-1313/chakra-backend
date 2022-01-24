@@ -1,3 +1,4 @@
+from chakra_auth.constants import JOSH_USER
 from rest_framework import permissions
 
 class HasFileOwnerPermission(permissions.IsAuthenticated):
@@ -11,12 +12,12 @@ class HasFileOwnerPermission(permissions.IsAuthenticated):
             return False
         if user.is_chakra_admin:
             return True
-        persons = obj.permissions.filter(role='jos').values_list('user', flat=True).distinct()
+        persons = obj.permissions.filter(role=JOSH_USER).values_list('user', flat=True).distinct()
         if user.id in persons:
             return True
         folder = obj.folder
         while folder:
-            persons = folder.permissions.filter(role='jos').values_list('user', flat=True).distinct()
+            persons = folder.permissions.filter(role=JOSH_USER).values_list('user', flat=True).distinct()
             if user.id in persons:
                 return True
             folder = folder.parent

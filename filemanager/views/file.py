@@ -1,17 +1,15 @@
 import os
-import re
 import shutil
 import mimetypes
 
 from django.http import HttpResponse
-from django.conf import settings
 
 from rest_framework import status, exceptions, viewsets
-from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.decorators import action
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
-from rest_framework.permissions import IsAuthenticated, AllowAny
+from rest_framework.permissions import IsAuthenticated
+from rest_framework import mixins
 
 from filemanager.serializers import FileSerializer
 from filemanager.models import File, Folder, network_storage
@@ -20,10 +18,16 @@ from filemanager.permissions.file import HasFileOwnerPermission
 from filemanager.permissions.folder import HasFolderOwnerPermission
 
 from chakra_backend.settings import PERSONAL_ROOT, BASE_PROTECTED_URL
+from chakra_auth.constants import JOSH_USER
 
 # TODO: remove list view from model viewset
 
-class FileView(viewsets.ModelViewSet):
+
+class FileView(mixins.CreateModelMixin,
+               mixins.RetrieveModelMixin,
+               mixins.UpdateModelMixin,
+               mixins.DestroyModelMixin,
+               viewsets.GenericViewSet):
     """
     This view allows a user to upload, edit and delete a file
     """
@@ -194,7 +198,8 @@ class FileView(viewsets.ModelViewSet):
     @action(methods=['get'], detail=False, url_name='get_root_files', url_path='get_root_files')
     def get_root_files(self, request):
         person = self.request.user
-        files = File.objects.filter(permissions__user=person)
+        files = File.objects.filter(
+            permissions__user=person, permissions__role=JOSH_USER)
         serializer = self.get_serializer(
             files, many=True
         )

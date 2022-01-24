@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
+from rest_framework import mixins
 
 from filemanager.serializers import FolderSerializer, SubFolderSerializer, RootFolderSerializer
 from filemanager.models import Folder, network_storage
@@ -15,9 +16,14 @@ from filemanager.utils.folder import create_folder
 from filemanager.permissions.folder import HasFolderOwnerPermission
 
 from chakra_backend.settings import PERSONAL_ROOT
+from chakra_auth.constants import JOSH_USER
 
 
-class FolderViewSet(viewsets.ModelViewSet):
+class FolderViewSet(mixins.CreateModelMixin,
+                    mixins.RetrieveModelMixin,
+                    mixins.UpdateModelMixin,
+                    mixins.DestroyModelMixin,
+                    viewsets.GenericViewSet):
     """
     This view gets all the files in a folder corresponding
     to the logged in user
@@ -68,7 +74,8 @@ class FolderViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'])
     def get_root_folders(self, request):
         person = self.request.user
-        folders = Folder.objects.filter(permissions__user=person,permissions__role='jos')
+        folders = Folder.objects.filter(
+            permissions__user=person, permissions__role=JOSH_USER)
         serializer = RootFolderSerializer(
             folders, many=True
         )
@@ -85,7 +92,7 @@ class FolderViewSet(viewsets.ModelViewSet):
         parents = []
         while folder != None:
             parents.insert(0, folder)
-            if folder.permissions.filter(role='jos',user=user).exists():
+            if folder.permissions.filter(role=JOSH_USER, user=user).exists():
                 break
             folder = folder.parent
 

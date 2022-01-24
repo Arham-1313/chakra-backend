@@ -1,5 +1,5 @@
 from rest_framework import permissions
-from chakra_auth.constants import USER_ROLES
+from chakra_auth.constants import JOSH_USER, USER_ROLES
 
 class HasFolderOwnerPermission(permissions.IsAuthenticated):
     def has_object_permission(self, request, view, obj):
@@ -14,7 +14,7 @@ class HasFolderOwnerPermission(permissions.IsAuthenticated):
             return True
         folder = obj
         while folder:
-            persons = folder.permissions.filter(role='jos').values_list('user', flat=True).distinct()
+            persons = folder.permissions.filter(role=JOSH_USER).values_list('user', flat=True).distinct()
             if user.id in persons:
                 return True
             folder = folder.parent
