@@ -1,9 +1,9 @@
-from rest_framework.permissions import BasePermission
+from rest_framework.permissions import IsAuthenticated
 
 from chakra_auth.models.user import ChakraUser
 
 
-class IsChakraAdmin(BasePermission):
+class IsChakraAdmin(IsAuthenticated):
     """
     Provides permission to chakra admins
     """

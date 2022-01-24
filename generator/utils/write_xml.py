@@ -1,6 +1,7 @@
 from lxml import etree as ET
 from .parse_csv import parse_csv
-
+from django.core.validators import URLValidator
+import urllib.parse
 """
 JSON Format Reference
 label is the tag, innerText and children are self-explanatory 
@@ -30,7 +31,16 @@ data = {
     ]
 }
 """
-
+validator = URLValidator()
+def validate_link(url):
+    
+    if url == "#":
+        return url
+    
+    url = urllib.parse.quote(url, safe='/?:')
+    out = validator(url)
+    if out is None:
+        return url
 
 def json_to_xml(data: dict):
     """Converts JSON dict into xml_element recursively with top down parsing
@@ -51,7 +61,10 @@ def json_to_xml(data: dict):
     for key in data.keys():
         if key in ['children', 'label', 'innerText', 'id']:
             continue
-        root.set(key, data.get(key, None))
+        key_value = data.get(key, None)
+        if key == "link":
+            key_value = validate_link(data.get(key, None))
+        root.set(key, key_value)
 
     root.text = data.get('innerText', None)
     for child in data.get('children', []):
