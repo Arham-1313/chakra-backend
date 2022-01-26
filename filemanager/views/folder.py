@@ -66,6 +66,7 @@ class FolderViewSet(mixins.CreateModelMixin,
         if network_storage.exists(path):
             return HttpResponse('A folder with same name already exists', status=status.HTTP_400_BAD_REQUEST)
         folder = Folder(**serializer.validated_data)
+        folder.is_website_uploadable = parent.is_website_uploadable
         folder.save()
         user = request.user
         res = SubFolderSerializer(folder)
