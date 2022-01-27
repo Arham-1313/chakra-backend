@@ -35,8 +35,6 @@ class Folder(Model):
 
     permissions = GenericRelation(Permission, related_query_name='folders')
 
-    is_website_uploadable = models.BooleanField(default=True)
-
     def __str__(self):
         """
         Return the string representation of the model
