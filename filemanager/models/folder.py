@@ -33,6 +33,8 @@ class Folder(Model):
         on_delete=models.CASCADE,
     )
 
+    is_website_uploadable = models.BooleanField(default=True)
+
     permissions = GenericRelation(Permission, related_query_name='folders')
 
     def __str__(self):
