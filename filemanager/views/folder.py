@@ -211,7 +211,7 @@ class FolderViewSet(mixins.CreateModelMixin,
             if not os.path.exists(final_destination):
                 os.rename(initial_destination, final_destination)
                 folder.folder_name = new_name
-                folder.save(overide=True)
+                folder.save(update_fields=['folder_name'],overide=True)
                 serializer = self.get_serializer(folder)
                 return Response(serializer.data, status=status.HTTP_200_OK)
             else:

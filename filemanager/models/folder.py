@@ -1,7 +1,6 @@
 import os
 import shutil
 
-
 from django.db.models.signals import pre_delete, post_save
 from django.db import models
 from django.core.files.storage import FileSystemStorage
@@ -114,5 +113,21 @@ def make_empty_folder(sender, instance, **kwargs):
         os.mkdir(path)
 
 
+def update_children_paths(sender, instance, **kwargs):
+    created = kwargs.get('created', True)
+    updated_fields = kwargs.get('update_fields', {})
+    if not created and 'folder_name' in updated_fields:
+        folders = []
+        folders.append(instance)
+        while len(folders) > 0:
+            curr_folder = folders.pop()
+            for folder in curr_folder.folders.all():
+                folders.append(folder)
+            for file in curr_folder.files.all():
+                file.upload.name = file.relative_path
+                file.save(overide=True)
+
+
 pre_delete.connect(remove_folder, sender=Folder)
 post_save.connect(make_empty_folder, sender=Folder)
+post_save.connect(update_children_paths, sender=Folder)
