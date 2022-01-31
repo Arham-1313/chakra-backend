@@ -66,6 +66,7 @@ class FileView(mixins.CreateModelMixin,
         check_permission(self.request, self,
                          HasFileUploadPermission, data, parent_folder)
         file_name = data.get('file_name')
+        file_name = sanitize(file_name)
         path = os.path.join(parent_folder.get_path(), file_name)
         if not network_storage.exists(path):
             new_file = File.objects.create(upload=data.get('upload'),
@@ -153,6 +154,7 @@ class FileView(mixins.CreateModelMixin,
         except File.DoesNotExist:
             return HttpResponse("File doesnot found", status=status.HTTP_400_BAD_REQUEST)
         self.check_object_permissions(request, file)
+        new_name = sanitize(new_name)
         old_name = file.file_name
         if old_name and new_name and old_name != new_name:
             folder_path = str(file.folder.get_path())

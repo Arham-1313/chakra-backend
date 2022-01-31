@@ -2,7 +2,6 @@ import os
 import shutil
 
 from django.http import HttpResponse
-from filemanager.utils.check_permission import check_permission
 
 from rest_framework.response import Response
 from rest_framework import status, viewsets
@@ -12,9 +11,11 @@ from rest_framework import mixins
 
 from filemanager.serializers import FolderSerializer, SubFolderSerializer, RootFolderSerializer
 from filemanager.models import Folder, network_storage
+from filemanager.permissions.folder import HasFolderMoveCopyPermission, HasFolderOwnerPermission
+from filemanager.utils.check_permission import check_permission
 from filemanager.utils.file import create_file
 from filemanager.utils.folder import create_folder
-from filemanager.permissions.folder import HasFolderMoveCopyPermission, HasFolderOwnerPermission
+from filemanager.utils.sanitize_filename import sanitize
 
 from chakra_backend.settings import PERSONAL_ROOT
 from chakra_auth.constants import JOSH_USER
@@ -185,6 +186,7 @@ class FolderViewSet(mixins.CreateModelMixin,
         new_name = data.get('new_name', None)
         if new_name:
             new_name = new_name[0]
+        new_name = sanitize(new_name)
         folder = Folder.objects.get(pk=pk)
         self.check_object_permissions(self.request, folder)
         old_name = folder.folder_name

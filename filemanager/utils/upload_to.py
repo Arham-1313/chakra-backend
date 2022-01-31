@@ -39,31 +39,11 @@ class UploadTo:
             self.app_name,
             folder_path,
         )
-        updated_filename = self.get_file_name(path, filename)
-
         # Full path to the file
         destination = os.path.join(
             self.base_location,
             self.app_name,
             folder_path,
-            updated_filename,
+            instance.file_name,
         )
         return destination
-
-    def get_file_name(self, path, filename):
-        """
-        Return Updated file name in case of file already exists 
-        :param path: path of folder in which the file will be stored 
-        :param filename: the original name of the file
-        :return: the path to the uploaded image
-        """
-        
-        name, ext = os.path.splitext(filename)
-        newpath = path+'/'+filename
-        newname = filename
-        counter = 0
-        while os.path.exists(newpath):
-            newname = name+'_' + str(counter) + ext
-            newpath = path+'/'+newname
-            counter = counter + 1
-        return newname
