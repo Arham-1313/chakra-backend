@@ -211,3 +211,6 @@ CRONJOBS = [
     ('*/60 * * * *', 'generator.cron.my_scheduled_job')
 ]
 TEMPLATES_PATH = env('TEMPLATES_PATH')
+FILE_UPLOAD_HANDLERS=[
+    'django.core.files.uploadhandler.TemporaryFileUploadHandler',
+]

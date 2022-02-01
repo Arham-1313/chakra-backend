@@ -4,7 +4,7 @@ import shutil
 from django.http import HttpResponse
 
 from rest_framework.response import Response
-from rest_framework import status, viewsets
+from rest_framework import status, viewsets, exceptions
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework import mixins
@@ -13,7 +13,7 @@ from filemanager.serializers import FolderSerializer, SubFolderSerializer, RootF
 from filemanager.models import Folder, network_storage
 from filemanager.utils.file import create_file
 from filemanager.utils.folder import create_folder
-from filemanager.permissions.folder import HasFolderOwnerPermission
+from filemanager.permissions.folder import HasFolderMoveCopyPermission, HasFolderOwnerPermission
 
 from chakra_backend.settings import PERSONAL_ROOT
 from chakra_auth.constants import JOSH_USER
@@ -52,6 +52,14 @@ class FolderViewSet(mixins.CreateModelMixin,
         queryset = Folder.objects.all()
         return queryset
 
+    def check_permission(self, permission, *args):
+        if not permission.has_object_permission(permission, self.request, self, *args):
+            message = getattr(permission, 'message', None)
+            code = getattr(permission, 'code', None)
+            if self.request.authenticators and not self.request.successful_authenticator:
+                raise exceptions.NotAuthenticated()
+            raise exceptions.PermissionDenied(detail=message, code=code)
+
     def create(self, request):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -66,8 +74,8 @@ class FolderViewSet(mixins.CreateModelMixin,
         if network_storage.exists(path):
             return HttpResponse('A folder with same name already exists', status=status.HTTP_400_BAD_REQUEST)
         folder = Folder(**serializer.validated_data)
+        folder.is_website_uploadable = parent.is_website_uploadable
         folder.save()
-        user = request.user
         res = SubFolderSerializer(folder)
         return Response(res.data, status=status.HTTP_201_CREATED)
 
@@ -113,14 +121,13 @@ class FolderViewSet(mixins.CreateModelMixin,
         except Folder.DoesNotExist:
             return HttpResponse('destination folder doesnot found', status=status.HTTP_400_BAD_REQUEST)
         self.check_object_permissions(request, destination)
+        self.check_permission(HasFolderMoveCopyPermission, folder, destination)
         folder_path = folder.get_path()
         folder_name = folder.folder_name
         initial_destination_path = os.path.join(
             PERSONAL_ROOT, folder_path)
         final_destination_path = os.path.join(PERSONAL_ROOT, destination.get_path(),
                                               folder_name)
-        upload_name = os.path.join(folder_path,
-                                   folder_name)
         if not network_storage.exists(final_destination_path):
             new_folder = create_folder(destination, folder_name)
             self.create_folders_recursively(
@@ -161,6 +168,7 @@ class FolderViewSet(mixins.CreateModelMixin,
         except Folder.DoesNotExist:
             return HttpResponse('destination folder doesnot found', status=status.HTTP_400_BAD_REQUEST)
         self.check_object_permissions(request, destination)
+        self.check_permission(HasFolderMoveCopyPermission, folder, destination)
         folder_name = folder.folder_name
         initial_destination_path = os.path.join(
             PERSONAL_ROOT, folder.get_path())
