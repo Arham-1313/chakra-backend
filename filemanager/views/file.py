@@ -13,14 +13,13 @@ from rest_framework import mixins
 
 from filemanager.serializers import FileSerializer
 from filemanager.models import File, Folder, network_storage
-from filemanager.utils.file import create_file
 from filemanager.permissions.file import HasFileOwnerPermission, HasFileUploadPermission
 from filemanager.permissions.folder import HasFolderOwnerPermission
+from filemanager.utils.file import create_file
+from filemanager.utils.check_permission import check_permission
 
 from chakra_backend.settings import PERSONAL_ROOT, BASE_PROTECTED_URL
 from chakra_auth.constants import JOSH_USER
-
-# TODO: remove list view from model viewset
 
 
 class FileView(mixins.CreateModelMixin,
@@ -56,7 +55,7 @@ class FileView(mixins.CreateModelMixin,
         queryset = File.objects.all()
         return queryset
 
-    def create(self, request, *args, **kwargs):
+    def create(self, request):
         data = request.data
         try:
             folder = Folder.objects.get(pk=int(data.get('folder')))
@@ -64,7 +63,8 @@ class FileView(mixins.CreateModelMixin,
         except Folder.DoesNotExist:
             return HttpResponse('parent folder doesnot found', status=status.HTTP_400_BAD_REQUEST)
         self.check_object_permissions(self.request, parent_folder)
-        self.check_permission(HasFileUploadPermission, data, parent_folder)
+        check_permission(self.request, self,
+                         HasFileUploadPermission, data, parent_folder)
         file_name = data.get('file_name')
         path = os.path.join(parent_folder.get_path(), file_name)
         if not network_storage.exists(path):
@@ -77,14 +77,6 @@ class FileView(mixins.CreateModelMixin,
             return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
         else:
             return HttpResponse("a file with same name already exists", status=status.HTTP_400_BAD_REQUEST)
-
-    def check_permission(self, permission, *args):
-        if not permission.has_object_permission(permission, self.request, self, *args):
-            message = getattr(permission, 'message', None)
-            code = getattr(permission, 'code', None)
-            if self.request.authenticators and not self.request.successful_authenticator:
-                raise exceptions.NotAuthenticated()
-            raise exceptions.PermissionDenied(detail=message, code=code)
 
     @action(methods=['post'], detail=True, url_name='copy_file', url_path='copy_file')
     def copy(self, request, pk):
@@ -99,8 +91,9 @@ class FileView(mixins.CreateModelMixin,
             folder = Folder.objects.get(pk=destination)
         except Folder.DoesNotExist:
             return HttpResponse('destination folder doesnot found', status=status.HTTP_400_BAD_REQUEST)
-        self.check_permission(HasFolderOwnerPermission, folder)
-        self.check_permission(HasFileUploadPermission, file, folder)
+        check_permission(self.request, self, HasFolderOwnerPermission, folder)
+        check_permission(self.request, self,
+                         HasFileUploadPermission, data, folder)
         folder_path = folder.get_path()
         file_name = file.file_name
         initial_destination_path = os.path.join(
@@ -128,8 +121,10 @@ class FileView(mixins.CreateModelMixin,
             destination = Folder.objects.get(pk=destination_id)
         except Folder.DoesNotExist:
             return HttpResponse('destination folder doesnot found', status=status.HTTP_400_BAD_REQUEST)
-        self.check_permission(HasFileUploadPermission, file, destination)
-        self.check_permission(HasFolderOwnerPermission, destination)
+        check_permission(self.request, self,
+                         HasFileUploadPermission, file, destination)
+        check_permission(self.request, self,
+                         HasFolderOwnerPermission, destination)
         folder_path = destination.get_path()
         file_name = file.file_name
         initial_destination_path = file.path

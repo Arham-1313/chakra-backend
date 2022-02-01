@@ -2,9 +2,10 @@ import os
 import shutil
 
 from django.http import HttpResponse
+from filemanager.utils.check_permission import check_permission
 
 from rest_framework.response import Response
-from rest_framework import status, viewsets, exceptions
+from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework import mixins
@@ -51,14 +52,6 @@ class FolderViewSet(mixins.CreateModelMixin,
     def get_queryset(self):
         queryset = Folder.objects.all()
         return queryset
-
-    def check_permission(self, permission, *args):
-        if not permission.has_object_permission(permission, self.request, self, *args):
-            message = getattr(permission, 'message', None)
-            code = getattr(permission, 'code', None)
-            if self.request.authenticators and not self.request.successful_authenticator:
-                raise exceptions.NotAuthenticated()
-            raise exceptions.PermissionDenied(detail=message, code=code)
 
     def create(self, request):
         serializer = self.get_serializer(data=request.data)
@@ -121,7 +114,8 @@ class FolderViewSet(mixins.CreateModelMixin,
         except Folder.DoesNotExist:
             return HttpResponse('destination folder doesnot found', status=status.HTTP_400_BAD_REQUEST)
         self.check_object_permissions(request, destination)
-        self.check_permission(HasFolderMoveCopyPermission, folder, destination)
+        check_permission(self.request, self,
+                         HasFolderMoveCopyPermission, folder, destination)
         folder_path = folder.get_path()
         folder_name = folder.folder_name
         initial_destination_path = os.path.join(
@@ -142,7 +136,7 @@ class FolderViewSet(mixins.CreateModelMixin,
 
     def create_folders_recursively(self, parent_folder, source_folder_path):
         folder_batch = []
-        for (dirpath, dirnames, filenames) in os.walk(source_folder_path):
+        for (_, dirnames, filenames) in os.walk(source_folder_path):
             for filename in filenames:
                 create_file(parent_folder, filename)
             for foldername in dirnames:
@@ -168,7 +162,8 @@ class FolderViewSet(mixins.CreateModelMixin,
         except Folder.DoesNotExist:
             return HttpResponse('destination folder doesnot found', status=status.HTTP_400_BAD_REQUEST)
         self.check_object_permissions(request, destination)
-        self.check_permission(HasFolderMoveCopyPermission, folder, destination)
+        check_permission(self.request, self,
+                         HasFolderMoveCopyPermission, folder, destination)
         folder_name = folder.folder_name
         initial_destination_path = os.path.join(
             PERSONAL_ROOT, folder.get_path())

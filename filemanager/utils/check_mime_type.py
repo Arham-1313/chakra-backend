@@ -1,4 +1,3 @@
-import io
 import csv
 import pandas
 import subprocess
@@ -25,21 +24,29 @@ def has_mime_type(fileObj, mime_type: str):
         return False
 
 
-def is_csv_file(file):
+def is_csv_file(fileObj):
     try:
-        file = file.get('upload')
-        file = file.read()
-        pandas.read_csv(io.BytesIO(file), encoding="ISO-8859-1")
+        if(isinstance(fileObj, File)):
+            file = fileObj.upload
+            file_path = fileObj.path
+        else:
+            file = fileObj.get('upload')
+            file_path = file.temporary_file_path()
+        pandas.read_csv(file_path, encoding="ISO-8859-1")
         return True
     except (csv.Error, UnicodeDecodeError, TypeError) as e:
         return False
 
 
-def is_xlsx_file(file):
+def is_xlsx_file(fileObj):
     try:
-        file = file.get('upload')
-        file = file.read()
-        pandas.read_excel(io.BytesIO(file))
+        if(isinstance(fileObj, File)):
+            file = fileObj.upload
+            file_path = fileObj.path
+        else:
+            file = fileObj.get('upload')
+            file_path = file.temporary_file_path()
+        pandas.read_excel(file_path)
         return True
     except Exception as e:
         print(e)
