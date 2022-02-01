@@ -17,7 +17,7 @@ from filemanager.permissions.file import HasFileOwnerPermission, HasFileUploadPe
 from filemanager.permissions.folder import HasFolderOwnerPermission
 from filemanager.utils.file import create_file
 from filemanager.utils.check_permission import check_permission
-
+from filemanager.utils.sanitize_filename import sanitize
 from chakra_backend.settings import PERSONAL_ROOT, BASE_PROTECTED_URL
 from chakra_auth.constants import JOSH_USER
 
