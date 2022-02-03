@@ -7,13 +7,14 @@ from generator.views import (
     PublishPageView,
     HomePageView,
     NodeAPIView,
-    TemplateAPIView
+    TemplateAPIView,
+    MenuViewSet
 )
 from generator.views.valid_nodes import ValidNodesApiView
 
 router = routers.SimpleRouter()
-router.register(r'xml_pages', XMLPageViewset, basename='pages')
-# router.register(r'edit_logs', EditLogViewSet, basename='logs')
+router.register(r'xml_pages', XMLPageViewset, basename='pages'),
+router.register(r'menu',MenuViewSet, basename='menu')
 
 urlpatterns = [
     path('preview/', PreviewDraftPageView.as_view(), name='preview'),
@@ -22,7 +23,33 @@ urlpatterns = [
     path('home/', HomePageView.as_view(), name='home'),
     path('valid_nodes/', ValidNodesApiView.as_view(), name='valid_nodes'),
     path('node/<pk>/', NodeAPIView.as_view(), name='node'),
-    path('templates/', TemplateAPIView.as_view(), name='templates')
+    path('templates/', TemplateAPIView.as_view(), name='templates'),
 ]
 
 urlpatterns += router.urls
+
+"""
+d = {
+
+    Acads: {
+        link: www.google.com/apple,
+        Sub Menu 1: { 
+            link: something,
+        }
+
+    },
+    CSE: {
+        link: www.google.com/apple,
+        Sub Menu 2: { 
+            link: something,
+        }
+
+    },
+    DEPT: {
+        link: www.google.com/apple,
+        Sub Menu 3: { 
+            link: something,
+        }
+    }
+}
+"""
