@@ -1,4 +1,8 @@
-from generator.models import XMLPage, Template
+from generator.models import (
+    XMLPage,
+    Template,
+    Header
+)
 from generator.utils.parse_xml import json_from_file
 
 
@@ -65,6 +69,7 @@ def get_new_json(description: str, xml_page: XMLPage, template_id: None):
             {'label': 'Body',
              'children': [
                  {'label': 'Header',
+                  'header-url': Header.get_header(xml_page.id),
                   'children': []},
                  {'label': 'Menu',
                   'xml_page_id': str(xml_page.id)},
