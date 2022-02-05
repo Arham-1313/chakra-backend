@@ -208,7 +208,8 @@ CORS_ALLOWED_ORIGINS = CSRF_TRUSTED_ORIGINS
 
 # CronJobs
 CRONJOBS = [
-    ('*/60 * * * *', 'generator.cron.my_scheduled_job')
+    ('*/60 * * * *', 'generator.cron.my_scheduled_job'),
+    ('*/720 * * * *', 'generator.cron.notice_list_publish_cron')
 ]
 TEMPLATES_PATH = env('TEMPLATES_PATH')
 FILE_UPLOAD_HANDLERS=[
