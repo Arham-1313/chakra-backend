@@ -66,6 +66,8 @@ def get_new_json(description: str, xml_page: XMLPage, template_id: None):
              'children': [
                  {'label': 'Header',
                   'children': []},
+                 {'label': 'Menu',
+                  'xml_page_id': str(xml_page.id)},
                  {'label': 'FullWidthContainer',
                   'background-color': 'gradient-blue',
                   'children': [
