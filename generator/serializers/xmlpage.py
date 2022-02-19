@@ -19,8 +19,8 @@ class XMLPageSerializer(serializers.ModelSerializer):
             user = request.user
             if user.is_chakra_admin is True:
                 return True
-            node_maintainers = obj.get_node_maintainers_permissions.values_list('user')
-            if len(node_maintainers) > 0 and user.id in node_maintainers[0]:
+            node_maintainers = obj.get_node_maintainers_permissions.values_list('user', flat=True)
+            if user.id in node_maintainers:
                 return True
         return False
 
