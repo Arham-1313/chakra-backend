@@ -1,3 +1,5 @@
+import json
+
 from django.db.models import Q
 from django.contrib.contenttypes.models import ContentType
 from rest_framework.response import Response
@@ -19,6 +21,32 @@ class MenuViewSet(ModelViewSet):
     permission_classes = (MenuPermission,)
     queryset = Menu.objects.all()
     http_method_names = ['get', 'put']
+
+    def retrieve(self, request, pk):
+        if pk is None:
+            return Response("Menu Id not given", status=status.HTTP_400_BAD_REQUEST)
+        try:
+            menu = Menu.objects.get(id=pk)
+        except Menu.DoesNotExist:
+            return Response("Menu does not exist", status=status.HTTP_404_NOT_FOUND)
+
+        data = MenuDetailSerializer(menu).data
+        data['menu'] = json.loads(data['menu'])
+
+        return Response(data=data, status=status.HTTP_200_OK)
+
+    def update(self, request, pk):
+        menu = request.data.get('menu', None)
+        if menu is None:
+            return Response("Menu not given", status=status.HTTP_400_BAD_REQUEST)
+
+        menu = json.dumps(menu)
+        serializer = MenuDetailSerializer(
+            data={'menu': menu}, instance=Menu.objects.get(id=pk))
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+
+        return Response("Menu Updated", status=status.HTTP_200_OK)
 
     def list(self, request):
         """
@@ -90,4 +118,10 @@ class MenuViewSet(ModelViewSet):
         menu = self.get_menu_for_folder(parent_folder.id)
         if menu is None:
             return Response({"msg": "Menu not found"}, status=status.HTTP_404_NOT_FOUND)
-        return Response(MenuDetailSerializer(menu).data, status=status.HTTP_200_OK)
+        data = MenuDetailSerializer(menu).data
+        menu = json.loads(data['menu'])
+        menu_list = []
+        for key, value in menu.items():
+            menu_list.append({key: value})
+        data['menu'] = json.dumps(menu_list)
+        return Response(data, status=status.HTTP_200_OK)

@@ -5,7 +5,7 @@ from generator.utils.transpiler import get_html_path_from_xml_path, generate_htm
 
 
 class Menu(models.Model):
-    menu = models.JSONField(null=True)
+    menu = models.TextField(null=True)
     folder = models.OneToOneField(Folder, on_delete=models.CASCADE)
 
     class Meta:
@@ -40,4 +40,4 @@ def publish_xml(sender, instance, **kwargs):
     publish_xml_subfolders(parent_folder)
 
 
-post_save.connect(publish_xml, sender=Menu)
+# post_save.connect(publish_xml, sender=Menu)

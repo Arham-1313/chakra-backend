@@ -1,3 +1,5 @@
+import json
+
 from rest_framework import serializers
 
 from generator.models import Menu
@@ -9,11 +11,11 @@ class MenuDetailSerializer(serializers.ModelSerializer):
     """
 
     def validate_menu(self, new_menu):
-        initial_menu = self.instance.menu
-        if initial_menu.keys() == new_menu.keys():
-            return new_menu
-        raise serializers.ValidationError("Menu cannot be updated")
+        initial_menu = json.loads(self.instance.menu)
 
+        if json.loads(new_menu).keys() != initial_menu.keys():
+            raise serializers.ValidationError("Menu is same as initial menu")
+        return new_menu        
     class Meta:
         model = Menu
         fields = ['id', 'menu']
