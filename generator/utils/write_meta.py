@@ -17,7 +17,9 @@ def get_breadcrumb_children(xml_page: XMLPage):
     root_url = 'https://iitr.ac.in/'
     xml_file = xml_page.file if xml_page.file is not None else xml_page.draft_file
 
-    if xml_page.title.lower() != 'index':
+    filename = xml_file.file_name
+
+    if 'index' not in filename.lower():
         breadcrumb_children.append({
             'label': 'TextLink',
             'link': '#',
