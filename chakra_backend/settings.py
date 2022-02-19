@@ -212,6 +212,7 @@ CRONJOBS = [
     ('*/720 * * * *', 'generator.cron.notice_list_publish_cron')
 ]
 TEMPLATES_PATH = env('TEMPLATES_PATH')
-FILE_UPLOAD_HANDLERS=[
+FILE_UPLOAD_HANDLERS = [
     'django.core.files.uploadhandler.TemporaryFileUploadHandler',
 ]
+IITR_BASE_WEBSITE = env('IITR_BASE_WEBSITE')

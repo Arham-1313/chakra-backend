@@ -7,12 +7,12 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from chakra_backend.settings import PERSONAL_ROOT
 
 from chakra_auth.models import (
     Permission,
     ChakraUser,
 )
+from chakra_backend.settings import IITR_BASE_WEBSITE, PERSONAL_ROOT
 from generator.serializers.xmlpage import XMLPageSerializer
 from generator.utils.write_meta import get_new_json
 from generator.permissions.page import XMLPagePermission
@@ -364,9 +364,12 @@ class XMLPageViewset(viewsets.ModelViewSet):
             # while special_node.parent.parent is not None:
             #     special_node = special_node.parent
             folder = xmlpage.get_folder
-            folder_url = urllib.parse.quote(f"{folder.relative_path}")
-            # TODO: move base url to env
-            link = f"https://iitr.ac.in/{folder_url}/{xmlpage.title}"
+            if xmlpage.file:
+                page_path = xmlpage.file.relative_path
+                page_path.strip('HTML')
+                link = f"{IITR_BASE_WEBSITE}{page_path}"
+            else:
+                link = "None (publish page to view link)"
             data = {"parents": folder.relative_path, "link": link, "title": xmlpage.title}
             return Response(data, status.HTTP_200_OK)
 

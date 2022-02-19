@@ -20,7 +20,6 @@ class FolderSerializer(serializers.ModelSerializer):
 
     files = FileSerializer(many=True,  read_only=True)
     folders = SubFolderSerializer(read_only=True, many=True)
-    is_website_uploadable = serializers.CharField(read_only=True)
 
     def validate_folder_name(self,value):
         value = sanitize(value)
@@ -29,6 +28,7 @@ class FolderSerializer(serializers.ModelSerializer):
     class Meta:
         model = Folder
         fields = '__all__'
+        read_only_fields = ['is_website_uploadable']
 
 
 class RootFolderSerializer(serializers.ModelSerializer):
