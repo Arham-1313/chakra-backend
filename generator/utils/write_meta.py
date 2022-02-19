@@ -16,11 +16,14 @@ def get_breadcrumb_children(xml_page: XMLPage):
     # TODO: move this to env
     root_url = 'https://iitr.ac.in/'
     xml_file = xml_page.file if xml_page.file is not None else xml_page.draft_file
-    breadcrumb_children.append({
-        'label': 'TextLink',
-        'link': '#',
-        'innerText': xml_page.title
-    })
+
+    if xml_page.title.lower() != 'index':
+        breadcrumb_children.append({
+            'label': 'TextLink',
+            'link': '#',
+            'innerText': xml_page.title
+        })
+
     folder = xml_file.folder
     while folder.parent is not None:
         breadcrumb_children.insert(0, {
