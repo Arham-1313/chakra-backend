@@ -2,7 +2,6 @@ import csv
 import pandas
 import subprocess
 
-from filemanager.constants import DOCX_MIME, PDF_MIME
 from filemanager.models.file import File
 
 

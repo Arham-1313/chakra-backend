@@ -1,14 +1,13 @@
 import os
 
 from chakra_auth.constants import JOSH_USER
-from filemanager.constants import CSV, DOCX, PDF, WEBSITE_UPLOADABLE_FILES, XLSX
+from filemanager.constants import CSV, DOCX, DOCX_MIME, MKV, MKV_MIME, MP4, MP4_MIME, PDF, PDF_MIME, WEBSITE_UPLOADABLE_FILES, XLSX
 from filemanager.models.file import File
 from filemanager.utils.check_mime_type import (
-    is_csv_file, 
+    has_mime_type,
+    is_csv_file,
     is_xlsx_file,
-    has_mime_type
 )
-from filemanager.constants import DOCX_MIME, PDF_MIME
 from rest_framework import permissions
 
 
@@ -44,7 +43,7 @@ class HasFileUploadPermission(permissions.IsAuthenticated):
         """
         if folder.is_website_uploadable:
             return True
-        if(isinstance(file,File)):
+        if(isinstance(file, File)):
             file_name = file.file_name
         else:
             file_name = file.get('file_name')
@@ -59,4 +58,8 @@ class HasFileUploadPermission(permissions.IsAuthenticated):
             return is_xlsx_file(file)
         if extension == DOCX:
             return has_mime_type(file, DOCX_MIME)
+        if extension == MP4:
+            return has_mime_type(file, MP4_MIME)
+        if extension == MKV:
+            return has_mime_type(file, MKV_MIME)
         return False
