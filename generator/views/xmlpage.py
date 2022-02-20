@@ -359,18 +359,16 @@ class XMLPageViewset(viewsets.ModelViewSet):
             user=request.user).exists()
 
         if page_maintainer | node_maintainer | request.user.is_chakra_admin:
-            # special_node = parent_node = xmlpage.get_folder
-
-            # while special_node.parent.parent is not None:
-            #     special_node = special_node.parent
             folder = xmlpage.get_folder
             if xmlpage.file:
                 page_path = xmlpage.file.relative_path
-                page_path.strip('HTML').strip('XML')
+                page_path = page_path.replace(".xml", ".html")
+                page_path = page_path.strip('XML')
                 link = f"{IITR_BASE_WEBSITE}{page_path}"
             else:
                 link = "None (publish page to view link)"
-            data = {"parents": folder.relative_path, "link": link, "title": xmlpage.title}
+            data = {"parents": folder.relative_path,
+                    "link": link, "title": xmlpage.title}
             return Response(data, status.HTTP_200_OK)
 
         return Response({"error": "You do not have permission to perform this action"}, status.HTTP_401_UNAUTHORIZED)
