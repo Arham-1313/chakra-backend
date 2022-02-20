@@ -1,3 +1,4 @@
+from urllib.parse import unquote_plus
 from lxml import etree as ET
 
 id = 0
@@ -20,7 +21,10 @@ def xml_to_json(xml_element: ET._Element):
         component['innerText'] = ''
     component['id'] = str(id+1)
     for key in xml_element.attrib:
-        component[key] = xml_element.attrib.get(key)
+        if key == 'link':
+            component[key] = unquote_plus(xml_element.attrib.get(key))
+        else:
+            component[key] = xml_element.attrib.get(key)
     children = list()
     if (xml_element.tag != 'Table'):
         for child in xml_element:
