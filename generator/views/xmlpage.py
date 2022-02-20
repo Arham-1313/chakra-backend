@@ -366,7 +366,7 @@ class XMLPageViewset(viewsets.ModelViewSet):
             folder = xmlpage.get_folder
             if xmlpage.file:
                 page_path = xmlpage.file.relative_path
-                page_path.strip('HTML')
+                page_path.strip('HTML').strip('XML')
                 link = f"{IITR_BASE_WEBSITE}{page_path}"
             else:
                 link = "None (publish page to view link)"
