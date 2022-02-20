@@ -1,7 +1,7 @@
 import pandas
 
 def parse_csv(url):
-    df = pandas.read_csv(url)
+    df = pandas.read_csv(url, encoding='ISO-8859-1')
 
     columns = df.columns
 
