@@ -1,18 +1,24 @@
+
+from django.db.models import Q
+from django.contrib.contenttypes.models import ContentType
+
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from django.contrib.contenttypes.models import ContentType
-from filemanager.models import Folder
+
+from chakra_auth.models import ChakraUser, Permission
+from chakra_auth.constants import JOSH_USER, NODE_MAINTAINER, PAGE_MAINTAINER
+from chakra_auth.permissions import IsChakraAdmin
+from chakra_auth.serializers import PermissionSerializer
+
 from generator.models import XMLPage
 from generator.serializers import XMLPageSerializer
 from generator.utils.validnodes_config import VALID_CHILDREN
-from filemanager.serializers import RootFolderSerializer
-from chakra_auth.models import ChakraUser, Permission
-from chakra_auth.constants import JOSH_USER, NODE_MAINTAINER, PAGE_MAINTAINER
 from generator.constants import JOSH_USER_FOLDER, XML_FOLDER
-from chakra_auth.permissions import IsChakraAdmin
-from chakra_auth.serializers import PermissionSerializer
+
+from filemanager.models import Folder
+from filemanager.serializers import RootFolderSerializer
 
 
 class UserPermissionsViewset(viewsets.ViewSet):
@@ -143,7 +149,7 @@ class UserPermissionsViewset(viewsets.ViewSet):
         """
         Delete user permissions
         """
-        try:            
+        try:
             permission = Permission.objects.get(pk=pk)
             permission.delete()
             return Response({"msg": "Permissions deleted successfully"}, status=status.HTTP_200_OK)
@@ -273,7 +279,7 @@ class UserPermissionsViewset(viewsets.ViewSet):
 
         if (user.is_chakra_admin):
             folders = Folder.objects.filter(
-                parent__folder_name=JOSH_USER_FOLDER)
+                Q(parent__folder_name=JOSH_USER_FOLDER) | Q(is_website_uploadable=False))
         else:
             ct = ContentType.objects.get(model='folder')
             permissions = Permission.objects.filter(
