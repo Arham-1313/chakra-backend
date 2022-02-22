@@ -44,9 +44,12 @@ class MenuViewSet(ModelViewSet):
         serializer = MenuDetailSerializer(
             data={'menu': menu}, instance=Menu.objects.get(id=pk))
         serializer.is_valid(raise_exception=True)
-        serializer.save()
-
-        return Response("Menu Updated", status=status.HTTP_200_OK)
+        menu_updated = serializer.save()
+        response = {
+            "id": menu_updated.id,
+            "menu": json.loads(menu_updated.menu)
+        }
+        return Response(response, status=status.HTTP_200_OK)
 
     def list(self, request):
         """
