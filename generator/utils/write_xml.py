@@ -32,15 +32,18 @@ data = {
 }
 """
 validator = URLValidator()
+
+
 def validate_link(url):
-    
+
     if url == "#":
         return url
-    
-    url = urllib.parse.quote(url, safe='/?:')
+
+    url = urllib.parse.quote(url, safe='/%?:')
     out = validator(url)
     if out is None:
         return url
+
 
 def json_to_xml(data: dict):
     """Converts JSON dict into xml_element recursively with top down parsing
