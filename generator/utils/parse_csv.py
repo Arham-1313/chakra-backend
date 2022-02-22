@@ -1,7 +1,9 @@
 import pandas
 
 def parse_csv(url):
-    df = pandas.read_csv(url, encoding='ISO-8859-1')
+    # We deal with utf-8 encoded csv files as well as empty row
+    # data while reading the csv
+    df = pandas.read_csv(url,dtype=str, encoding='ISO-8859-1').fillna('')
 
     columns = df.columns
 
@@ -19,7 +21,7 @@ def parse_csv(url):
         table_column_json['children'].append(
             {
                 'label': 'TableHeadCell',
-                'innerText': str(column)
+                'innerText': str(column) if 'unnamed' not in str(column).lower() else ''
             }
         )
     table_json['children'].append(table_column_json)
