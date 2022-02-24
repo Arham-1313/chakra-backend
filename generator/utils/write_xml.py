@@ -57,7 +57,7 @@ def json_to_xml(data: dict):
     label = data.get('label', None)
     if label is None:
         raise("Label none of an element!")
-    if (label == 'Table' and data.get("src", "") is not ""):
+    if (label == 'Table' and data.get("src", "") != ""):
         data = parse_csv(data.get("src"))
 
     root = ET.Element(label)
