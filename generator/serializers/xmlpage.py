@@ -2,6 +2,7 @@ from django.db.models import fields
 from django.template import context
 from rest_framework import serializers
 from generator.models import XMLPage
+from chakra_backend.settings import IITR_BASE_WEBSITE
 
 
 class XMLPageSerializer(serializers.ModelSerializer):
@@ -9,6 +10,7 @@ class XMLPageSerializer(serializers.ModelSerializer):
     title = serializers.CharField()
     status = serializers.SerializerMethodField()
     can_duplicate = serializers.SerializerMethodField()
+    link = serializers.SerializerMethodField()
 
     def get_status(self, obj):
         return 'draft' if obj.draft_file is not None else 'published'
@@ -24,9 +26,19 @@ class XMLPageSerializer(serializers.ModelSerializer):
                 return True
         return False
 
+    def get_link(self, obj):
+        if obj.file:
+            page_path = obj.file.relative_path
+            page_path = page_path.replace(".xml", ".html")
+            page_path = page_path.strip('XML')
+            link = f"{IITR_BASE_WEBSITE}{page_path}"
+            return link
+        
+        return None
+
     class Meta:
         """
         Meta class to specify what fields of the specified model needs to be sent in serialized data
         """
         model = XMLPage
-        fields = ['id', 'title', 'status', 'can_duplicate']
+        fields = ['id', 'title', 'status', 'can_duplicate', 'link']
