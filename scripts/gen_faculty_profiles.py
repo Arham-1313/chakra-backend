@@ -83,12 +83,12 @@ def gen_faculty_profile(dept_name, employee_id, name, designation):
     print(folder)
     draft_file = create_file(
         parent_folder=folder,
-        file_name=f"{name}.xml.draft",
+        file_name=f"{employee_id}.xml.draft",
         override=False
     )
 
     xml_page_obj = XMLPage.objects.create(
-        title=f"{name}.xml.draft",
+        title=f"{name}",
         draft_file=draft_file
     )
 
