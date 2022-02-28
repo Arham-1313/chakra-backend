@@ -54,7 +54,7 @@ class PublishPageView(APIView):
         try:
             xml_file = create_file(
                 parent_folder=xml_page_obj.get_folder,
-                file_name=f"{xml_page_obj.title}.xml",
+                file_name=f"{xml_page_obj.draft_file.file_name.strip('.draft')}",
             )
             if page_data is not None:
                 write_xml(page_data, xml_file.path)
@@ -68,7 +68,7 @@ class PublishPageView(APIView):
             )
             html_file = create_file(
                 parent_folder=html_folder,
-                file_name=f"{xml_page_obj.title}.html",
+                file_name=f"{xml_page_obj.draft_file.file_name.strip('.xml.draft')}.html",
             )
             generate_html(xml_file.path, html_file.path, False)
         except Exception as e:
