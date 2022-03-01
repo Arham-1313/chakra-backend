@@ -341,7 +341,7 @@ class XMLPageViewset(viewsets.ModelViewSet):
 
         if title is not None:
             duplicate_xmlpage = XMLPage.objects.create(
-                title=title, draft_file=file, page=xmlpage.page)
+                title=title, draft_file=file)
 
         return Response({"message": "Page duplicated successfully", "duplicate_id": duplicate_xmlpage.id}, status.HTTP_201_CREATED)
 
