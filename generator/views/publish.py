@@ -1,6 +1,6 @@
 import os
 import shutil
-import json
+import re
 from hashlib import sha256
 from pathlib import Path
 
@@ -21,6 +21,8 @@ from generator.utils.transpiler import (
 )
 from generator.utils.write_xml import write_xml
 from generator.models import EditLog, Page, XMLPage
+
+XML_DRAFT_REGEX = "\.xml\.draft$"
 
 
 class PublishPageView(APIView):
@@ -68,7 +70,7 @@ class PublishPageView(APIView):
             )
             html_file = create_file(
                 parent_folder=html_folder,
-                file_name=f"{xml_page_obj.draft_file.file_name.strip('.xml.draft')}.html",
+                file_name=f'{re.sub(XML_DRAFT_REGEX, "", xml_page_obj.draft_file.file_name)}.html',
             )
             generate_html(xml_file.path, html_file.path, False)
         except Exception as e:
