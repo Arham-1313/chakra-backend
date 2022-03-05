@@ -1,29 +1,16 @@
-import os
-import shutil
-import re
-from hashlib import sha256
-from pathlib import Path
-
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 from rest_framework import status
 from rest_framework.response import Response
 
+from filemanager.models import Folder
 from generator.permissions.page import IsNodeOrPageMaintainer
+from generator.permissions.publish import FacultyProfilePermission
 from chakra_auth.constants import (
     PUBLISHED,
 )
-from filemanager.utils.file import create_file
-from generator.utils.transpiler import (
-    generate_html,
-    get_html_path_from_xml_path,
-    get_html_folder_from_xml_folder,
-)
-from generator.utils.write_xml import write_xml
-from generator.models import EditLog, Page, XMLPage
-
-XML_DRAFT_REGEX = "\.xml\.draft$"
-
+from generator.models import EditLog, XMLPage
+from generator.serializers import XMLPageSerializer
 
 class PublishPageView(APIView):
     """
@@ -53,68 +40,60 @@ class PublishPageView(APIView):
 
         self.check_object_permissions(request, xml_page_obj)
 
+        published, message = xml_page_obj.publish(republish=False)
+
+        res_status = status.HTTP_200_OK
+
+        if published is False:
+            res_status = status.HTTP_400_BAD_REQUEST
+
+        EditLog.objects.create(
+            user=request.user,
+            page=xml_page_obj,
+            action=PUBLISHED
+        )
+
+        return Response({"msg": message}, status=res_status)
+
+
+class PublishFacultyProfileView(APIView):
+    """
+        This APIView is for fac_app and chakra interaction to publish faculty profiles
+    """
+
+    permission_classes = [FacultyProfilePermission]
+    http_method_name = ['post']
+
+    def post(self, request):
+        """
+            This method accepts employee_id and dept_name in order to publish 
+            the page from fac_app on channeli
+        """
+
+        emp_id = request.data.get('employee_id', None)
+        dept = request.data.get('dept', None)
+
         try:
-            xml_file = create_file(
-                parent_folder=xml_page_obj.get_folder,
-                file_name=f"{xml_page_obj.draft_file.file_name.strip('.draft')}",
-            )
-            if page_data is not None:
-                write_xml(page_data, xml_file.path)
-            else:
-                if xml_page_obj.draft_file is not None:
-                    shutil.copy(xml_page_obj.draft_file.path, xml_file.path)
-                else:
-                    return Response({"msg": "Draft file does not exist"}, status=status.HTTP_404_NOT_FOUND)
-            html_folder = get_html_folder_from_xml_folder(
-                xml_page_obj.get_folder,
-            )
-            html_file = create_file(
-                parent_folder=html_folder,
-                file_name=f'{re.sub(XML_DRAFT_REGEX, "", xml_page_obj.draft_file.file_name)}.html',
-            )
-            generate_html(xml_file.path, html_file.path, False)
-        except Exception as e:
-            return Response({"msg": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+            dept_folder = Folder.objects.get(
+                folder_name="XML").descendents.get(folder_name=dept)
+        except Folder.DoesNotExist:
+            return Response(status=status.HTTP_400_BAD_REQUEST, data="Incorrect dept name")
 
-        if xml_page_obj.draft_file:
-            xml_page_obj.draft_file.delete()
-
-        xml_page_obj.file = xml_file
-        xml_page_obj.draft_file = None
+        fac_folder = dept_folder.descendents.get(folder_name="Faculty")
 
         try:
-            page_obj = Page.objects.create(
-                file=html_file
-            )
-            xml_page_obj.page = page_obj
-            xml_page_obj.save()
+            fac_prof_xml = XMLPage.objects.get(
+                draft_file__in=fac_folder.files.all(), draft_file__file_name__icontains=emp_id)
+            success, msg = fac_prof_xml.publish(republish=False)
+        except XMLPage.DoesNotExist:
+            try:
+                fac_prof_xml = XMLPage.objects.get(
+                    file__in=fac_folder.files.all(), file__file_name__icontains=emp_id)
+                success, msg = fac_prof_xml.publish(republish=True)
+            except XMLPage.DoesNotExist:
+                return Response(status=status.HTTP_400_BAD_REQUEST, data="Faculty Profile does not exist")
 
-            EditLog.objects.create(
-                user=request.user,
-                page=xml_page_obj,
-                action=PUBLISHED
-            )
-        except Exception as e:
-            return Response({"msg": str(e)}, status=status.HTTP_400_BAD_REQUEST)
-
-        # Transfer Images for that page
-        html_node = page_obj.get_folder.path
-        xml_node = xml_page_obj.get_folder.path
-        html_node_images = html_node + "/assets/"
-        xml_node_images = xml_node + "/assets/"
-
-        # Delete existing images in HTML folder for that page
-        if os.path.exists(html_node_images):
-            for image in os.listdir(html_node_images):
-                if image.startswith(sha256(str(xml_page_pk).encode('utf-8')).hexdigest()):
-                    source = os.path.join(html_node_images, image)
-                    os.remove(source)
-
-        for image in os.listdir(xml_node_images):
-            if(image.startswith(sha256(str(xml_page_pk).encode('utf-8')).hexdigest())):
-                source = os.path.join(xml_node_images, image)
-                destination = os.path.join(html_node_images, image)
-                if os.path.isfile(source):
-                    shutil.copyfile(source, destination)
-
-        return Response({"msg": "Page published successfully"}, status=status.HTTP_200_OK)
+        if success:
+            return Response(status=status.HTTP_200_OK, data={'url': XMLPageSerializer(fac_prof_xml).data.get('link', None)})
+        else:
+            return Response(status=status.HTTP_400_BAD_REQUEST, data=msg)

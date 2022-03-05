@@ -198,6 +198,11 @@ OAUTH_REDIRECT_URI = env('OAUTH_REDIRECT_URI')
 
 # Sentry Integration Settings! Populate in env ONLY if you want sentry
 SENTRY_DSN = env('SENTRY_DSN', default=None)
+
+# Channeli Faculty Profile integration settings.
+FACULTY_PROFILE_TOKEN = env('FACULTY_PROFILE_TOKEN', default=None)
+
+
 initialize_sentry(SENTRY_DSN)
 
 CSRF_TRUSTED_ORIGINS = [

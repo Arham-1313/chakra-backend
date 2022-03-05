@@ -1,5 +1,6 @@
 from rest_framework import routers
 from django.urls import include, path
+from generator.permissions.publish import FacultyProfilePermission
 from generator.views import (
     PreviewDraftPageView,
     XMLPageViewset,
@@ -8,7 +9,8 @@ from generator.views import (
     HomePageView,
     NodeAPIView,
     TemplateAPIView,
-    MenuViewSet
+    MenuViewSet,
+    PublishFacultyProfileView
 )
 from generator.views.valid_nodes import ValidNodesApiView
 
@@ -19,6 +21,7 @@ router.register(r'menu',MenuViewSet, basename='menu')
 urlpatterns = [
     path('preview/', PreviewDraftPageView.as_view(), name='preview'),
     path('publish_page/', PublishPageView.as_view(), name='publish_page'),
+    path('publish_faculty_profile/', PublishFacultyProfileView.as_view(), name='publish_faculty_profile'),
     path('image/', ImageView.as_view(), name='image'),
     path('home/', HomePageView.as_view(), name='home'),
     path('valid_nodes/', ValidNodesApiView.as_view(), name='valid_nodes'),

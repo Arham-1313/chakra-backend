@@ -1,10 +1,22 @@
+import os
+import re
+import shutil
+from hashlib import sha256
+
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.contrib.contenttypes.fields import GenericRelation
 from django.contrib.contenttypes.models import ContentType
+
 from filemanager.models import File
+from filemanager.utils.file import create_file
 from chakra_auth.models import Permission
 from chakra_auth.constants import NODE_MAINTAINER, PAGE_MAINTAINER
+from generator.utils.transpiler import generate_html, get_html_folder_from_xml_folder
+
+
+XML_FILE_REGEX = "\.xml$"
+XML_DRAFT_REGEX = "\.draft$"
 
 
 class Page(models.Model):
@@ -108,6 +120,75 @@ class XMLPage(models.Model):
         super().clean()
         if self.file is None and self.draft_file is None:
             raise ValidationError("Both file and draft_file cannot be None!")
+
+    def publish(self, republish=True):
+        """
+        Method to publish an XML Page
+        """
+
+        try:
+            if republish is True:
+                if self.file is None:
+                    return (500, "Republish True but no XML file")
+                xml_file = self.file
+
+            else:
+                if self.draft_file is None:
+                    return (False, "Draft doesn't exist")
+                xml_file = create_file(
+                    parent_folder=self.get_folder,
+                    file_name=f"{re.sub(XML_DRAFT_REGEX, '', self.draft_file.file_name)}",
+                )
+                shutil.copy(self.draft_file.path, xml_file.path)
+            html_folder = get_html_folder_from_xml_folder(
+                self.get_folder,
+            )
+
+            html_file = create_file(
+                parent_folder=html_folder,
+                file_name=f'{re.sub(XML_FILE_REGEX, "", xml_file.file_name)}.html',
+            )
+            generate_html(xml_file.path, html_file.path, False)
+        except Exception as e:
+            return (False, str(e))
+
+        if republish is False:
+            self.file = xml_file
+            if self.draft_file:
+                self.draft_file.delete()
+            self.draft_file = None
+
+        try:
+            page_obj = Page.objects.create(
+                file=html_file
+            )
+            self.page = page_obj
+            self.save()
+
+        except Exception as e:
+            return (False, "Error creating Page")
+
+        # Transfer Images for that page
+        html_node = page_obj.get_folder.path
+        xml_node = self.get_folder.path
+        html_node_images = html_node + "/assets/"
+        xml_node_images = xml_node + "/assets/"
+
+        # Delete existing images in HTML folder for that page
+        if os.path.exists(html_node_images):
+            for image in os.listdir(html_node_images):
+                if image.startswith(sha256(str(self.pk).encode('utf-8')).hexdigest()):
+                    source = os.path.join(html_node_images, image)
+                    os.remove(source)
+
+        for image in os.listdir(xml_node_images):
+            if(image.startswith(sha256(str(self.pk).encode('utf-8')).hexdigest())):
+                source = os.path.join(xml_node_images, image)
+                destination = os.path.join(html_node_images, image)
+                if os.path.isfile(source):
+                    shutil.copyfile(source, destination)
+
+        return (True, "Page published successfully")
 
     class Meta:
         app_label = "generator"
