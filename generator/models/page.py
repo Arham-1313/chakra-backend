@@ -129,7 +129,7 @@ class XMLPage(models.Model):
         try:
             if republish is True:
                 if self.file is None:
-                    return (500, "Republish True but no XML file")
+                    return (False, "Republish True but no XML file")
                 xml_file = self.file
 
             else:

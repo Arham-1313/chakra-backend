@@ -56,7 +56,15 @@ class Command(BaseCommand):
             Q(file__in=folder.files.all()) | Q(draft_file__in=folder.files.all()))
 
         for page in pages_to_publish:
-            success, message = page.publish(republish=(not include_draft))
+            success = False
+            message = ""
+            if page.file is not None:
+                success, message = page.publish(republish=True)
+            elif include_draft:
+                if page.draft_file is not None:
+                    success, message = page.publish(republish=False)
+                else:
+                    continue
             if success:
                 print("Published ", page)
             else:
