@@ -37,7 +37,7 @@ class Command(BaseCommand):
                     "The given folder Path does not exist. Maybe you used a trailing slash in your folder path which is not required?")
 
         self.publish_for_a_folder(folder, options.get(
-            "all", False), options.get("include-draft", False))
+            "all", False), options.get("include_draft", False))
 
 
         if len(self.error_list) != 0:
