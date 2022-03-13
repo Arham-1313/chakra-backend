@@ -1,12 +1,29 @@
 import pandas
+import re
+
+
+def markdown_url(markdown: str):
+    regexp = '^\[([^\]]+)\]\(([^\)]+)\)$'
+    match = re.search(regexp, markdown)
+    if match:
+        return {
+            'children': [{
+                'label': 'TextLink',
+                'innerText': match.group(1),
+                'link': match.group(2)
+            }]
+        }
+    return {
+        'innerText': markdown
+    }
+
 
 def parse_csv(url):
     # We deal with utf-8 encoded csv files as well as empty row
     # data while reading the csv
-    df = pandas.read_csv(url,dtype=str, encoding='ISO-8859-1').fillna('')
+    df = pandas.read_csv(url, dtype=str, encoding='ISO-8859-1').fillna('')
 
     columns = df.columns
-
     table_json = dict()
     table_json['label'] = 'Table'
     table_json['src'] = url
@@ -32,12 +49,13 @@ def parse_csv(url):
         table_row_json['children'] = []
 
         for column in columns:
+            text = str(row[column]*1)
+            addtional_fields = markdown_url(text)
             table_row_json['children'].append({
                 'label': 'TableValueCell',
-                'innerText': str(row[column]*1)
+                **addtional_fields
             })
-        
+
         table_json['children'].append(table_row_json)
 
     return table_json
-
