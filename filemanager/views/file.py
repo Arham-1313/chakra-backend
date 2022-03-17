@@ -1,6 +1,7 @@
 import os
 import shutil
 import mimetypes
+import zipfile
 
 from django.http import HttpResponse
 
@@ -17,7 +18,10 @@ from filemanager.permissions.file import HasFileOwnerPermission, HasFileUploadPe
 from filemanager.permissions.folder import HasFolderOwnerPermission
 from filemanager.utils.file import create_file
 from filemanager.utils.check_permission import check_permission
+from filemanager.utils.check_mime_type import has_mime_type
 from filemanager.utils.sanitize_filename import sanitize
+from filemanager.constants import ZIP_MIME
+from filemanager.utils.copy_folder import shift_single_folder
 from chakra_backend.settings import PERSONAL_ROOT, BASE_PROTECTED_URL
 from chakra_auth.constants import JOSH_USER
 
@@ -78,6 +82,39 @@ class FileView(mixins.CreateModelMixin,
             return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
         else:
             return HttpResponse("a file with same name already exists", status=status.HTTP_400_BAD_REQUEST)
+
+    @action(methods=['post'], detail=False, url_name='zip', url_path='zip')
+    def zip(self, request):
+        data = request.data
+        try:
+            folder = Folder.objects.get(pk=int(data.get('folder')))
+            parent_folder = folder
+        except Folder.DoesNotExist:
+            return HttpResponse('parent folder doesnot found', status=status.HTTP_400_BAD_REQUEST)
+        self.check_object_permissions(self.request, parent_folder)
+        check_permission(self.request, self,
+                         HasFileUploadPermission, data, parent_folder)
+        if not has_mime_type(data, ZIP_MIME):
+            return HttpResponse('only Zip files allowed', status=status.HTTP_400_BAD_REQUEST)
+        file = data.get('upload')
+        file_path = file.temporary_file_path()
+        directory_path = os.path.dirname(file_path)
+        contents = []
+        with zipfile.ZipFile(file_path, 'r') as zip_ref:
+            for p in zip_ref.namelist():
+                contents.append(p.split('/')[0])
+            zip_ref.extractall(directory_path)
+        contents = list(set(contents))
+        for content in contents:
+            path = os.path.join(directory_path, content)
+            content = sanitize(content)
+            final_destination = os.path.join(parent_folder.path,content)
+            if os.path.isdir(path) and not os.path.exists(final_destination):
+                shift_single_folder(path, parent_folder.relative_path, True)
+            elif os.path.isfile(path) and not os.path.exists(final_destination):
+                file_obj = create_file(parent_folder, content)
+                shutil.copy(path, os.path.join(parent_folder.path, content))
+        return HttpResponse('Created', status=status.HTTP_200_OK)
 
     @action(methods=['post'], detail=True, url_name='copy_file', url_path='copy_file')
     def copy(self, request, pk):
