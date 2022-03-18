@@ -1,4 +1,4 @@
-import json
+import json, ast
 
 from django.db.models import Q
 from django.contrib.contenttypes.models import ContentType
@@ -31,7 +31,7 @@ class MenuViewSet(ModelViewSet):
             return Response("Menu does not exist", status=status.HTTP_404_NOT_FOUND)
 
         data = MenuDetailSerializer(menu).data
-        data['menu'] = json.loads(data['menu'])
+        data['menu'] = ast.literal_eval(data['menu'])
 
         return Response(data=data, status=status.HTTP_200_OK)
 
@@ -47,7 +47,7 @@ class MenuViewSet(ModelViewSet):
         menu_updated = serializer.save()
         response = {
             "id": menu_updated.id,
-            "menu": json.loads(menu_updated.menu)
+            "menu": ast.literal_eval(menu_updated.menu)
         }
         return Response(response, status=status.HTTP_200_OK)
 
@@ -122,9 +122,6 @@ class MenuViewSet(ModelViewSet):
         if menu is None:
             return Response({"msg": "Menu not found"}, status=status.HTTP_404_NOT_FOUND)
         data = MenuDetailSerializer(menu).data
-        menu = json.loads(data['menu'])
-        menu_list = []
-        for key, value in menu.items():
-            menu_list.append({key: value})
-        data['menu'] = json.dumps(menu_list)
+        menu = ast.literal_eval(data['menu'])
+        data['menu'] = json.dumps(menu)
         return Response(data, status=status.HTTP_200_OK)

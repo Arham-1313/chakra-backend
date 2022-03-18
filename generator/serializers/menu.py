@@ -11,10 +11,16 @@ class MenuDetailSerializer(serializers.ModelSerializer):
     """
 
     def validate_menu(self, new_menu):
-        initial_menu = json.loads(self.instance.menu)
-
-        if json.loads(new_menu).keys() != initial_menu.keys():
-            raise serializers.ValidationError("Menu is same as initial menu")
+        initial_menu = json.loads(self.instance.menu) # list is returned
+        old_keys = []
+        new_keys = []
+        for menu_item in initial_menu:
+            old_keys.append(list(menu_item.keys())[0])
+        for menu_item in json.loads(new_menu):
+            new_keys.append(list(menu_item.keys())[0])
+        
+        if old_keys!=new_keys:
+            raise serializers.ValidationError("Menu is not same as initial menu")
         return new_menu        
     class Meta:
         model = Menu
