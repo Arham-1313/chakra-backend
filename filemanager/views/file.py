@@ -46,6 +46,7 @@ class FileView(mixins.CreateModelMixin,
         'rename': [HasFileOwnerPermission],
         'destroy': [HasFileOwnerPermission],
         'download': [HasFileOwnerPermission],
+        'update_content': [HasFileOwnerPermission],
         'get_root_files': [IsAuthenticated],
     }
 
@@ -108,7 +109,7 @@ class FileView(mixins.CreateModelMixin,
         for content in contents:
             path = os.path.join(directory_path, content)
             content = sanitize(content)
-            final_destination = os.path.join(parent_folder.path,content)
+            final_destination = os.path.join(parent_folder.path, content)
             if os.path.isdir(path) and not os.path.exists(final_destination):
                 shift_single_folder(path, parent_folder.relative_path, True)
             elif os.path.isfile(path) and not os.path.exists(final_destination):
@@ -241,3 +242,19 @@ class FileView(mixins.CreateModelMixin,
             files, many=True
         )
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+    @action(methods=["post"], detail=True, url_name="update_content", url_path="update_content")
+    def update_content(self, request, pk):
+        data = dict(request.data)
+        new_content = data.get('new_content', None)
+        if new_content is None:
+            return HttpResponse("No content", status=status.HTTP_400_BAD_REQUEST)
+        try:
+            file = File.objects.get(pk=pk)
+        except File.DoesNotExist:
+            return HttpResponse("File not found", status=status.HTTP_400_BAD_REQUEST)
+        self.check_object_permissions(request, file)
+        f = open(file.path, "w")
+        f.write(new_content)
+        f.close()
+        return HttpResponse(status=status.HTTP_200_OK)
