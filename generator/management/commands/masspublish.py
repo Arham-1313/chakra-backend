@@ -1,4 +1,3 @@
-from ftplib import error_perm
 from django.core.management.base import BaseCommand, CommandError
 from django.db.models import Q
 
@@ -47,9 +46,9 @@ class Command(BaseCommand):
             raise CommandError(
                 f"The following pages had problems publishing:\n {error_str}")
 
-    def publish_for_a_folder(self, folder, all=False, include_draft=False):
+    def publish_for_a_folder(self, folder, all_pages=False, include_draft=False):
 
-        if not all and Menu.objects.filter(folder=folder).exists():
+        if not all_pages and Menu.objects.filter(folder=folder).exists():
             return
 
         pages_to_publish = XMLPage.objects.filter(
@@ -71,4 +70,4 @@ class Command(BaseCommand):
                 self.error_list.append((page, message))
 
         for f in folder.folders.all():
-            self.publish_for_a_folder(f)
+            self.publish_for_a_folder(f, all_pages, include_draft)
