@@ -158,7 +158,8 @@ CSRF_COOKIE_NAME = 'chakra_csrftoken'
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/4.0/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = 'static_backend/'
+STATIC_ROOT = os.path.join('/static_backend/')
 
 MEDIA_URL = 'media/'
 MEDIA_ROOT = os.path.join('/media_files/')
