@@ -8,8 +8,9 @@ from django.db import models
 from django.contrib.contenttypes.fields import GenericRelation
 from django.contrib.contenttypes.models import ContentType
 
-from filemanager.models import File
+from filemanager.models import File, Folder
 from filemanager.utils.file import create_file
+from generator.models import Menu
 from chakra_auth.models import Permission
 from chakra_auth.constants import NODE_MAINTAINER, PAGE_MAINTAINER
 from generator.utils.transpiler import generate_html, get_html_folder_from_xml_folder
@@ -115,6 +116,24 @@ class XMLPage(models.Model):
             role=PAGE_MAINTAINER
         )
         return maintainers.distinct()
+
+    @property
+    def get_menu_for_page(self):
+        parent_folder = self.get_folder
+        try:
+            folder = Folder.objects.get(id=parent_folder.id)
+        except Folder.DoesNotExist:
+            return None
+
+        menu = Menu.objects.none
+        while True:
+            if folder is None:
+                return None
+            menu = Menu.objects.filter(folder=folder)
+            if menu.exists():
+                break
+            folder = folder.parent
+        return menu.get()
 
     def clean(self) -> None:
         super().clean()
