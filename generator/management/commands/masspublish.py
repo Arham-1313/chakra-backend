@@ -1,11 +1,8 @@
-import base64
 from django.core.management.base import BaseCommand, CommandError
 from django.db.models import Q
 
 from filemanager.models import Folder
 from generator.models import XMLPage, Menu
-from generator.utils.parse_xml import json_from_file
-from generator.utils.write_xml import write_xml
 
 
 class Command(BaseCommand):
@@ -59,13 +56,6 @@ class Command(BaseCommand):
         for page in pages_to_publish:
             success = False
             message = ""
-            xml_path = page.draft_file.path if page.draft_file else page.file.path
-            json_data, id = json_from_file(xml_path)
-            json_data['children'][1]['children'][1]['menu_json_base64'] = base64.b64encode(
-                str(page.get_menu_for_page.menu).encode()
-            ).decode()
-            write_xml(json_data, xml_path)
-
             if page.file is not None:
                 success, message = page.publish(republish=True)
             elif include_draft:

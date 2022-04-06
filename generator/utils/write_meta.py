@@ -1,8 +1,7 @@
-import base64
 from generator.models import (
     XMLPage,
     Template,
-    Header,
+    Header
 )
 from generator.utils.parse_xml import json_from_file
 
@@ -50,8 +49,6 @@ def get_new_json(description: str, xml_page: XMLPage, template_id: None):
         xml_page (XMLPage): XMLPage object for which the file is being generated
     """
     template_json = None
-    menu_obj = xml_page.get_menu_for_page
-    menu_json = menu_obj.menu
 
     draft_json = {
         'label': 'HTML',
@@ -80,7 +77,7 @@ def get_new_json(description: str, xml_page: XMLPage, template_id: None):
                   'header-url': Header.get_header(xml_page.id),
                   'children': []},
                  {'label': 'Menu',
-                  'menu_json_base64': base64.b64encode(str(menu_json).encode())},
+                  'xml_page_id': str(xml_page.id)},
                  {'label': 'FullWidthContainer',
                   'background-color': 'gradient-blue',
                   'children': [

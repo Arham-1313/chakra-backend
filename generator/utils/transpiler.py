@@ -1,4 +1,4 @@
-import subprocess
+import base64
 import requests
 import urllib.parse
 from chakra_backend.settings import (
@@ -10,18 +10,32 @@ from chakra_backend.settings import (
     SECRET_FLASK
 
 )
+
 from filemanager.models import Folder
+from generator.utils.parse_xml import json_from_file
 from rest_framework import status
 
 
 def generate_html(input_path: str, output_path: str = None, write_stdout: bool = False):
+
+    from generator.models import XMLPage
+
     # TODO: Correct the path of the header, footer parameters
+    json_data, _ = json_from_file(input_path)
+    xml_page_id = json_data['children'][1]['children'][1]['xml_page_id']
+    try:
+        xml_page = XMLPage.objects.get(id=xml_page_id)
+        base64_json = xml_page.get_menu_for_page.menu.encode()
+    except XMLPage.DoesNotExist:
+        raise "Page not found"
+
     params = {
         'write_stdout': write_stdout,
         'input_path': input_path,
         'output_path': output_path if output_path is not None else "",
         'transpiler_components_path': urllib.parse.quote_plus(TRANSPILER_COMPONENTS_PATH),
         'transpiler_path': urllib.parse.quote_plus(TRANSPILER_PATH),
+        'menu': base64.b64encode(base64_json),
         'secret_token': SECRET_FLASK
     }
     res = requests.get(SERVER_URL, params=params)
