@@ -8,6 +8,7 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework import mixins
+from chakra_auth.permissions.is_chakra_admin import IsChakraAdmin
 
 from filemanager.serializers import FolderSerializer, SubFolderSerializer, RootFolderSerializer
 from filemanager.models import Folder, network_storage
@@ -16,7 +17,7 @@ from filemanager.utils.check_permission import check_permission
 from filemanager.utils.file import create_file
 from filemanager.utils.folder import create_folder
 from filemanager.utils.sanitize_filename import sanitize
-
+from generator.utils.transpiler import get_html_folder_from_xml_folder
 from chakra_backend.settings import PERSONAL_ROOT
 from chakra_auth.constants import JOSH_USER
 
@@ -42,6 +43,7 @@ class FolderViewSet(mixins.CreateModelMixin,
         'copy': [HasFolderOwnerPermission],
         'move': [HasFolderOwnerPermission],
         'rename': [HasFolderOwnerPermission],
+        'create_node': [IsChakraAdmin]
     }
 
     def get_permissions(self):
@@ -211,10 +213,55 @@ class FolderViewSet(mixins.CreateModelMixin,
             if not os.path.exists(final_destination):
                 os.rename(initial_destination, final_destination)
                 folder.folder_name = new_name
-                folder.save(update_fields=['folder_name'],overide=True)
+                folder.save(update_fields=['folder_name'], overide=True)
                 serializer = self.get_serializer(folder)
                 return Response(serializer.data, status=status.HTTP_200_OK)
             else:
                 return HttpResponse('Folder with same name already exists', status=status.HTTP_400_BAD_REQUEST)
         else:
             return HttpResponse('New name should be different than old name', status=status.HTTP_400_BAD_REQUEST)
+
+    @action(methods=['post'], detail=False, url_name='create_node', url_path='create_node')
+    def create_node(self, request):
+        data = request.data
+        parent_node_pk = data.get('parent_node_pk', None)
+        if parent_node_pk is None:
+            return Response({"msg": "Missing parameter parent_node_pk "}, status=status.HTTP_400_BAD_REQUEST)
+        folder_name = data.get('folder_name', None)
+        if folder_name is None:
+            return Response({"msg": "Missing parameter folder_name"}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            parent_folder = Folder.objects.get(id=parent_node_pk)
+        except Folder.DoesNotExist:
+            return Response({"msg": "Folder with given id doesn't exist"}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            html_parent_folder = get_html_folder_from_xml_folder(parent_folder)
+        except:
+            return Response({"msg": "Folder with given id doesn't exist"}, status=status.HTTP_400_BAD_REQUEST)
+
+        xml_path = os.path.join(parent_folder.path, folder_name)
+        html_path = os.path.join(html_parent_folder.path, folder_name)
+        is_xml_folder = os.path.isdir(xml_path)
+        is_html_folder = os.path.isdir(html_path)
+
+        if is_xml_folder or is_html_folder:
+            return Response({"msg": "Folder with name already exist"}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            Folder.objects.create(folder_name=folder_name,
+                                  parent=parent_folder)
+            Folder.objects.create(folder_name=folder_name,
+                                  parent=html_parent_folder)
+        except:
+            return Response({"msg": "Error in creating node"}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            os.mkdir(os.path.join(xml_path, 'assets'))
+            os.mkdir(os.path.join(html_path, 'assets'))
+        except:
+            if os.path.isdir(xml_path):
+                os.remove(os.path.join(xml_path, 'assets'))
+            if os.path.isdir(xml_path):
+                os.remove(os.path.join(html_path, 'assets'))
+
+        return Response({"msg": "Node created succesfully"}, status=status.HTTP_201_CREATED)
