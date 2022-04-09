@@ -32,10 +32,12 @@ def get_breadcrumb_children(xml_page: XMLPage):
             'label': 'Icon',
             'data-icon': 'right_arrow_breadcrumb'
         })
+        relative_path = folder.relative_path
+        relative_path = relative_path.replace('XML/', '')
         breadcrumb_children.insert(0, {
             'label': 'TextLink',
             'innerText': folder.folder_name,
-            'link': f'{root_url}{folder.get_path()}'
+            'link': f'{root_url}{relative_path}'
         })
         folder = folder.parent
     return breadcrumb_children
