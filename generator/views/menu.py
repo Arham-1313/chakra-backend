@@ -6,7 +6,7 @@ from django.contrib.contenttypes.models import ContentType
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.decorators import action
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.viewsets import ModelViewSet
 
 from filemanager.models import Folder
@@ -70,7 +70,7 @@ class MenuViewSet(ModelViewSet):
                 folder__id__in=folder_permissions.values_list('object_id', flat=True))
         return Response(MenuListSerializer(menus, many=True).data, status=status.HTTP_200_OK)
 
-    @action(detail=False, methods=['get'], url_path='core', url_name='core', permission_classes=[AllowAny])
+    @action(detail=False, methods=['get'], url_path='core', url_name='core', permission_classes=[IsAuthenticated])
     def get_menu(self, request):
         """
         parameter : /generator/menu/core/?xml_page={xml_page_id}

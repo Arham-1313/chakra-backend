@@ -30,11 +30,15 @@ class UserPermissionsViewset(viewsets.ViewSet):
                                     'list': [IsChakraAdmin],
                                     'delete': [IsChakraAdmin],
                                     'get_pages': [IsChakraAdmin],
-                                    'get_folders': [IsAuthenticated],
-                                    'get_all_folders': [IsAuthenticated],
-                                    'get_josh_folders': [IsAuthenticated],
                                     'get_nodes': [IsChakraAdmin],
-                                    'get_special_nodes': [IsChakraAdmin]}
+                                    'get_special_nodes': [IsChakraAdmin],
+                                    'default': [IsAuthenticated], }
+
+    def get_permissions(self):
+        try:
+            return [permission() for permission in self.permission_classes_by_action[self.action]]
+        except KeyError as e:
+            return [permission() for permission in self.permission_classes_by_action['default']]
 
     def list(self, request):
         """
