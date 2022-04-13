@@ -1,5 +1,7 @@
 import pandas
 import re
+import requests
+import io
 
 
 def markdown_url(markdown: str):
@@ -21,8 +23,9 @@ def markdown_url(markdown: str):
 def parse_csv(url):
     # We deal with utf-8 encoded csv files as well as empty row
     # data while reading the csv
-    df = pandas.read_csv(url, dtype=str, encoding='ISO-8859-1').fillna('')
-
+    s = requests.get(url, verify=False).content
+    # df = pandas.read_csv(url, dtype=str, encoding='ISO-8859-1').fillna('')
+    df = pandas.read_csv(io.StringIO(s.decode('ISO-8859-1'))).fillna('')
     columns = df.columns
     table_json = dict()
     table_json['label'] = 'Table'
