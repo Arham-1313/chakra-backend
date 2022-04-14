@@ -3,6 +3,7 @@ import shutil
 import urllib.parse
 from hashlib import sha256
 
+import xml.etree.ElementTree as ET
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -327,6 +328,13 @@ class XMLPageViewset(viewsets.ModelViewSet):
             return Response({"error": "You do not have permission to duplicate a page"}, status.HTTP_401_UNAUTHORIZED)
 
         title = request.data.get('title', None)
+
+        if title is None :
+            return Response({"msg" :"Missing parameter title"},status=status.HTTP_400_BAD_REQUEST)
+
+        if XMLPage.objects.filter(title=title).exists():
+            return Response({"msg": "Page with given name already exists"},status=status.HTTP_400_BAD_REQUEST)
+
         xml_file = xmlpage.file
         if xml_file is None:
             xml_file = xmlpage.draft_file
@@ -343,6 +351,20 @@ class XMLPageViewset(viewsets.ModelViewSet):
             duplicate_xmlpage = XMLPage.objects.create(
                 title=title, draft_file=file)
 
+        tree = ET.parse(path_duplicate_file)
+        myroot = tree.getroot()
+        for menu in myroot.iter('Menu'):
+            menu.set('xml_page_id',str(duplicate_xmlpage.id))
+
+        for meta in myroot.iter('Meta'):
+            if(meta.get("name")=="title"):
+                meta.set("content" ,title)
+
+        for image in myroot.iter('Image'):
+            image.set('src','')
+
+        tree.write(path_duplicate_file)
+        
         return Response({"message": "Page duplicated successfully", "duplicate_id": duplicate_xmlpage.id}, status.HTTP_201_CREATED)
 
     @action(methods=['get'], detail=True, name="get_link")
