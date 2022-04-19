@@ -52,7 +52,8 @@ INSTALLED_APPS = [
     'chakra_auth',
     'filemanager',
     'corsheaders',
-    'django_crontab'
+    'django_crontab',
+    'django_celery_results',
 ]
 
 MIDDLEWARE = [
@@ -109,6 +110,24 @@ DATABASES = {
     }
 }
 
+CELERY_RESULT_BACKEND = "django-cache"
+CELERY_TASK_TIME_LIMIT = 60 * 60       # in seconds
+CELERY_BROKER_URL = (
+    f'amqp://'
+    f"{env('RABBITMQ_DEFAULT_USER')}"
+    f":{env('RABBITMQ_DEFAULT_PASS')}"
+    f'@localhost'
+    f':5672'
+)
+
+# SESSIONS_ENGINE='django.contrib.sessions.backends.cached_db'
+
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.memcached.MemcachedCache',
+        'LOCATION': env('CACHE_LOCATION'),
+    }
+}
 
 # Password validation
 # https://docs.djangoproject.com/en/4.0/ref/settings/#auth-password-validators

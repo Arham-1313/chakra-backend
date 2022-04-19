@@ -1,16 +1,27 @@
+import json
+from os import stat
+from unicodedata import name
+from django.core.cache import cache
+from celery.result import AsyncResult
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 from rest_framework import status
 from rest_framework.response import Response
+from rest_framework.decorators import action
+
+from django_celery_results.models import TaskResult
 
 from filemanager.models import Folder
-from generator.permissions.page import IsNodeOrPageMaintainer
+from generator.permissions.page import IsNodeOrPageMaintainer, IsNodeMaintainer
 from generator.permissions.publish import FacultyProfilePermission
 from chakra_auth.constants import (
     PUBLISHED,
 )
 from generator.models import EditLog, XMLPage
 from generator.serializers import XMLPageSerializer
+from generator.tasks import publish_for_a_folder
+from generator.constants import CACHE_PUBLISH_ALL_TIMEOUT
+
 
 class PublishPageView(APIView):
     """
@@ -97,3 +108,67 @@ class PublishFacultyProfileView(APIView):
             return Response(status=status.HTTP_200_OK, data={'url': XMLPageSerializer(fac_prof_xml).data.get('link', None)})
         else:
             return Response(status=status.HTTP_400_BAD_REQUEST, data=msg)
+
+
+class PublishAllPageView(APIView):
+    """
+    API View to publish all pages
+    Corresponds to the masspublish command
+    """
+
+    http_method_names = ["post", ]
+    permission_classes = (IsAuthenticated, IsNodeMaintainer)
+
+    def post(self, request):
+        """
+        POST request body
+
+        data = {
+
+            "folder_pk" : pk of the folder which needs to be published
+            "include_draft": boolean to publish draft too
+            "all": boolean to Publish in pages as well as descendants
+
+        }
+        """
+
+        folder_pk = request.data.get('folder_pk', None)
+        all = True
+        include_draft = request.data.get('include_draft', False)
+
+        try:
+            folder_obj = Folder.objects.get(pk=folder_pk)
+        except Folder.DoesNotExist:
+            return Response({"msg": "Foldr does not exist"}, status=status.HTTP_404_NOT_FOUND)
+
+        self.check_object_permissions(request, folder_obj)
+        task = publish_for_a_folder.delay(
+            folder_pk=folder_obj.pk, level=0, all_pages=all, include_draft=include_draft, **{'folder_id': folder_pk})
+        cache.set(str(folder_pk), task.id, CACHE_PUBLISH_ALL_TIMEOUT)
+
+        return Response(
+            {"msg": "Publishing folder in progress"},
+            status=status.HTTP_200_OK
+        )
+
+
+class PollStateAPIView(APIView):
+
+    http_method_names = ["get", ]
+    permission_classes = (IsAuthenticated, )
+
+    def get(self, request):
+        folder_id = request.GET['folder_id']
+        if folder_id:
+            if cache.get(str(folder_id)):
+                task = AsyncResult(cache.get(str(folder_id)))
+                data = task.result or task.state
+            else:
+                return Response({"msg": "SUCCESS"}, status=status.HTTP_200_OK)
+        else:
+            return Response({"msg": "No folder_id in parametrs"}, status=status.HTTP_400_BAD_REQUEST)
+
+        if(data != "PENDING"):
+            return Response({"msg": "SUCCESS"}, status=status.HTTP_200_OK)
+        else:
+            return Response({"msg": "PENDING"}, status=status.HTTP_200_OK)

@@ -154,21 +154,31 @@ class XMLPage(models.Model):
             else:
                 if self.draft_file is None:
                     return (False, "Draft doesn't exist")
-                xml_file = create_file(
-                    parent_folder=self.get_folder,
-                    file_name=f"{re.sub(XML_DRAFT_REGEX, '', self.draft_file.file_name)}",
-                )
-                shutil.copy(self.draft_file.path, xml_file.path)
+
+                if self.file is not None:
+                    xml_file = self.file
+                    shutil.copy(self.draft_file.path, self.file.path)
+                else:
+
+                    xml_file = create_file(
+                        parent_folder=self.get_folder,
+                        file_name=f"{re.sub(XML_DRAFT_REGEX, '', self.draft_file.file_name)}",
+                    )
+                    shutil.copy(self.draft_file.path, xml_file.path)
             html_folder = get_html_folder_from_xml_folder(
                 self.get_folder,
             )
 
-            html_file = create_file(
-                parent_folder=html_folder,
-                file_name=f'{re.sub(XML_FILE_REGEX, "", xml_file.file_name)}.html',
-            )
-            generate_html(xml_file.path, html_file.path, False)
+            if self.page:
+                generate_html(xml_file.path, self.page.path, False)
+            else:
+                html_file = create_file(
+                    parent_folder=html_folder,
+                    file_name=f'{re.sub(XML_FILE_REGEX, "", xml_file.file_name)}.html',
+                )
+                generate_html(xml_file.path, html_file.path, False)
         except Exception as e:
+            print(e)
             return (False, str(e))
 
         if republish is False:
@@ -178,11 +188,14 @@ class XMLPage(models.Model):
             self.draft_file = None
 
         try:
-            page_obj = Page.objects.create(
-                file=html_file
-            )
-            self.page = page_obj
-            self.save()
+            if not self.page:
+                page_obj = Page.objects.create(
+                    file=html_file
+                )
+                self.page = page_obj
+                self.save()
+            else:
+                page_obj = self.page
 
         except Exception as e:
             return (False, "Error creating Page")

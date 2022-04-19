@@ -10,7 +10,9 @@ from generator.views import (
     NodeAPIView,
     TemplateAPIView,
     MenuViewSet,
-    PublishFacultyProfileView
+    PublishFacultyProfileView,
+    PublishAllPageView,
+    PollStateAPIView
 )
 from generator.views.valid_nodes import ValidNodesApiView
 
@@ -21,6 +23,8 @@ router.register(r'menu',MenuViewSet, basename='menu')
 urlpatterns = [
     path('preview/', PreviewDraftPageView.as_view(), name='preview'),
     path('publish_page/', PublishPageView.as_view(), name='publish_page'),
+    path('publish_all/', PublishAllPageView.as_view(), name='publish_all'),
+    path('poll_state/', PollStateAPIView.as_view(), name='poll_state'),
     path('publish_faculty_profile/', PublishFacultyProfileView.as_view(), name='publish_faculty_profile'),
     path('image/', ImageView.as_view(), name='image'),
     path('home/', HomePageView.as_view(), name='home'),

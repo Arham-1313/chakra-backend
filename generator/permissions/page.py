@@ -82,3 +82,14 @@ class IsNodeOrPageMaintainer(IsAuthenticated):
         page_maintainer = Permission.objects.filter(
             Q(user=request.user) & Q(role=PAGE_MAINTAINER) & (Q(content_type=ct_page) & Q(object_id=obj.pk))).exists()
         return node_maintainer | page_maintainer
+
+class IsNodeMaintainer(IsAuthenticated):
+    """
+    Check permission for a Node
+    """
+    def has_object_permission(self, request, view, obj):
+        if request.user.is_chakra_admin:
+            return True
+        if request.user.pk in obj.maintainers.values_list('user', flat=True):
+            return True
+        return False
