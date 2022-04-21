@@ -4,9 +4,14 @@ from rest_framework import serializers
 
 from filemanager.models import Folder
 from generator.models import XMLPage
-from filemanager.serializers.folder import SubFolderSerializer
 
 from generator.serializers import XMLPageSerializer
+
+
+class SubNodeFolderSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Folder
+        fields = ['id', 'folder_name']
 
 
 class NodeSerializer(serializers.ModelSerializer):
@@ -17,8 +22,7 @@ class NodeSerializer(serializers.ModelSerializer):
 
     def get_folders(self, obj):
         children = obj.folders.all()
-
-        serializers = NodeSerializer(children, many=True, context=self.context)
+        serializers = SubNodeFolderSerializer(children, many=True)
         return serializers.data
 
     def get_pages(self, obj):
@@ -33,7 +37,8 @@ class NodeSerializer(serializers.ModelSerializer):
                     permitted_pages.add(page)
         else:
             permitted_pages = pages
-        serializers = XMLPageSerializer(permitted_pages, many=True, context=self.context)        
+        serializers = XMLPageSerializer(
+            permitted_pages, many=True, context=self.context)
 
         return serializers.data
 

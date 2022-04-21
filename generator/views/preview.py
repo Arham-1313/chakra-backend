@@ -61,8 +61,7 @@ class PreviewDraftPageView(APIView):
         except Exception as e:
             return Response({"msg": str(e)}, status=status.HTTP_400_BAD_REQUEST)
         xml_node = xml_page_obj.get_folder.path
-        xml_node_images = xml_node+"/assets/"
-
+        xml_node_images = os.path.join(xml_node,"assets")
         for image in os.listdir(xml_node_images):
             if(image.startswith(sha256(str(xml_page_pk).encode('utf-8')).hexdigest())):
                 source = os.path.join(xml_node_images, image)

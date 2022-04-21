@@ -1,12 +1,10 @@
 from rest_framework.generics import RetrieveAPIView
-from rest_framework.permissions import IsAuthenticated
 from filemanager.models import Folder
-from filemanager.permissions.folder import HasFolderOwnerPermission
 from generator.serializers import NodeSerializer
-
+from generator.permissions.node import HasNodePermission
 
 class NodeAPIView(RetrieveAPIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [HasNodePermission]
     serializer_class=NodeSerializer
     queryset=Folder.objects.all()
 
