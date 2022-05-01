@@ -53,6 +53,9 @@ class PublishPageView(APIView):
 
         published, message = xml_page_obj.publish(republish=False)
 
+        if (published,message) == (False,"Draft doesn't exist"):
+            published, message = xml_page_obj.publish()
+
         res_status = status.HTTP_200_OK
 
         if published is False:
