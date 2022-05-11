@@ -1,5 +1,5 @@
 from django.db import models
-
+from confman.constants import URL_TYPES
 
 class Shorturl(models.Model):
     """
@@ -26,6 +26,7 @@ class Shorturl(models.Model):
         null=False,
         unique=True
     )
+    url_type = models.CharField(max_length=3, choices=URL_TYPES)
 
     class Meta:
         app_label = "confman"
