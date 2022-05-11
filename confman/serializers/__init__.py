@@ -1,0 +1,1 @@
+from confman.serializers.subdomain import SubdomainSerializer

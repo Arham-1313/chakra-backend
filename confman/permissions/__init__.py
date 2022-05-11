@@ -1,0 +1,1 @@
+from confman.permissions.is_safe_request import IsRequestedMethodSafe

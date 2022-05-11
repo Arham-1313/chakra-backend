@@ -25,6 +25,7 @@ urlpatterns = [
     path('filemanager/', include('filemanager.urls')),
     path('__debug__/', include('debug_toolbar.urls')),
 
+    path('confman/', include('confman.urls'))
 ]
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL,
