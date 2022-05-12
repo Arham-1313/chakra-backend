@@ -46,6 +46,8 @@ class File(Model):
     )
 
     permissions = GenericRelation(Permission, related_query_name='files')
+    class Meta:
+        unique_together = ('file_name', 'folder')
 
     @property
     def path(self):
