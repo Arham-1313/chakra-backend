@@ -1,4 +1,5 @@
 from django.db import models
+from filemanager.models import Folder
 
 
 class Subdomain(models.Model):
@@ -14,17 +15,22 @@ class Subdomain(models.Model):
     isApproved : BooleanField
         A boolean field indicating if the subdomain the corresponding tuple is approved
     """
-    directory_path = models.CharField(
-        max_length=1000,
-        blank=False,
-        null=False,
+    folder = models.ForeignKey(
+        to=Folder,
+        related_name='subdomains',
+        on_delete=models.CASCADE,
     )
 
-    subdomain = models.CharField(
+    shortname = models.CharField(
         max_length=100,
         blank=False,
         null=False,
         unique=True
+    )
+
+    homepage=models.CharField(
+        max_length=1000,
+        default="index.html"
     )
 
     isApproved = models.BooleanField(

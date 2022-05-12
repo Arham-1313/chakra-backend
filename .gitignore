@@ -24,3 +24,4 @@ static_files/*
 supervisor.d/*
 history_dir/*
 web_server_logs/*
+confman/generated_configurations/*

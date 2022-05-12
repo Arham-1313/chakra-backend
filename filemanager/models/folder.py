@@ -14,6 +14,7 @@ from django.utils.translation import gettext_lazy as _
 from chakra_auth.models import Permission
 
 from chakra_backend.settings import PERSONAL_ROOT
+from confman.signals.josh_folder_update import create_josh_config
 
 
 class Folder(Model):
@@ -35,6 +36,9 @@ class Folder(Model):
     is_website_uploadable = models.BooleanField(default=True)
 
     permissions = GenericRelation(Permission, related_query_name='folders')
+
+    class Meta:
+        app_label = "filemanager"
 
     def __str__(self):
         """
@@ -131,3 +135,4 @@ def update_children_paths(sender, instance, **kwargs):
 pre_delete.connect(remove_folder, sender=Folder)
 post_save.connect(make_empty_folder, sender=Folder)
 post_save.connect(update_children_paths, sender=Folder)
+post_save.connect(create_josh_config, sender=Folder)

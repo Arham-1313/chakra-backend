@@ -8,7 +8,6 @@ from rest_framework.viewsets import ModelViewSet
 from chakra_auth.permissions import IsChakraAdmin
 from chakra_auth.models import Permission
 from chakra_auth.constants import NODE_MAINTAINER
-from confman.config_makers.subdomain import create_subdomain_configuration
 from confman.models import Subdomain
 from confman.serializers import SubdomainSerializer
 
@@ -52,35 +51,27 @@ class SubdomainViewset(ModelViewSet):
     def perform_create(self, serializer):
         serializer.save()
         create_subdomain_configuration()
-    
+
     def perform_update(self, serializer):
         serializer.save()
         create_subdomain_configuration()
-    
+
     def perform_destroy(self, instance):
         instance.delete()
         create_subdomain_configuration()
 
-
     @action(detail=True, methods=['get'])
     def approve(self, request, pk=None):
         # Approve request
-        r = Subdomain.objects.get(pk=pk)
-        path = r.directory_path
-        sd = r.subdomain
-        r.delete()
-
-        subdomainInstance, created = Subdomain.objects.get_or_create(directory_path=path)
-        subdomainInstance.subdomain = sd
+        subdomainInstance = Subdomain.objects.get(pk=pk)
         subdomainInstance.isApproved = True
-
-        subdomainInstance.save()
-        create_subdomain_configuration()
+        subdomainInstance.save(update_fields=['isApproved'])
         return Response({"status": "Request Approved"}, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['get'])
     def reject(self, request, pk=None):
         # Reject request
-        r = Subdomain.objects.get(pk=pk)
-        r.delete()
+        subdomainInstance = Subdomain.objects.get(pk=pk)
+        subdomainInstance.isApproved = False
+        subdomainInstance.save(update_fields=['isApproved'])
         return Response({"status": "Request Rejected"}, status=status.HTTP_200_OK)
