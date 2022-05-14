@@ -1,6 +1,9 @@
 import base64
 import requests
 import urllib.parse
+
+from django.db.models import Q
+
 from chakra_backend.settings import (
     XML_ROOT_URL,
     HTML_ROOT_URL,
@@ -12,6 +15,7 @@ from chakra_backend.settings import (
 )
 
 from filemanager.models import Folder
+from filemanager.utils.file import get_file_from_path
 from generator.utils.parse_xml import json_from_file
 from rest_framework import status
 
@@ -22,9 +26,10 @@ def generate_html(input_path: str, output_path: str = None, write_stdout: bool =
 
     # TODO: Correct the path of the header, footer parameters
     json_data, _ = json_from_file(input_path)
-    xml_page_id = json_data['children'][1]['children'][1]['xml_page_id']
+
     try:
-        xml_page = XMLPage.objects.get(id=xml_page_id)
+        file = get_file_from_path(input_path)
+        xml_page = XMLPage.objects.get(Q(file=file) | Q(draft_file=file))
         base64_json = xml_page.get_menu_for_page.menu.encode()
     except XMLPage.DoesNotExist:
         raise "Page not found"

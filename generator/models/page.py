@@ -164,6 +164,8 @@ class XMLPage(models.Model):
                         parent_folder=self.get_folder,
                         file_name=f"{re.sub(XML_DRAFT_REGEX, '', self.draft_file.file_name)}",
                     )
+                    self.file = xml_file
+                    self.save()
                     shutil.copy(self.draft_file.path, xml_file.path)
             html_folder = get_html_folder_from_xml_folder(
                 self.get_folder,
@@ -176,6 +178,8 @@ class XMLPage(models.Model):
                     parent_folder=html_folder,
                     file_name=f'{re.sub(XML_FILE_REGEX, "", xml_file.file_name)}.html',
                 )
+                self.page = Page.objects.create(file=html_file)
+                self.save()
                 generate_html(xml_file.path, html_file.path, False)
         except Exception as e:
             print(e)
