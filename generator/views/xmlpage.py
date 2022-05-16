@@ -394,3 +394,23 @@ class XMLPageViewset(viewsets.ModelViewSet):
             return Response(data, status.HTTP_200_OK)
 
         return Response({"error": "You do not have permission to perform this action"}, status.HTTP_401_UNAUTHORIZED)
+
+    @action(methods=['get'],detail=True,url_name='restore_publish', url_path='restore_publish')
+    def restore_publish(self,request, pk):
+        try:
+            xmlpage = XMLPage.objects.get(id=int(pk))
+        except XMLPage.DoesNotExist:
+            return Response({"error": "XMLPage does not exist"}, status.HTTP_404_NOT_FOUND)
+
+        if xmlpage.file is None : 
+            return Response({"msg": "Page has not been published yet"}, status.HTTP_400_BAD_REQUEST)
+
+        if xmlpage.draft_file is None:
+            return Response({"msg" : "Page is already at latest published version"}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            xmlpage.draft_file.delete()
+            xmlpage.draft_file = None
+        except:
+            return Response({"msg":"Page restoring failed"})
+
+        return Response({"msg": "Page restored to previous published version"},status=status.HTTP_200_OK)
