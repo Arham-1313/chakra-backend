@@ -71,8 +71,30 @@ def get_new_json(description: str, xml_page: XMLPage, template_id: None):
                      'label': 'Meta',
                      'name': 'keywords',
                      'content': ''
+                 },
+                 {
+                     'label': 'Meta',
+                     'property': 'og:title',
+                     'content': xml_page.title
+                 },
+                 {
+                     'label': 'Meta',
+                     'property': 'og:description',
+                     'content': description
+                 },
+                 {
+                     'label': 'Meta',
+                     'name': 'twitter:title',
+                     'content': xml_page.title
+                 },
+                 {
+                     'label': 'Meta',
+                     'name': 'twitter:description',
+                     'content': description
                  }
-             ]},
+             ],
+             'title': xml_page.title
+             },
             {'label': 'Body',
              'children': [
                  {'label': 'Header',
