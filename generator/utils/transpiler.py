@@ -16,6 +16,7 @@ from chakra_backend.settings import (
 
 from filemanager.models import Folder
 from filemanager.utils.file import get_file_from_path
+from filemanager.utils.folder import get_folder_from_path
 from generator.utils.parse_xml import json_from_file
 from rest_framework import status
 
@@ -68,7 +69,5 @@ def get_html_folder_from_xml_folder(xml_folder):
     # TODO: Think of a way to get corresponding html folder
     path = xml_folder.relative_path
     _replaced_path = path.replace("XML/", "HTML/")
-
-    html_folder = [folder for folder in Folder.objects.all(
-    ) if folder.relative_path == _replaced_path][0]
+    html_folder = get_folder_from_path(_replaced_path)
     return html_folder

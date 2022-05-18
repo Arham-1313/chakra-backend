@@ -21,5 +21,8 @@ def get_folder_from_path(path):
     folder = None
     for folder_name in pathArr:
         parent = folder
-        folder = Folder.objects.get(parent=parent, folder_name=folder_name)
+        try:
+            folder = Folder.objects.get(parent=parent, folder_name=folder_name)
+        except Folder.DoesNotExist:
+            return None
     return folder
