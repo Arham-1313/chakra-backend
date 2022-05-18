@@ -15,7 +15,11 @@ from chakra_auth.models import (
 )
 from chakra_backend.settings import IITR_BASE_WEBSITE, PERSONAL_ROOT
 from generator.serializers.xmlpage import XMLPageSerializer
-from generator.utils.write_meta import get_new_json
+from generator.utils.write_meta import (
+    get_new_json,
+    get_breadcrumb_children
+)
+from generator.utils.head_component import get_head_component
 from generator.permissions.page import XMLPagePermission
 from chakra_auth.constants import (
     PAGE_MAINTAINER,
@@ -329,11 +333,11 @@ class XMLPageViewset(viewsets.ModelViewSet):
 
         title = request.data.get('title', None)
 
-        if title is None :
-            return Response({"msg" :"Missing parameter title"},status=status.HTTP_400_BAD_REQUEST)
+        if title is None:
+            return Response({"msg": "Missing parameter title"}, status=status.HTTP_400_BAD_REQUEST)
 
         if XMLPage.objects.filter(title=title).exists():
-            return Response({"msg": "Page with given name already exists"},status=status.HTTP_400_BAD_REQUEST)
+            return Response({"msg": "Page with given name already exists"}, status=status.HTTP_400_BAD_REQUEST)
 
         xml_file = xmlpage.file
         if xml_file is None:
@@ -354,17 +358,17 @@ class XMLPageViewset(viewsets.ModelViewSet):
         tree = ET.parse(path_duplicate_file)
         myroot = tree.getroot()
         for menu in myroot.iter('Menu'):
-            menu.set('xml_page_id',str(duplicate_xmlpage.id))
+            menu.set('xml_page_id', str(duplicate_xmlpage.id))
 
         for meta in myroot.iter('Meta'):
-            if(meta.get("name")=="title"):
-                meta.set("content" ,title)
+            if(meta.get("name") == "title"):
+                meta.set("content", title)
 
         for image in myroot.iter('Image'):
-            image.set('src','')
+            image.set('src', '')
 
         tree.write(path_duplicate_file)
-        
+
         return Response({"message": "Page duplicated successfully", "duplicate_id": duplicate_xmlpage.id}, status.HTTP_201_CREATED)
 
     @action(methods=['get'], detail=True, name="get_link")
@@ -395,22 +399,85 @@ class XMLPageViewset(viewsets.ModelViewSet):
 
         return Response({"error": "You do not have permission to perform this action"}, status.HTTP_401_UNAUTHORIZED)
 
-    @action(methods=['get'],detail=True,url_name='restore_publish', url_path='restore_publish')
-    def restore_publish(self,request, pk):
+    @action(methods=['get'], detail=True, url_name='restore_publish', url_path='restore_publish')
+    def restore_publish(self, request, pk):
         try:
             xmlpage = XMLPage.objects.get(id=int(pk))
         except XMLPage.DoesNotExist:
             return Response({"error": "XMLPage does not exist"}, status.HTTP_404_NOT_FOUND)
 
-        if xmlpage.file is None : 
+        if xmlpage.file is None:
             return Response({"msg": "Page has not been published yet"}, status.HTTP_400_BAD_REQUEST)
 
         if xmlpage.draft_file is None:
-            return Response({"msg" : "Page is already at latest published version"}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"msg": "Page is already at latest published version"}, status=status.HTTP_400_BAD_REQUEST)
         try:
             xmlpage.draft_file.delete()
             xmlpage.draft_file = None
         except:
-            return Response({"msg":"Page restoring failed"})
+            return Response({"msg": "Page restoring failed"})
 
-        return Response({"msg": "Page restored to previous published version"},status=status.HTTP_200_OK)
+        return Response({"msg": "Page restored to previous published version"}, status=status.HTTP_200_OK)
+
+    @action(methods=['put'], detail=True, name="update_head")
+    def update_head(self, request, pk):
+        xml_page_obj = None
+        try:
+            xml_page_obj = XMLPage.objects.get(id=int(pk))
+        except XMLPage.DoesNotExist:
+            return Response({"error": "XMLPage does not exist"}, status.HTTP_404_NOT_FOUND)
+
+        self.check_object_permissions(request, xml_page_obj)
+
+        page_title = request.data.get('title', '')
+        page_description = request.data.get('description', '')
+        page_search_keywords = request.data.get('search_keywords', '')
+
+        try:
+            if xml_page_obj.file is not None and xml_page_obj.draft_file is None:
+                json_file, id = json_from_file(xml_page_obj.file.path)
+            else:
+                json_file, id = json_from_file(xml_page_obj.draft_file.path)
+        except Exception as e:
+            return Response({"msg": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+        # see if existing page title is different from new title, and if new title is not blank(or only whitespace)
+        if xml_page_obj.title != page_title and len(page_title.replace(" ", "")) != 0:
+            xml_page_obj.title = page_title
+
+        head_json = get_head_component(
+            page_title, page_description, page_search_keywords)
+
+        try:
+            if not xml_page_obj.draft_file:
+                draft_file = create_file(
+                    parent_folder=xml_page_obj.get_folder,
+                    file_name=f"{xml_page_obj.file.file_name}.draft",
+                    override=False
+                )
+                xml_page_obj.draft_file = draft_file
+                xml_page_obj.save()
+        except Exception as e:
+            return Response({"msg": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+        # sets head component of json file
+        json_file['children'][0] = head_json
+
+        # sets breadcrumb for json data
+        json_file['children'][1]['children'][2]['children'][0]['children'] = get_breadcrumb_children(
+            xml_page_obj)
+
+        write_xml(json_file, xml_page_obj.draft_file.path)
+
+        EditLog.objects.create(
+            user=request.user,
+            page=xml_page_obj,
+            action=MODIFIED
+        )
+
+        return Response(
+            data={
+                "json": json_file,
+                'body_id': json_file['children'][1]['id'],
+                'max_id': id},
+            status=status.HTTP_200_OK)

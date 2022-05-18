@@ -1,9 +1,11 @@
+from chakra_backend.settings import IITR_BASE_WEBSITE
 from generator.models import (
     XMLPage,
     Template,
     Header
 )
 from generator.utils.parse_xml import json_from_file
+from generator.utils.head_component import get_head_component
 
 
 def get_breadcrumb_children(xml_page: XMLPage):
@@ -14,7 +16,7 @@ def get_breadcrumb_children(xml_page: XMLPage):
     """
     breadcrumb_children = []
     # TODO: move this to env
-    root_url = 'https://iitr.ac.in/'
+    root_url = IITR_BASE_WEBSITE
     xml_file = xml_page.file if xml_page.file is not None else xml_page.draft_file
 
     filename = xml_file.file_name
@@ -55,46 +57,7 @@ def get_new_json(description: str, xml_page: XMLPage, template_id: None):
     draft_json = {
         'label': 'HTML',
         'children': [
-            {'label': 'Head',
-             'children': [
-                 {
-                     'label': 'Meta',
-                     'name': 'title',
-                     'content': xml_page.title
-                 },
-                 {
-                     'label': 'Meta',
-                     'name': 'description',
-                     'content': description
-                 },
-                 {
-                     'label': 'Meta',
-                     'name': 'keywords',
-                     'content': ''
-                 },
-                 {
-                     'label': 'Meta',
-                     'property': 'og:title',
-                     'content': xml_page.title
-                 },
-                 {
-                     'label': 'Meta',
-                     'property': 'og:description',
-                     'content': description
-                 },
-                 {
-                     'label': 'Meta',
-                     'name': 'twitter:title',
-                     'content': xml_page.title
-                 },
-                 {
-                     'label': 'Meta',
-                     'name': 'twitter:description',
-                     'content': description
-                 }
-             ],
-             'title': xml_page.title
-             },
+            get_head_component(xml_page.title, description, ""),
             {'label': 'Body',
              'children': [
                  {'label': 'Header',
