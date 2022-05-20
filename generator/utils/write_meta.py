@@ -16,7 +16,7 @@ def get_breadcrumb_children(xml_page: XMLPage):
     """
     breadcrumb_children = []
     # TODO: move this to env
-    root_url = IITR_BASE_WEBSITE
+    root_url = f"{IITR_BASE_WEBSITE}/"
     xml_file = xml_page.file if xml_page.file is not None else xml_page.draft_file
 
     filename = xml_file.file_name
