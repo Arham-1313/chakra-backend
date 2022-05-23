@@ -469,12 +469,12 @@ class XMLPageViewset(viewsets.ModelViewSet):
             {'label': 'TitleBox',
              'children': [{
                  'label': 'Breadcrumb',
-                 'children': get_breadcrumb_children(xml_page)
+                 'children': get_breadcrumb_children(xml_page_obj)
              },
                  {
                  'label': 'TypographyText',
                  'type': 'section-heading',
-                 'innerText': xml_page.title,
+                 'innerText': xml_page_obj.title,
              },
                  {
                  'label': 'TypographyText',
