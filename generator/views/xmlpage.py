@@ -474,12 +474,12 @@ class XMLPageViewset(viewsets.ModelViewSet):
                  {
                  'label': 'TypographyText',
                  'type': 'section-heading',
-                 'innerText': xml_page_obj.title,
+                 'innerText': page_title,
              },
                  {
                  'label': 'TypographyText',
                  'type': 'one-liner-captions',
-                 'innerText': description,
+                 'innerText': page_description,
              }]}
         ]
 
