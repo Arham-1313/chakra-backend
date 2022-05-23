@@ -444,6 +444,7 @@ class XMLPageViewset(viewsets.ModelViewSet):
         # see if existing page title is different from new title, and if new title is not blank(or only whitespace)
         if xml_page_obj.title != page_title and len(page_title.replace(" ", "")) != 0:
             xml_page_obj.title = page_title
+            xml_page_obj.save()
 
         head_json = get_head_component(
             page_title, page_description, page_search_keywords)
@@ -464,8 +465,23 @@ class XMLPageViewset(viewsets.ModelViewSet):
         json_file['children'][0] = head_json
 
         # sets breadcrumb for json data
-        json_file['children'][1]['children'][2]['children'][0]['children'] = get_breadcrumb_children(
-            xml_page_obj)
+        json_file['children'][1]['children'][2]['children'][0]['children'] = [
+            {'label': 'TitleBox',
+             'children': [{
+                 'label': 'Breadcrumb',
+                 'children': get_breadcrumb_children(xml_page)
+             },
+                 {
+                 'label': 'TypographyText',
+                 'type': 'section-heading',
+                 'innerText': xml_page.title,
+             },
+                 {
+                 'label': 'TypographyText',
+                 'type': 'one-liner-captions',
+                 'innerText': description,
+             }]}
+        ]
 
         write_xml(json_file, xml_page_obj.draft_file.path)
 
