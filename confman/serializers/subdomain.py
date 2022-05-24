@@ -1,18 +1,42 @@
 from rest_framework.serializers import ModelSerializer
+from rest_framework import serializers
 
 from confman.models import Subdomain
+from confman.constants import PENDING_STATUS
 
 
-class SubdomainSerializer(ModelSerializer):
+class SubdomainRetrieveSerializer(ModelSerializer):
     """
     Serializer for the Subdomain model
     """
+    user_name = serializers.CharField(source='requesting_person.full_name')
+    user_email = serializers.EmailField(
+        source='requesting_person.email')
+    sub_domain = serializers.SerializerMethodField()
+    approval_status = serializers.CharField(
+        source='get_approval_status_display')
+
     class Meta:
         model = Subdomain
-        fields = [
-            'id',
-            'directory_path',
-            'subdomain',
-            'isApproved'
-        ]
-        read_only_fields = ['isApproved']
+        fields = ['user_name', 'user_email', 'sub_domain', 'approval_status']
+        read_only_fields = ['approval_status']
+
+    def get_sub_domain(self, obj):
+        return obj.subdomain
+
+
+class SubdomainCreateSerializer(ModelSerializer):
+    """
+    Serializer for the Subdomain model
+    """
+    approval_status = serializers.HiddenField(default=PENDING_STATUS)
+    requesting_person = serializers.HiddenField(
+        default=serializers.CurrentUserDefault())
+
+    class Meta:
+        model = Subdomain
+        fields = ['shortname',  'folder', 'homepage',
+                  'approval_status', 'requesting_person']
+
+    def get_sub_domain(self, obj):
+        return obj.subdomain

@@ -1,1 +1,1 @@
-from confman.serializers.subdomain import SubdomainSerializer
+from confman.serializers.subdomain import SubdomainCreateSerializer, SubdomainRetrieveSerializer

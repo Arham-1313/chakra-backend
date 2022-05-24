@@ -1,1 +1,1 @@
-from confman.views.subdomain import SubdomainRequestView, SubdomainViewset
+from confman.views.subdomain import SubdomainViewset
