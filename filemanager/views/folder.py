@@ -1,3 +1,4 @@
+from asyncio.proactor_events import _ProactorBaseWritePipeTransport
 import os
 import shutil
 
@@ -43,7 +44,8 @@ class FolderViewSet(mixins.CreateModelMixin,
         'copy': [HasFolderOwnerPermission],
         'move': [HasFolderOwnerPermission],
         'rename': [HasFolderOwnerPermission],
-        'create_node': [IsChakraAdmin]
+        'create_node': [IsChakraAdmin],
+        'create_static': [IsChakraAdmin]
     }
 
     def get_permissions(self):
@@ -265,3 +267,34 @@ class FolderViewSet(mixins.CreateModelMixin,
                 os.remove(os.path.join(html_path, 'assets'))
 
         return Response({"msg": "Node created succesfully"}, status=status.HTTP_201_CREATED)
+
+    @action(methods=['get'], detail=True, url_name='create_static', url_path='create_static')
+    def create_static(self, request, pk):
+        parent_node_pk = pk
+        if parent_node_pk is None:
+            return Response({"msg": "Parent Folder not provided"}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            parent_folder = Folder.objects.get(id=parent_node_pk)
+        except Folder.DoesNotExist:
+            return Response({"msg": "Folder with given id doesn't exist"}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            html_parent_folder = get_html_folder_from_xml_folder(parent_folder)
+        except:
+            return Response({"msg": "Folder with given id doesn't exist"}, status=status.HTTP_400_BAD_REQUEST)
+
+        static_folder_name = 'static'
+        html_path = os.path.join(html_parent_folder.path, static_folder_name)
+        is_html_folder = os.path.isdir(html_path)
+
+        if is_html_folder:
+            return Response({"msg": "Static Folder already exists"}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            Folder.objects.create(folder_name=static_folder_name,
+                                  parent=html_parent_folder)
+        except:
+            return Response({"msg": "Error in creating node"}, status=status.HTTP_400_BAD_REQUEST)
+
+        return Response({"msg": "Static Folder Created Succesfully"}, status=status.HTTP_201_CREATED)
