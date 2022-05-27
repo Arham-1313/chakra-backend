@@ -11,6 +11,7 @@ class XMLPageSerializer(serializers.ModelSerializer):
     status = serializers.SerializerMethodField()
     can_duplicate = serializers.SerializerMethodField()
     link = serializers.SerializerMethodField()
+    parent_folder_id = serializers.SerializerMethodField(read_only=True)
 
     def get_status(self, obj):
         return 'draft' if obj.draft_file is not None else 'published'
@@ -21,7 +22,8 @@ class XMLPageSerializer(serializers.ModelSerializer):
             user = request.user
             if user.is_chakra_admin is True:
                 return True
-            node_maintainers = obj.get_node_maintainers_permissions.values_list('user', flat=True)
+            node_maintainers = obj.get_node_maintainers_permissions.values_list(
+                'user', flat=True)
             if user.id in node_maintainers:
                 return True
         return False
@@ -33,12 +35,16 @@ class XMLPageSerializer(serializers.ModelSerializer):
             page_path = page_path.strip('XML')
             link = f"{IITR_BASE_WEBSITE}{page_path}"
             return link
-        
+
         return None
+
+    def get_parent_folder_id(self, obj):
+        return obj.get_folder.id
 
     class Meta:
         """
         Meta class to specify what fields of the specified model needs to be sent in serialized data
         """
         model = XMLPage
-        fields = ['id', 'title', 'status', 'can_duplicate', 'link']
+        fields = ['id', 'title', 'status',
+                  'can_duplicate', 'link', 'parent_folder_id']

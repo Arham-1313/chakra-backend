@@ -1,3 +1,4 @@
+from multiprocessing import context
 import os
 import shutil
 import urllib.parse
@@ -157,7 +158,10 @@ class XMLPageViewset(viewsets.ModelViewSet):
         except Exception as e:
             return Response({"msg": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
-        return Response({"msg": "XMLPage created"}, status=status.HTTP_201_CREATED)
+        serializer = XMLPageSerializer(
+            xml_page_obj, many=False, context={'request': request})
+
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
 
     def update(self, request, pk):
         """
