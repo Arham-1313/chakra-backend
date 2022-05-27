@@ -9,6 +9,7 @@ class SubdomainRetrieveSerializer(ModelSerializer):
     """
     Serializer for the Subdomain model
     """
+    id = serializers.IntegerField(read_only=True)
     user_name = serializers.CharField(source='requesting_person.full_name')
     user_email = serializers.EmailField(
         source='requesting_person.email')
@@ -18,7 +19,8 @@ class SubdomainRetrieveSerializer(ModelSerializer):
 
     class Meta:
         model = Subdomain
-        fields = ['user_name', 'user_email', 'sub_domain', 'approval_status']
+        fields = ['id', 'user_name', 'user_email',
+                  'sub_domain', 'approval_status']
         read_only_fields = ['approval_status']
 
     def get_sub_domain(self, obj):
