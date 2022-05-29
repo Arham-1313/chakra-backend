@@ -468,8 +468,7 @@ class XMLPageViewset(viewsets.ModelViewSet):
         # sets head component of json file
         json_file['children'][0] = head_json
 
-        # sets breadcrumb for json data
-        json_file['children'][1]['children'][2]['children'][0]['children'] = [
+        breadcrumb_json = [
             {'label': 'TitleBox',
              'children': [{
                  'label': 'Breadcrumb',
@@ -477,15 +476,21 @@ class XMLPageViewset(viewsets.ModelViewSet):
              },
                  {
                  'label': 'TypographyText',
-                 'type': 'section-heading',
-                 'innerText': page_title,
+                     'type': 'section-heading',
+                     'innerText': page_title,
              },
                  {
                  'label': 'TypographyText',
-                 'type': 'one-liner-captions',
-                 'innerText': page_description,
+                     'type': 'one-liner-captions',
+                     'innerText': page_description,
              }]}
         ]
+
+        # to check if menu tag exists or not in xml and sets breadcrumb
+        if json_file["children"][1]['children'][1]['label'] == 'FullWidthContainer':
+            json_file['children'][1]['children'][1]['children'][0]['children'] = breadcrumb_json
+        else:
+            json_file['children'][1]['children'][2]['children'][0]['children'] = breadcrumb_json
 
         write_xml(json_file, xml_page_obj.draft_file.path)
 
