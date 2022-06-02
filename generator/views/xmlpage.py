@@ -4,7 +4,7 @@ import shutil
 import urllib.parse
 from hashlib import sha256
 
-import xml.etree.ElementTree as ET
+from lxml import etree as ET
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -21,6 +21,7 @@ from generator.utils.write_meta import (
     get_breadcrumb_children
 )
 from generator.utils.head_component import get_head_component
+from generator.utils.write_xml import json_to_xml
 from generator.permissions.page import XMLPagePermission
 from chakra_auth.constants import (
     PAGE_MAINTAINER,
@@ -437,14 +438,6 @@ class XMLPageViewset(viewsets.ModelViewSet):
         page_description = request.data.get('description', '')
         page_search_keywords = request.data.get('search_keywords', '')
 
-        try:
-            if xml_page_obj.file is not None and xml_page_obj.draft_file is None:
-                json_file, id = json_from_file(xml_page_obj.file.path)
-            else:
-                json_file, id = json_from_file(xml_page_obj.draft_file.path)
-        except Exception as e:
-            return Response({"msg": str(e)}, status=status.HTTP_400_BAD_REQUEST)
-
         # see if existing page title is different from new title, and if new title is not blank(or only whitespace)
         if xml_page_obj.title != page_title and len(page_title.replace(" ", "")) != 0:
             xml_page_obj.title = page_title
@@ -462,47 +455,51 @@ class XMLPageViewset(viewsets.ModelViewSet):
                 )
                 xml_page_obj.draft_file = draft_file
                 xml_page_obj.save()
+                tree = ET.parse(xml_page_obj.file.path)
+            else:
+                tree = ET.parse(xml_page_obj.draft_file.path)
         except Exception as e:
             return Response({"msg": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
+        root = tree.getroot()
+
         # sets head component of json file
-        json_file['children'][0] = head_json
+        xml_head = json_to_xml(head_json)
+        Head = root.find('.//Head')
+        Head.getparent().replace(Head, xml_head)
 
-        breadcrumb_json = [
-            {'label': 'TitleBox',
-             'children': [{
-                 'label': 'Breadcrumb',
-                 'children': get_breadcrumb_children(xml_page_obj)
-             },
-                 {
-                 'label': 'TypographyText',
-                     'type': 'section-heading',
-                     'innerText': page_title,
-             },
-                 {
-                 'label': 'TypographyText',
-                     'type': 'one-liner-captions',
-                     'innerText': page_description,
-             }]}
-        ]
+        titlebox_json = {'label': 'TitleBox',
+                         'children': [{
+                             'label': 'Breadcrumb',
+                             'children': get_breadcrumb_children(xml_page_obj)
+                         },
+                             {
+                             'label': 'TypographyText',
+                             'type': 'section-heading',
+                             'innerText': page_title,
+                         },
+                             {
+                             'label': 'TypographyText',
+                             'type': 'one-liner-captions',
+                             'innerText': page_description,
+                         }]}
 
-        # to check if menu tag exists or not in xml and sets breadcrumb
-        if json_file["children"][1]['children'][1]['label'] == 'FullWidthContainer':
-            json_file['children'][1]['children'][1]['children'][0]['children'] = breadcrumb_json
-        else:
-            json_file['children'][1]['children'][2]['children'][0]['children'] = breadcrumb_json
-
-        write_xml(json_file, xml_page_obj.draft_file.path)
-
+        TitleBox = root.find('.//TitleBox')
+        if TitleBox is not None and TitleBox.find('Breadcrumb') is not None:
+            xml_titlebox = json_to_xml(titlebox_json)
+            TitleBox.getparent().replace(TitleBox, xml_titlebox)
+        
         EditLog.objects.create(
             user=request.user,
             page=xml_page_obj,
             action=MODIFIED
         )
 
+        ET.indent(tree, space="    ")
+        tree.write(xml_page_obj.draft_file.path)
+        json_file, id = json_from_file(xml_page_obj.draft_file.path)
         return Response(
             data={
                 "json": json_file,
-                'body_id': json_file['children'][1]['id'],
-                'max_id': id},
+                'body_id': json_file['children'][1]['id']},
             status=status.HTTP_200_OK)
