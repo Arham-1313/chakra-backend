@@ -193,9 +193,12 @@ class XMLPageViewset(viewsets.ModelViewSet):
 
         try:
             if not xml_page_obj.draft_file:
+                draft_file_name = f"{xml_page_obj.title}.xml.draft"
+                if xml_page_obj.file:
+                    draft_file_name = f"{xml_page_obj.file.file_name}.draft"
                 draft_file = create_file(
                     parent_folder=xml_page_obj.get_folder,
-                    file_name=f"{xml_page_obj.title}.xml.draft",
+                    file_name=draft_file_name,
                     override=False
                 )
                 xml_page_obj.draft_file = draft_file
@@ -488,7 +491,7 @@ class XMLPageViewset(viewsets.ModelViewSet):
         if TitleBox is not None and TitleBox.find('Breadcrumb') is not None:
             xml_titlebox = json_to_xml(titlebox_json)
             TitleBox.getparent().replace(TitleBox, xml_titlebox)
-        
+
         EditLog.objects.create(
             user=request.user,
             page=xml_page_obj,

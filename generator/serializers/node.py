@@ -21,8 +21,17 @@ class NodeSerializer(serializers.ModelSerializer):
     folders = serializers.SerializerMethodField()
 
     def get_folders(self, obj):
+        request = self.context.get('request', None)
         children = obj.folders.all()
-        serializers = SubNodeFolderSerializer(children, many=True)
+        if request.user.is_chakra_admin is not True:
+            permitted_nodes = set()
+            for node in children:
+                if request.user.id in node.maintainers.values_list('user', flat=True):
+                    permitted_nodes.add(node)
+        else:
+            permitted_nodes = children
+        serializers = SubNodeFolderSerializer(
+            permitted_nodes, many=True, context=self.context)
         return serializers.data
 
     def get_pages(self, obj):

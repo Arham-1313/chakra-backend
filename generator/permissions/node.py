@@ -5,6 +5,7 @@ from filemanager.models.folder import Folder
 from rest_framework.permissions import IsAuthenticated
 from chakra_auth.constants import NODE_MAINTAINER, PAGE_MAINTAINER
 from chakra_auth.models import Permission
+from chakra_auth.constants import PAGE_MAINTAINER
 
 
 class HasNodePermission(IsAuthenticated):
@@ -19,12 +20,12 @@ class HasNodePermission(IsAuthenticated):
             return False
         if user.is_chakra_admin:
             return True
-        ct = ContentType.objects.get(model='folder')
-        while folder is not None:
-            if Permission.objects.filter(
-                    Q(user=user) & Q(content_type=ct) & Q(
-                        object_id=folder.id) & Q(role=NODE_MAINTAINER)
-                ).exists():
-                    return True
-            folder = folder.parent
+        if user.id in folder.maintainers.values_list('user', flat=True):
+            return True
+        page_permissions = Permission.objects.filter(
+            role=PAGE_MAINTAINER, user=user)
+        for permission in page_permissions:
+            page = permission.xml_pages.get()
+            if page.get_folder == folder:
+                return True
         return False
