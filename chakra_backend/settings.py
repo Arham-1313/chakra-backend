@@ -215,13 +215,13 @@ SECRET_FLASK = env('SECRET_FLASK')
 CLIENT_ID = env('CLIENT_ID')
 SECRET_TOKEN = env('SECRET_TOKEN')
 OAUTH_REDIRECT_URI = env('OAUTH_REDIRECT_URI')
-
+CMSREDESIGN_BASE_URL = env('CMSREDESIGN_BASE_URL')
 # Sentry Integration Settings! Populate in env ONLY if you want sentry
 SENTRY_DSN = env('SENTRY_DSN', default=None)
 
 # Channeli Faculty Profile integration settings.
 FACULTY_PROFILE_TOKEN = env('FACULTY_PROFILE_TOKEN', default=None)
-
+HINDI_SUPPORT_API_URL = env('HINDI_SUPPORT_API_URL', default="http://localhost:5000/translate")
 
 initialize_sentry(SENTRY_DSN)
 

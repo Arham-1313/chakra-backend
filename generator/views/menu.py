@@ -10,9 +10,11 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.viewsets import ModelViewSet
 
 from filemanager.models import Folder
+from filemanager.utils.folder import get_folder_from_path, folder_is_hindi
 from chakra_auth.models import Permission
 from chakra_auth.constants import NODE_MAINTAINER
 from generator.models import XMLPage, Menu
+from generator.models.menu import create_hindi_menu
 from generator.serializers.menu import MenuDetailSerializer, MenuListSerializer
 from generator.permissions import MenuPermission
 
@@ -42,14 +44,30 @@ class MenuViewSet(ModelViewSet):
             return Response("Menu not given", status=status.HTTP_400_BAD_REQUEST)
 
         menu = json.dumps(menu)
+        instance = Menu.objects.get(id=pk)
+        is_hindi_folder = folder_is_hindi(instance.folder)
+
         serializer = MenuDetailSerializer(
-            data={'menu': menu}, instance=Menu.objects.get(id=pk))
+            data={'menu': menu}, instance=instance)
         serializer.is_valid(raise_exception=True)
-        menu_updated = serializer.save()
+        menu_updated = serializer.validated_data
         response = {
-            "id": menu_updated.id,
-            "menu": ast.literal_eval(menu_updated.menu)
+            "id": pk,
+            "menu": ast.literal_eval(menu_updated.get('menu'))
         }
+
+        hindi_menu_exists = False
+
+        if not is_hindi_folder:
+            hindi_folder = get_folder_from_path(instance.folder.path, True)
+            hindi_menu_exists = Menu.objects.filter(
+                folder=hindi_folder
+            ).exists()
+
+        if not hindi_menu_exists and not is_hindi_folder:
+            create_hindi_menu(menu_updated, hindi_folder=hindi_folder)
+
+        serializer.save()
         return Response(response, status=status.HTTP_200_OK)
 
     def list(self, request):

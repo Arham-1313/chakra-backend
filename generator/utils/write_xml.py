@@ -1,7 +1,13 @@
+from xmlrpc.client import Boolean
 from lxml import etree as ET
 from .parse_csv import parse_csv
 from django.core.validators import URLValidator
+from chakra_backend.settings import HINDI_SUPPORT_API_URL, IITR_BASE_WEBSITE, CMSREDESIGN_BASE_URL
+from generator.constants import HINDI_FOLDER
+
 import urllib.parse
+import requests
+from urllib.parse import urlparse, urlunparse
 """
 JSON Format Reference
 label is the tag, innerText and children are self-explanatory 
@@ -34,6 +40,26 @@ data = {
 validator = URLValidator()
 
 
+def generate_post_hindiconversion_data(text: str) -> dict:
+    return {
+        "q": text,
+        "format": "text",
+        "source": "en",
+        "target": "hi"
+    }
+
+
+def get_hindi_link(link):
+    if link == '#':
+        return link
+    scheme, netloc, path, params, query, fragment = urlparse(link)
+    base_website = urlparse(IITR_BASE_WEBSITE)
+    cmsredesign_website = urlparse(CMSREDESIGN_BASE_URL)
+    if netloc in [base_website.netloc, cmsredesign_website.netloc]:
+        path = f"/{HINDI_FOLDER}{path}"
+    return urlunparse((scheme, netloc, path, params, query, fragment))
+
+
 def validate_link(url):
 
     if url == "#":
@@ -45,7 +71,19 @@ def validate_link(url):
         return url
 
 
-def json_to_xml(data: dict):
+def to_hindi(innerText: str) -> str:
+    response = requests.post(
+        HINDI_SUPPORT_API_URL,
+        data=generate_post_hindiconversion_data(innerText.strip().lower())
+    )
+    json_response = response.json()
+    err = json_response.get("error", False)
+    if not err:
+        return json_response['translatedText']
+    print(err)
+
+
+def json_to_xml(data: dict, is_hindi=False):
     """Converts JSON dict into xml_element recursively with top down parsing
 
     Args:
@@ -65,25 +103,38 @@ def json_to_xml(data: dict):
         if key in ['children', 'label', 'innerText', 'id']:
             continue
         key_value = data.get(key, None)
+
         if key == "link":
             key_value = validate_link(data.get(key, None))
+
+        if is_hindi and key == "header-url":
+            key_value = validate_link(data.get(key, None))
+            key_value = get_hindi_link(key_value)
+
         root.set(key, key_value)
 
-    root.text = data.get('innerText', None)
+    innerText = data.get('innerText', None)
+
+    if is_hindi and innerText != None:
+        root.text = to_hindi(innerText=innerText)
+    else:
+        root.text = innerText
+
     for child in data.get('children', []):
-        root.append(json_to_xml(child))
+        root.append(json_to_xml(child, is_hindi))
 
     return root
 
 
-def write_xml(data: dict, path: str):
+def write_xml(data: dict, path: str, is_hindi=False):
     """Converts data into XML and writes in file at path
 
     Args:
         data (dict): JSON data dictionary
         path (str): path to store the XMLFile
     """
-    xml_tree = json_to_xml(data)
+    xml_tree = json_to_xml(data, is_hindi)
+
     ET.indent(xml_tree, space="    ")
     with open(path, 'wb') as file:
         file.write(ET.tostring(xml_tree))

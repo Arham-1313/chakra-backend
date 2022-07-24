@@ -15,6 +15,7 @@ from chakra_auth.models import (
     ChakraUser,
 )
 from chakra_backend.settings import IITR_BASE_WEBSITE, PERSONAL_ROOT
+from filemanager.utils.folder import get_folder_from_path
 from generator.serializers.xmlpage import XMLPageSerializer
 from generator.utils.write_meta import (
     get_new_json,
@@ -23,6 +24,7 @@ from generator.utils.write_meta import (
 from generator.utils.head_component import get_head_component
 from generator.utils.write_xml import json_to_xml
 from generator.permissions.page import XMLPagePermission
+from generator.permissions.page import IsNodeMaintainer, XMLPagePermission
 from chakra_auth.constants import (
     PAGE_MAINTAINER,
     MODIFIED
@@ -33,12 +35,13 @@ from generator.models import (
 )
 from filemanager.models import (
     Folder,
+    File
 )
+from django.db.models import Q
 from filemanager.utils.file import create_file
 from generator.utils.write_xml import write_xml
 from generator.utils.parse_xml import json_from_file
 from generator.serializers import EditLogSerializer
-from filemanager.models import File
 
 
 class XMLPageViewset(viewsets.ModelViewSet):
@@ -118,7 +121,18 @@ class XMLPageViewset(viewsets.ModelViewSet):
         except Folder.DoesNotExist:
             return Response({"msg": "Parent node does not exist"}, status=status.HTTP_404_NOT_FOUND)
 
-        if(XMLPage.objects.filter(file__file_name=title, file__folder__pk=parent_node_pk).exists()):
+        # TODO: Conditional Aggregation in below query
+        if XMLPage.objects.filter(
+            (
+                Q(title=title) |
+                Q(file__file_name=f'{title}.xml') |
+                Q(draft_file__file_name=f'{title}.xml.draft')
+            ) &
+            (
+                Q(file__folder__pk=parent_node_pk) |
+                Q(draft_file__folder__pk=parent_node_pk)
+            )
+        ).exists():
             return Response({"msg": "XMLPage with Title already exists with the given name"}, status=status.HTTP_400_BAD_REQUEST)
 
         chakra_users = []
@@ -152,9 +166,13 @@ class XMLPageViewset(viewsets.ModelViewSet):
                     )
                 )
             Permission.objects.bulk_create(permission_objs)
-
-            write_xml(get_new_json(description=description, xml_page=xml_page_obj, template_id=template_id),
-                      xml_page_obj.draft_file.path)
+            json_result = get_new_json(
+                description=description, xml_page=xml_page_obj, template_id=template_id
+            )
+            write_xml(
+                json_result,
+                xml_page_obj.draft_file.path
+            )
 
         except Exception as e:
             return Response({"msg": str(e)}, status=status.HTTP_400_BAD_REQUEST)
@@ -506,3 +524,87 @@ class XMLPageViewset(viewsets.ModelViewSet):
                 "json": json_file,
                 'body_id': json_file['children'][1]['id']},
             status=status.HTTP_200_OK)
+
+    @action(methods=['post'], detail=True, name='convert_to_hindi', permission_classes=[IsNodeMaintainer])
+    def convert_hindi(self, request, pk):
+        xmlpage = None
+        try:
+            xmlpage = XMLPage.objects.get(id=int(pk))
+        except XMLPage.DoesNotExist:
+            return Response({"error": "XMLPage does not exist"}, status.HTTP_404_NOT_FOUND)
+
+        page_data, _ = json_from_file(
+            xmlpage.draft_file.path if xmlpage.draft_file else xmlpage.file.path
+        )
+
+        if not page_data:
+            return Response({"msg": "Error reading xml file"}, status=status.HTTP_400_BAD_REQUEST)
+
+        hindi_folder = get_folder_from_path(
+            xmlpage.draft_file.folder.path if xmlpage.draft_file else xmlpage.file.folder.path, True
+        )
+        try:
+            hindi_qs = XMLPage.objects.filter(
+                (
+                    Q(draft_file__folder=hindi_folder) | Q(
+                        file__folder=hindi_folder)
+                ) & Q(title=xmlpage.title)
+            )
+
+            if hindi_qs.exists():
+                xml_page_hindi_obj = hindi_qs.get()
+            else:
+                xml_page_hindi_obj = XMLPage.objects.create(
+                    title=f"{xmlpage.title}"
+                )
+            if not xml_page_hindi_obj.draft_file:
+                draft_file = create_file(
+                    parent_folder=hindi_folder,
+                    file_name=f"{xmlpage.title}.xml.draft",
+                    override=False
+                )
+                xml_page_hindi_obj.draft_file = draft_file
+                xml_page_hindi_obj.save()
+                xml_node = xmlpage.get_folder.path
+                xml_node_images = os.path.join(xml_node, "assets")
+                xml_hindi_node_images = os.path.join(
+                    hindi_folder.path, 'assets'
+                )
+                if not os.path.isdir(xml_hindi_node_images):
+                    os.makedirs(xml_hindi_node_images)
+
+                for image in os.listdir(xml_node_images):
+
+                    if not image.startswith(sha256(str(pk).encode('utf-8')).hexdigest()):
+                        continue
+
+                    source = os.path.join(
+                        xml_node_images,
+                        image
+                    )
+                    destination = os.path.join(
+                        xml_hindi_node_images,
+                        image
+                    )
+                    if os.path.isfile(source):
+                        shutil.copyfile(source, destination)
+
+            write_xml(
+                page_data,
+                xml_page_hindi_obj.draft_file.path,
+                is_hindi=True
+            )
+
+        except Exception as e:
+            return Response({"msg": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+        EditLog.objects.create(
+            user=request.user,
+            page=xmlpage,
+            action=MODIFIED
+        )
+
+        return Response(
+            "Page Converted Successfuly",
+            status=status.HTTP_200_OK
+        )
