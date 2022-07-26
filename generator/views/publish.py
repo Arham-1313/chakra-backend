@@ -12,6 +12,7 @@ from rest_framework.decorators import action
 from django_celery_results.models import TaskResult
 
 from filemanager.models import Folder
+from filemanager.utils.folder import folder_is_hindi
 from generator.permissions.page import IsNodeOrPageMaintainer, IsNodeMaintainer
 from generator.permissions.publish import FacultyProfilePermission
 from chakra_auth.constants import (
@@ -53,7 +54,7 @@ class PublishPageView(APIView):
 
         published, message = xml_page_obj.publish(republish=False)
 
-        if (published,message) == (False,"Draft doesn't exist"):
+        if (published, message) == (False, "Draft doesn't exist"):
             published, message = xml_page_obj.publish()
 
         res_status = status.HTTP_200_OK
@@ -87,10 +88,19 @@ class PublishFacultyProfileView(APIView):
         emp_id = request.data.get('employee_id', None)
         dept = request.data.get('dept', None)
 
-        try:
-            dept_folder = Folder.objects.get(
-                folder_name="XML").descendents.get(folder_name=dept)
-        except Folder.DoesNotExist:
+        folder_qs = Folder.objects.get(
+            folder_name="XML").descendents.filter(folder_name=dept)
+
+        if not folder_qs.exists():
+            return Response(status=status.HTTP_400_BAD_REQUEST, data="Incorrect dept name")
+
+        dept_folder = None
+        for folder in folder_qs:
+            if folder_is_hindi(folder):
+                continue
+            dept_folder = folder
+            break
+        if dept_folder is None:
             return Response(status=status.HTTP_400_BAD_REQUEST, data="Incorrect dept name")
 
         fac_folder = dept_folder.descendents.get(folder_name="Faculty")
@@ -98,6 +108,7 @@ class PublishFacultyProfileView(APIView):
         try:
             fac_prof_xml = XMLPage.objects.get(
                 draft_file__in=fac_folder.files.all(), draft_file__file_name__icontains=emp_id)
+
             success, msg = fac_prof_xml.publish(republish=False)
         except XMLPage.DoesNotExist:
             try:
