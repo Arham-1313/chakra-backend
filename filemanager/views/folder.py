@@ -1,6 +1,7 @@
-from asyncio.proactor_events import _ProactorBaseWritePipeTransport
 import os
 import shutil
+import tempfile
+import mimetypes
 
 from django.http import HttpResponse
 
@@ -45,7 +46,8 @@ class FolderViewSet(mixins.CreateModelMixin,
         'move': [HasFolderOwnerPermission],
         'rename': [HasFolderOwnerPermission],
         'create_node': [IsChakraAdmin],
-        'create_static': [IsChakraAdmin]
+        'create_static': [IsChakraAdmin],
+        'download': [HasFolderOwnerPermission]
     }
 
     def get_permissions(self):
@@ -298,3 +300,19 @@ class FolderViewSet(mixins.CreateModelMixin,
             return Response({"msg": "Error in creating node"}, status=status.HTTP_400_BAD_REQUEST)
 
         return Response({"msg": "Static Folder Created Succesfully"}, status=status.HTTP_201_CREATED)
+
+    @action(methods=['get'], detail=True, url_name='download', url_path='download')
+    def download(self, request, pk):
+        try:
+            folder = Folder.objects.get(pk=pk)
+        except Folder.DoesNotExist:
+            return HttpResponse("folder not found", status=status.HTTP_400_BAD_REQUEST)
+        self.check_object_permissions(request, folder)
+        dirpath = tempfile.mkdtemp()
+        filepath = os.path.join(dirpath, folder.folder_name)
+        filepath = shutil.make_archive(filepath, 'zip', folder.path)
+        path = open(filepath, 'rb')
+        mime_type, _ = mimetypes.guess_type(filepath)
+        response = HttpResponse(path, content_type=mime_type)
+        response['Content-Disposition'] = "attachment; filename=%s" % folder.folder_name + ".zip"
+        return response
