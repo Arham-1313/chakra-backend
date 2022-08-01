@@ -222,6 +222,8 @@ SENTRY_DSN = env('SENTRY_DSN', default=None)
 # Channeli Faculty Profile integration settings.
 FACULTY_PROFILE_TOKEN = env('FACULTY_PROFILE_TOKEN', default=None)
 HINDI_SUPPORT_API_URL = env('HINDI_SUPPORT_API_URL', default="http://localhost:5000/translate")
+AUTH_TOKEN_URL = env('AUTH_TOKEN_URL')
+AUTH_USER_DATA_URL = env('AUTH_USER_DATA_URL')
 
 initialize_sentry(SENTRY_DSN)
 
