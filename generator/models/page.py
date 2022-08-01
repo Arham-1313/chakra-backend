@@ -57,7 +57,7 @@ class XMLPage(models.Model):
 
     title = models.CharField(max_length=255, blank=True, null=True)
     file = models.OneToOneField(
-        File, null=True, blank=True, on_delete=models.CASCADE, related_name="xml_page")
+        File, null=True, blank=True, on_delete=models.SET_NULL, related_name="xml_page")
     draft_file = models.OneToOneField(
         File, null=True, blank=True, on_delete=models.SET_NULL, related_name="draft_xml_page")
     page = models.OneToOneField(
