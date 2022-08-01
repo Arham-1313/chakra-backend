@@ -61,7 +61,7 @@ class XMLPage(models.Model):
     draft_file = models.OneToOneField(
         File, null=True, blank=True, on_delete=models.SET_NULL, related_name="draft_xml_page")
     page = models.OneToOneField(
-        Page, on_delete=models.CASCADE, blank=True, null=True, related_name="xml_page")
+        Page, on_delete=models.SET_NULL, blank=True, null=True, related_name="xml_page")
     page_maintainers = GenericRelation(
         Permission, related_query_name='xml_pages')
 
