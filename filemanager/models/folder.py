@@ -115,7 +115,7 @@ def make_empty_folder(sender, instance, **kwargs):
 
 def update_children_paths(sender, instance, **kwargs):
     created = kwargs.get('created', True)
-    updated_fields = kwargs.get('update_fields', {})
+    updated_fields = kwargs.get('update_fields', [])
     if not created and 'folder_name' in updated_fields:
         folders = []
         folders.append(instance)

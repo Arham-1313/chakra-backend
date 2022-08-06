@@ -28,7 +28,7 @@ AUTH_USER_MODEL = 'chakra_auth.ChakraUser'
 SECRET_KEY = '***REMOVED***'
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = env('DEBUG') == 'True'
 
 AUTHENTICATION_BACKENDS = [
     'django.contrib.auth.backends.ModelBackend',
@@ -54,6 +54,7 @@ INSTALLED_APPS = [
     'corsheaders',
     'django_crontab',
     'django_celery_results',
+    "debug_toolbar",
 ]
 
 MIDDLEWARE = [
@@ -65,7 +66,8 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    'chakra_auth.middlewares.extract_cookie.ExtractCookieMiddleware'
+    'chakra_auth.middlewares.extract_cookie.ExtractCookieMiddleware',
+    "debug_toolbar.middleware.DebugToolbarMiddleware",
 ]
 
 
@@ -221,7 +223,8 @@ SENTRY_DSN = env('SENTRY_DSN', default=None)
 
 # Channeli Faculty Profile integration settings.
 FACULTY_PROFILE_TOKEN = env('FACULTY_PROFILE_TOKEN', default=None)
-HINDI_SUPPORT_API_URL = env('HINDI_SUPPORT_API_URL', default="http://localhost:5000/translate")
+HINDI_SUPPORT_API_URL = env('HINDI_SUPPORT_API_URL',
+                            default="http://localhost:5000/translate")
 AUTH_TOKEN_URL = env('AUTH_TOKEN_URL')
 AUTH_USER_DATA_URL = env('AUTH_USER_DATA_URL')
 
@@ -243,3 +246,9 @@ FILE_UPLOAD_HANDLERS = [
     'django.core.files.uploadhandler.TemporaryFileUploadHandler',
 ]
 IITR_BASE_WEBSITE = env('IITR_BASE_WEBSITE')
+
+INTERNAL_IPS = [
+    # ...
+    "127.0.0.1",
+    # ...
+]

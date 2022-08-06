@@ -7,6 +7,7 @@ from filemanager.models import File, Folder
 @admin.register(Folder)
 class FolderAdmin(admin.ModelAdmin):
     search_fields = ['folder_name']
+    autocomplete_fields = ['parent']
 
 
 @admin.register(File)

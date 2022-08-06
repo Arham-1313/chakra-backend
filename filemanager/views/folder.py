@@ -295,7 +295,7 @@ class FolderViewSet(mixins.CreateModelMixin,
 
         try:
             Folder.objects.create(folder_name=static_folder_name,
-                                  parent=html_parent_folder)
+                                  parent=html_parent_folder, is_website_uploadable=False)
         except:
             return Response({"msg": "Error in creating node"}, status=status.HTTP_400_BAD_REQUEST)
 

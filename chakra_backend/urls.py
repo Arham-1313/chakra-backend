@@ -22,7 +22,9 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('chakra_auth/', include('chakra_auth.urls')),
     path('generator/', include('generator.urls')),
-    path('filemanager/', include('filemanager.urls'))
+    path('filemanager/', include('filemanager.urls')),
+    path('__debug__/', include('debug_toolbar.urls')),
+
 ]
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL,
