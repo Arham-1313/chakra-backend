@@ -115,7 +115,7 @@ def json_to_xml(data: dict, is_hindi=False):
 
     innerText = data.get('innerText', None)
 
-    if is_hindi and innerText != None:
+    if is_hindi and innerText != None and innerText.strip().lower() != "":
         root.text = to_hindi(innerText=innerText)
     else:
         root.text = innerText
