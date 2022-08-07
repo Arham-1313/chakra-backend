@@ -9,6 +9,7 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from rest_framework import mixins
 
 from chakra_auth.models import (
     Permission,
@@ -44,7 +45,11 @@ from generator.utils.parse_xml import json_from_file
 from generator.serializers import EditLogSerializer
 
 
-class XMLPageViewset(viewsets.ModelViewSet):
+class XMLPageViewset(mixins.CreateModelMixin,
+               mixins.RetrieveModelMixin,
+               mixins.UpdateModelMixin,
+               mixins.DestroyModelMixin,
+               viewsets.GenericViewSet):
     """
     Class Viewset to deal with CRUD for XML Page
     """
@@ -58,10 +63,18 @@ class XMLPageViewset(viewsets.ModelViewSet):
         """
         Returns the JSON for XML Page
         """
+        
+        if pk is None:
+            return Response({"error": "Bad Request"}, status.HTTP_400_BAD_REQUEST)
+
         try:
             xml_page_obj = XMLPage.objects.get(pk=pk)
         except XMLPage.DoesNotExist:
             return Response({"msg": "XMLPage does not exist"}, status=status.HTTP_404_NOT_FOUND)
+        except ValueError as ve:
+            return Response({"error": f"{ve}"}, status.HTTP_404_NOT_FOUND)
+        except AttributeError as ae:
+            return Response({"error": f"{ae}"}, status.HTTP_404_NOT_FOUND)
 
         self.check_object_permissions(request, xml_page_obj)
 
@@ -399,11 +412,16 @@ class XMLPageViewset(viewsets.ModelViewSet):
 
     @action(methods=['get'], detail=True, name="get_link")
     def page_info(self, request, pk):
+
         xmlpage = None
         try:
             xmlpage = XMLPage.objects.get(id=int(pk))
         except XMLPage.DoesNotExist:
             return Response({"error": "XMLPage does not exist"}, status.HTTP_404_NOT_FOUND)
+        except ValueError as ve:
+            return Response({"error": f"{ve}"}, status.HTTP_404_NOT_FOUND)
+        except AttributeError as ae:
+            return Response({"error": f"{ae}"}, status.HTTP_404_NOT_FOUND)
 
         node_maintainer = xmlpage.get_node_maintainers_permissions.filter(
             user=request.user).exists()

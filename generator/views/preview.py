@@ -42,6 +42,10 @@ class PreviewDraftPageView(APIView):
             xml_page_obj = XMLPage.objects.get(pk=int(xml_page_pk))
         except XMLPage.DoesNotExist:
             return Response({"msg": "XMLPage does not exist"}, status=status.HTTP_404_NOT_FOUND)
+        except ValueError as ve:
+            return Response({"error": f"{ve}"}, status.HTTP_404_NOT_FOUND)
+        except AttributeError as ae:
+            return Response({"error": f"{ae}"}, status.HTTP_404_NOT_FOUND)
 
         self.check_object_permissions(request, xml_page_obj)
         html_content = ""

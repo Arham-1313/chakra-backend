@@ -39,7 +39,8 @@ class XMLPageSerializer(serializers.ModelSerializer):
         return None
 
     def get_parent_folder_id(self, obj):
-        return obj.get_folder.id
+        if obj.get_folder is not None:
+            return obj.get_folder.id
 
     class Meta:
         """
