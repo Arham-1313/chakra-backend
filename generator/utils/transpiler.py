@@ -22,11 +22,9 @@ from rest_framework import status
 
 
 def generate_html(input_path: str, output_path: str = None, write_stdout: bool = False):
-
-    from generator.models import XMLPage
+    from generator.models import XMLPage, Header
 
     # TODO: Correct the path of the header, footer parameters
-    json_data, _ = json_from_file(input_path)
 
     try:
         file = get_file_from_path(input_path)
@@ -42,6 +40,7 @@ def generate_html(input_path: str, output_path: str = None, write_stdout: bool =
         'transpiler_components_path': urllib.parse.quote_plus(TRANSPILER_COMPONENTS_PATH),
         'transpiler_path': urllib.parse.quote_plus(TRANSPILER_PATH),
         'menu': base64.b64encode(base64_json),
+        'header': Header.get_header(xml_page.id),
         'secret_token': SECRET_FLASK
     }
     res = requests.get(SERVER_URL, params=params)
