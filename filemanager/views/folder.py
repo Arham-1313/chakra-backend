@@ -17,7 +17,7 @@ from filemanager.models import Folder, network_storage
 from filemanager.permissions.folder import HasFolderMoveCopyPermission, HasFolderOwnerPermission
 from filemanager.utils.check_permission import check_permission
 from filemanager.utils.file import create_file
-from filemanager.utils.folder import create_folder
+from filemanager.utils.folder import create_folder, get_folder_from_path
 from filemanager.utils.sanitize_filename import sanitize
 from generator.utils.transpiler import get_html_folder_from_xml_folder
 from chakra_backend.settings import PERSONAL_ROOT
@@ -242,7 +242,13 @@ class FolderViewSet(mixins.CreateModelMixin,
         try:
             html_parent_folder = get_html_folder_from_xml_folder(parent_folder)
         except:
-            return Response({"msg": "Folder with given id doesn't exist"}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"msg": "HTML Folder for given id doesn't exist"}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            hindi_parent_folder = get_folder_from_path(
+                parent_folder.relative_path, True)
+        except:
+            return Response({"msg": "Hindi Folder with given id doesn't exist"}, status=status.HTTP_400_BAD_REQUEST)
 
         xml_path = os.path.join(parent_folder.path, folder_name)
         html_path = os.path.join(html_parent_folder.path, folder_name)
@@ -256,6 +262,8 @@ class FolderViewSet(mixins.CreateModelMixin,
                                   parent=parent_folder)
             Folder.objects.create(folder_name=folder_name,
                                   parent=html_parent_folder)
+            Folder.objects.create(folder_name=folder_name,
+                                  parent=hindi_parent_folder)
         except:
             return Response({"msg": "Error in creating node"}, status=status.HTTP_400_BAD_REQUEST)
 
