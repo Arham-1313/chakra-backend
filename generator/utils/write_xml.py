@@ -80,7 +80,6 @@ def to_hindi(innerText: str) -> str:
     err = json_response.get("error", False)
     if not err:
         return json_response['translatedText']
-    print(err)
 
 
 def json_to_xml(data: dict, is_hindi=False):
@@ -115,9 +114,13 @@ def json_to_xml(data: dict, is_hindi=False):
 
     innerText = data.get('innerText', None)
 
-    if is_hindi and innerText != None and innerText.strip().lower() != "":
-        root.text = to_hindi(innerText=innerText)
-    else:
+    try:
+        if is_hindi and innerText != None and innerText.strip().lower() != "":
+            root.text = to_hindi(innerText=innerText)
+        else:
+            root.text = innerText
+    except Exception as e:
+        print(e)
         root.text = innerText
 
     for child in data.get('children', []):

@@ -14,9 +14,9 @@ from filemanager.utils.folder import get_folder_from_path, folder_is_hindi
 from chakra_auth.models import Permission
 from chakra_auth.constants import NODE_MAINTAINER
 from generator.models import XMLPage, Menu
-from generator.models.menu import create_hindi_menu
 from generator.serializers.menu import MenuDetailSerializer, MenuListSerializer
 from generator.permissions import MenuPermission
+from ..tasks import create_hindi_menu
 
 
 class MenuViewSet(ModelViewSet):
@@ -65,7 +65,7 @@ class MenuViewSet(ModelViewSet):
             ).exists()
 
         if not hindi_menu_exists and not is_hindi_folder:
-            create_hindi_menu(menu_updated, hindi_folder=hindi_folder)
+            create_hindi_menu.delay(menu_updated, hindi_folder=hindi_folder)
 
         serializer.save()
         return Response(response, status=status.HTTP_200_OK)

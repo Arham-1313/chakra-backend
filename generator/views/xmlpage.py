@@ -18,6 +18,7 @@ from chakra_auth.models import (
 from chakra_backend.settings import IITR_BASE_WEBSITE, PERSONAL_ROOT
 from filemanager.utils.folder import get_folder_from_path
 from generator.serializers.xmlpage import XMLPageSerializer
+from ..tasks import write_xml_hindi
 from generator.utils.write_meta import (
     get_new_json,
     get_breadcrumb_children
@@ -46,10 +47,10 @@ from generator.serializers import EditLogSerializer
 
 
 class XMLPageViewset(mixins.CreateModelMixin,
-               mixins.RetrieveModelMixin,
-               mixins.UpdateModelMixin,
-               mixins.DestroyModelMixin,
-               viewsets.GenericViewSet):
+                     mixins.RetrieveModelMixin,
+                     mixins.UpdateModelMixin,
+                     mixins.DestroyModelMixin,
+                     viewsets.GenericViewSet):
     """
     Class Viewset to deal with CRUD for XML Page
     """
@@ -63,7 +64,7 @@ class XMLPageViewset(mixins.CreateModelMixin,
         """
         Returns the JSON for XML Page
         """
-        
+
         if pk is None:
             return Response({"error": "Bad Request"}, status.HTTP_400_BAD_REQUEST)
 
@@ -607,10 +608,9 @@ class XMLPageViewset(mixins.CreateModelMixin,
                     if os.path.isfile(source):
                         shutil.copyfile(source, destination)
 
-            write_xml(
+            write_xml_hindi.delay(
                 page_data,
                 xml_page_hindi_obj.draft_file.path,
-                is_hindi=True
             )
 
         except Exception as e:
@@ -623,6 +623,6 @@ class XMLPageViewset(mixins.CreateModelMixin,
         )
 
         return Response(
-            "Page Converted Successfuly",
+            "Page Conversion Initiated",
             status=status.HTTP_200_OK
         )

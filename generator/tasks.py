@@ -1,10 +1,12 @@
 from celery import shared_task
 from django.core.cache import cache
-from generator.models import Menu, XMLPage
+from generator.models import XMLPage
 from filemanager.models import Folder, file
 from django.db.models import Q
 from chakra_auth.models import ChakraUser
 from time import sleep
+import ast
+import json
 
 
 @shared_task
@@ -14,8 +16,27 @@ def publish_for_a_folder(folder_pk, level, all_pages=True, include_draft=False, 
                         all_pages=all_pages, include_draft=include_draft, **kwargs)
 
 
-def help_publish_folder(folder_pk, level, all_pages=True, include_draft=False, **kwargs):
+@shared_task
+def write_xml_hindi(page_data: dict, path: str):
+    from .utils.write_xml import write_xml
+    write_xml(page_data, path, is_hindi=True)
 
+
+@shared_task
+def create_hindi_menu(instance, **kwargs):
+    from generator.models import Menu
+    from generator.models.menu import build_hindi_menu
+
+    menuList = ast.literal_eval(instance.get('menu'))
+    hindi_folder = kwargs.get('hindi_folder')
+
+    qs = Menu.objects.filter(folder=hindi_folder)
+    if not qs.exists():
+        hindiMenu = json.dumps(build_hindi_menu(menuList))
+        Menu.objects.create(menu=str(hindiMenu), folder=hindi_folder)
+
+
+def help_publish_folder(folder_pk, level, all_pages=True, include_draft=False, **kwargs):
 
     folder = Folder.objects.get(id=folder_pk)
     pages_to_publish = XMLPage.objects.filter(

@@ -71,14 +71,4 @@ def build_hindi_menu(menuList: list) -> list:
     return hindiMenu
 
 
-def create_hindi_menu(instance, **kwargs):
-    menuList = ast.literal_eval(instance.get('menu'))
-    hindi_folder = kwargs.get('hindi_folder')
-
-    qs = Menu.objects.filter(folder=hindi_folder)
-    if not qs.exists():
-        hindiMenu = json.dumps(build_hindi_menu(menuList))
-        Menu.objects.create(menu=str(hindiMenu), folder=hindi_folder)
-
-
 # post_save.connect(create_hindi_menu, sender=Menu)
