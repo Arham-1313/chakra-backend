@@ -1,12 +1,14 @@
 from celery import shared_task
 from django.core.cache import cache
 from generator.models import XMLPage
-from filemanager.models import Folder, file
+from filemanager.models import Folder
 from django.db.models import Q
 from chakra_auth.models import ChakraUser
 from time import sleep
 import ast
 import json
+
+# TODO: Refactor circular imports by removing scoped imports
 
 
 @shared_task
@@ -17,9 +19,10 @@ def publish_for_a_folder(folder_pk, level, all_pages=True, include_draft=False, 
 
 
 @shared_task
-def write_xml_hindi(page_data: dict, path: str):
-    from .utils.write_xml import write_xml
+def write_xml_hindi(page_data: dict, path: str, page_pk: str):
+    from generator.utils.write_xml import write_xml
     write_xml(page_data, path, is_hindi=True)
+    cache.delete(page_pk)
 
 
 @shared_task
@@ -28,11 +31,11 @@ def create_hindi_menu(instance, **kwargs):
     from generator.models.menu import build_hindi_menu
 
     menuList = ast.literal_eval(instance.get('menu'))
-    hindi_folder = kwargs.get('hindi_folder')
-
+    hindi_folder = Folder.objects.get(id=kwargs.get('hindi_folder'))
     qs = Menu.objects.filter(folder=hindi_folder)
     if not qs.exists():
         hindiMenu = json.dumps(build_hindi_menu(menuList))
+        cache.delete(hindi_folder.id)
         Menu.objects.create(menu=str(hindiMenu), folder=hindi_folder)
 
 

@@ -17,8 +17,9 @@ from chakra_auth.models import (
 )
 from chakra_backend.settings import IITR_BASE_WEBSITE, PERSONAL_ROOT
 from filemanager.utils.folder import get_folder_from_path
+from generator.constants import CACHE_HINDI_CONVERSION_TIMEOUT
 from generator.serializers.xmlpage import XMLPageSerializer
-from ..tasks import write_xml_hindi
+from generator.tasks import write_xml_hindi
 from generator.utils.write_meta import (
     get_new_json,
     get_breadcrumb_children
@@ -40,10 +41,12 @@ from filemanager.models import (
     File
 )
 from django.db.models import Q
+from django.core.cache import cache
 from filemanager.utils.file import create_file
 from generator.utils.write_xml import write_xml
 from generator.utils.parse_xml import json_from_file
 from generator.serializers import EditLogSerializer
+from celery.result import AsyncResult
 
 
 class XMLPageViewset(mixins.CreateModelMixin,
@@ -608,10 +611,18 @@ class XMLPageViewset(mixins.CreateModelMixin,
                     if os.path.isfile(source):
                         shutil.copyfile(source, destination)
 
-            write_xml_hindi.delay(
+            if cache.get(str(pk)):
+                task = AsyncResult(cache.get(str(pk)))
+                data = task.result or task.state
+                if(data == "PENDING"):
+                    return Response({"error": "Page Conversion is already in Progress"}, status=status.HTTP_200_OK)
+
+            task = write_xml_hindi.delay(
                 page_data,
                 xml_page_hindi_obj.draft_file.path,
+                str(pk)
             )
+            cache.set(str(pk), task.id, CACHE_HINDI_CONVERSION_TIMEOUT)
 
         except Exception as e:
             return Response({"msg": str(e)}, status=status.HTTP_400_BAD_REQUEST)
@@ -621,8 +632,7 @@ class XMLPageViewset(mixins.CreateModelMixin,
             page=xmlpage,
             action=MODIFIED
         )
-
         return Response(
-            "Page Conversion Initiated",
+            {"msg": "Page Conversion Initiated"},
             status=status.HTTP_200_OK
         )

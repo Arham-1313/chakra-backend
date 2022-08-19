@@ -13,10 +13,12 @@ from filemanager.models import Folder
 from filemanager.utils.folder import get_folder_from_path, folder_is_hindi
 from chakra_auth.models import Permission
 from chakra_auth.constants import NODE_MAINTAINER
+from generator.constants import CACHE_HINDI_MENU_CREATION_TIMEOUT
 from generator.models import XMLPage, Menu
 from generator.serializers.menu import MenuDetailSerializer, MenuListSerializer
 from generator.permissions import MenuPermission
-from ..tasks import create_hindi_menu
+from generator.tasks import create_hindi_menu
+from django.core.cache import cache
 
 
 class MenuViewSet(ModelViewSet):
@@ -57,15 +59,18 @@ class MenuViewSet(ModelViewSet):
         }
 
         hindi_menu_exists = False
-
         if not is_hindi_folder:
             hindi_folder = get_folder_from_path(instance.folder.path, True)
             hindi_menu_exists = Menu.objects.filter(
                 folder=hindi_folder
             ).exists()
 
-        if not hindi_menu_exists and not is_hindi_folder:
-            create_hindi_menu.delay(menu_updated, hindi_folder=hindi_folder)
+        if not hindi_menu_exists and not is_hindi_folder and not cache.get(hindi_folder.id):
+            task = create_hindi_menu.delay(
+                **{'instance': menu_updated, 'hindi_folder': hindi_folder.id}
+            )
+            cache.set(hindi_folder.id, task.id,
+                      CACHE_HINDI_MENU_CREATION_TIMEOUT)
 
         serializer.save()
         return Response(response, status=status.HTTP_200_OK)
