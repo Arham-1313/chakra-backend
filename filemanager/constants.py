@@ -4,8 +4,9 @@ XLSX = '.xlsx'
 DOCX = '.docx'
 MP4 = '.mp4'
 MKV = '.mkv'
+ZIP = '.zip'
 
-WEBSITE_UPLOADABLE_FILES = (PDF, CSV, XLSX, DOCX, MP4, MKV)
+WEBSITE_UPLOADABLE_FILES = (PDF, CSV, XLSX, DOCX, MP4, MKV, ZIP)
 
 PDF_MIME = 'application/pdf'
 DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'

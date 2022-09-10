@@ -1,7 +1,7 @@
 import os
 
 from chakra_auth.constants import JOSH_USER
-from filemanager.constants import CSV, DOCX, DOCX_MIME, MKV, MKV_MIME, MP4, MP4_MIME, PDF, PDF_MIME, WEBSITE_UPLOADABLE_FILES, XLSX
+from filemanager.constants import CSV, DOCX, DOCX_MIME, MKV, MKV_MIME, MP4, MP4_MIME, PDF, PDF_MIME, WEBSITE_UPLOADABLE_FILES, XLSX, ZIP_MIME, ZIP
 from filemanager.models.file import File
 from filemanager.utils.check_mime_type import (
     has_mime_type,
@@ -48,6 +48,7 @@ class HasFileUploadPermission(permissions.IsAuthenticated):
         else:
             file_name = file.get('file_name')
         extension = os.path.splitext(file_name)[-1]
+        print(extension)
         if not extension in WEBSITE_UPLOADABLE_FILES:
             return False
         if extension == PDF:
@@ -62,4 +63,6 @@ class HasFileUploadPermission(permissions.IsAuthenticated):
             return has_mime_type(file, MP4_MIME)
         if extension == MKV:
             return has_mime_type(file, MKV_MIME)
+        if extension == ZIP:
+            return has_mime_type(file, ZIP_MIME)
         return False
