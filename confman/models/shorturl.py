@@ -1,15 +1,27 @@
 from django.db import models
-from confman.constants import URL_TYPES
+from confman.constants import APPROVAL_STATUS_TYPES
+from generator.models import XMLPage
+from chakra_auth.models import ChakraUser
+from confman.models import Subdomain
+from django.db.models.signals import pre_save
+from django.dispatch import receiver
 
 
 class Shorturl(models.Model):
     """
     A model storing the mapping between webpages and shortUrls
     """
-    path = models.ForeignKey(
-        to=File,
+    xml_page = models.ForeignKey(
+        to=XMLPage,
         related_name='shortUrls',
         on_delete=models.CASCADE,
+    )
+
+    requesting_person = models.ForeignKey(
+        to=ChakraUser,
+        related_name='shortUrls',
+        on_delete=models.SET_NULL,
+        null=True
     )
 
     shorturl = models.CharField(
@@ -18,7 +30,15 @@ class Shorturl(models.Model):
         null=False,
         unique=True
     )
-    url_type = models.CharField(max_length=3, choices=URL_TYPES)
+    approval_status = models.CharField(
+        max_length=3, choices=APPROVAL_STATUS_TYPES)
+    subdomains = models.ManyToManyField(Subdomain)
 
     class Meta:
         app_label = "confman"
+
+
+@receiver(pre_save, sender=Shorturl)
+def check_shorturl_requirement(sender, instance, **kwargs):
+    if instance.subdomains.count() == 0:
+        raise "shorturl should have atleast 1 subdomain, atleast on the base iitr website"

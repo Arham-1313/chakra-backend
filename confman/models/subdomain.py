@@ -9,6 +9,7 @@ class Subdomain(models.Model):
     """
     A model storing the mapping between directory paths and subdomains
     """
+    # iitr.ac.in should be the domain set primarily for the XML pk
     folder = models.ForeignKey(
         to=Folder,
         related_name='subdomains',

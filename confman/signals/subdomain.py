@@ -1,13 +1,9 @@
 import os
 from string import Template
-
-from confman.config import SUBDOMAIN_TEMPLATE, CERTIFICATE_FILE, CERTIFICATE_KEY, CERTIFICATE_CHAIN, CONFIG_DIR
+from confman.config import BASE_WEBSITE_PATH, SUBDOMAIN_TEMPLATE, CERTIFICATE_FILE, CERTIFICATE_KEY, CERTIFICATE_CHAIN, CONFIG_DIR
 
 
 def create_subdomain_configuration(sender, instance, **kwargs):
-    Folder = apps.get_model('filemanager.folder')
-    Subdomain = apps.get_model('confman.subdomain')
-
     folder = instance.folder
     shortname = instance.shortname
     config = CONFIG_DIR
@@ -27,6 +23,7 @@ def create_subdomain_configuration(sender, instance, **kwargs):
 
     path = BASE_WEBSITE_PATH + folder.relative_path
     sd = instance.shortname
+    homepage = instance.homepage.file.file_name
 
     configuration += t.substitute(
         short_name=shortname,
