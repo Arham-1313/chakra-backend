@@ -6,11 +6,12 @@ from rest_framework.decorators import action
 from rest_framework import status
 
 from chakra_auth.permissions.is_conf_admin import IsConfAdmin
-from confman.constants import APPROVED_STATUS, DECLINED_STATUS
+from confman.constants import APPROVED_STATUS, DECLINED_STATUS, JOSH_SHORT_URL
 from confman.models import Subdomain
 from confman.serializers.shorturl import ShortUrlCreateSerializer, ShortUrlRetrieveSerializer
-from filemanager.models.folder import Folder
-from generator.constants import XML_FOLDER
+from filemanager.models import Folder
+from generator.constants import JOSH_USER_FOLDER, XML_FOLDER
+from generator.models.page import XMLPage
 from generator.permissions.page import IsNodeOrPageMaintainer
 from confman.models import Shorturl
 from chakra_backend.settings import IITR_BASE_WEBSITE
@@ -39,7 +40,20 @@ class ShorturlViewSet(ModelViewSet):
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
         data = serializer.validated_data
-        self.check_object_permissions(self.request, data.get('xml_page'))
+        object_id = data.get('object_id')
+        url_type = data.get('url_type')
+        try:
+            if url_type == JOSH_SHORT_URL:
+                obj = Folder.objects.get(id=object_id)
+            else:
+                obj = XMLPage.objects.get(id=object_id)
+        except XMLPage.DoesNotExist or Folder.DoesNotExist:
+            return Response({"error": "Invalid Object Id"}, status=status.HTTP_400_BAD_REQUEST)
+
+        if url_type == JOSH_SHORT_URL and obj.parent.folder_name != JOSH_USER_FOLDER:
+            return Response({"error": "Not a valid Josh User"}, status=status.HTTP_400_BAD_REQUEST)
+
+        self.check_object_permissions(self.request, obj)
         qs_subdomains = data.get('subdomains')
         xml_folder, _ = Folder.objects.get_or_create(
             folder_name=XML_FOLDER, parent=None)

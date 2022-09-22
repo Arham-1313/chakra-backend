@@ -7,6 +7,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.contrib.contenttypes.fields import GenericRelation
 from django.contrib.contenttypes.models import ContentType
+from confman.models import Shorturl
 
 from filemanager.models import File, Folder
 from filemanager.utils.file import create_file
@@ -64,6 +65,8 @@ class XMLPage(models.Model):
         Page, on_delete=models.SET_NULL, blank=True, null=True, related_name="xml_page")
     page_maintainers = GenericRelation(
         Permission, related_query_name='xml_pages')
+
+    shorturl = GenericRelation(Shorturl, related_query_name="xml_pages")
 
     def __str__(self):
         """

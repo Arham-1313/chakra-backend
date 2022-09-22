@@ -14,6 +14,7 @@ from django.utils.translation import gettext_lazy as _
 from chakra_auth.models import Permission
 
 from chakra_backend.settings import PERSONAL_ROOT
+from confman.models import Shorturl
 from confman.signals.josh_folder_update import create_josh_config
 
 
@@ -36,6 +37,8 @@ class Folder(Model):
     is_website_uploadable = models.BooleanField(default=True)
 
     permissions = GenericRelation(Permission, related_query_name='folders')
+    josh_shorturls = GenericRelation(
+        Shorturl, related_query_name='josh_folders')
 
     class Meta:
         app_label = "filemanager"

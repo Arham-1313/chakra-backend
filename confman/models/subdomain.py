@@ -15,7 +15,7 @@ class Subdomain(models.Model):
         related_name='subdomains',
         on_delete=models.CASCADE,
     )
-
+    # unique + editable
     shortname = models.CharField(
         max_length=100,
         blank=False,
