@@ -27,7 +27,7 @@ server {
     ssl_prefer_server_ciphers on;
 
     ssl_certificate $CERTIFICATE_FILE;
-    ssl_certificate_key $CERTIFICATE_FILE;
+    ssl_certificate_key $CERTIFICATE_KEY;
 
     # Use the UTF-8 charset
     charset     utf-8;

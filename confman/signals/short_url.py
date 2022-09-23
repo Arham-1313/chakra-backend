@@ -42,6 +42,8 @@ def create_shorturl_configuration(sender, instance, **kwargs):
         Q(shorturl__isnull=True) | Q(file__isnull=True))
 
     for subdomain in subdomains:
+        if subdomain.approval_status != APPROVED_STATUS:
+            continue
         folder = subdomain.folder
         filename = f"{DEPARTMENT_SHORT_URL_DIR}/{subdomain.shortname}.conf"
         if folder.folder_name == XML_FOLDER:

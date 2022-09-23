@@ -1,17 +1,16 @@
 from django.db import models
-from filemanager.models import Folder
-from generator.models import XMLPage
 from confman.constants import APPROVAL_STATUS_TYPES
-from chakra_auth.models import ChakraUser
+# uniqueness of shortname, and homepage should not be null for dept-subdomains
 
 
 class Subdomain(models.Model):
     """
     A model storing the mapping between directory paths and subdomains
     """
+
     # iitr.ac.in should be the domain set primarily for the XML pk
     folder = models.ForeignKey(
-        to=Folder,
+        to="filemanager.Folder",
         related_name='subdomains',
         on_delete=models.CASCADE,
     )
@@ -24,7 +23,7 @@ class Subdomain(models.Model):
     )
 
     homepage = models.ForeignKey(
-        to=XMLPage,
+        to="generator.XMLPage",
         related_name='subdomains',
         on_delete=models.SET_NULL,
         null=True
@@ -34,7 +33,7 @@ class Subdomain(models.Model):
         max_length=3, choices=APPROVAL_STATUS_TYPES)
 
     requesting_person = models.ForeignKey(
-        to=ChakraUser, on_delete=models.SET_NULL, null=True, related_name='subdomains')
+        to="chakra_auth.ChakraUser", on_delete=models.SET_NULL, null=True, related_name='subdomains')
 
     @property
     def subdomain(self):

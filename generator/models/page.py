@@ -66,7 +66,8 @@ class XMLPage(models.Model):
     page_maintainers = GenericRelation(
         Permission, related_query_name='xml_pages')
 
-    shorturl = GenericRelation(Shorturl, related_query_name="xml_pages")
+    shorturl = GenericRelation(
+        Shorturl, related_query_name="shorturl_pages")
 
     def __str__(self):
         """

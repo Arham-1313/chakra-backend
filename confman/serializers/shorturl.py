@@ -7,16 +7,17 @@ from confman.constants import PENDING_STATUS
 
 
 class ShortUrlRetrieveSerializer(ModelSerializer):
-    user_name = serializers.CharField(source='requesting_person.full_name')
+    user_name = serializers.CharField(
+        source='requesting_person.full_name', read_only=True)
     user_email = serializers.EmailField(
-        source='requesting_person.email')
+        source='requesting_person.email', read_only=True)
     object_id = serializers.IntegerField()  # shouldn't it be an XMLPage
     subdomains = SubdomainRetrieveSerializer(many=True, read_only=True)
 
     class Meta:
         model = Shorturl
         fields = ['id', 'user_name', 'user_email',
-                  'shorturl', 'url_type', 'subdomains']
+                  'shorturl', 'url_type', 'subdomains', 'object_id']
 
 
 class ShortUrlCreateSerializer(ModelSerializer):
@@ -25,7 +26,6 @@ class ShortUrlCreateSerializer(ModelSerializer):
     approval_status = serializers.HiddenField(default=PENDING_STATUS)
     object_id = serializers.IntegerField()
     url_type = serializers.CharField()
-    subdomains = serializers.ManyRelatedField(Subdomain, null=True, Blank=True)
     # subdomains is a many to many field, handle this as a queryset in viewset
 
     class Meta:
