@@ -4,6 +4,9 @@ from django.db.models.signals import pre_save
 from django.dispatch import receiver
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
+from django.db.models.signals import post_save
+
+from confman.signals.short_url import create_shorturl_configuration
 
 
 class Shorturl(models.Model):
@@ -38,9 +41,4 @@ class Shorturl(models.Model):
         app_label = "confman"
 
 
-# @receiver(pre_save, sender=Shorturl)
-# def check_shorturl_requirement(sender, instance, **kwargs):
-#     if instance.subdomains.count() == 0:
-#         raise "shorturl should have atleast 1 subdomain, atleast on the base iitr website"
-
-# email to kaushik sir, at each sub domain request
+post_save.connect(create_shorturl_configuration, sender=Shorturl)

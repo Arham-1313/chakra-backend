@@ -3,15 +3,10 @@ from string import Template
 from confman.config import BASE_WEBSITE_PATH, DEPARTMENT_SUBDOMAIN_DIR, JOSH_SUBDOMAIN_DIR, JOSH_SUBDOMAIN_TEMPLATE, SUBDOMAIN_TEMPLATE, CERTIFICATE_FILE, CERTIFICATE_KEY, CERTIFICATE_CHAIN, CONFIG_DIR
 from confman.constants import APPROVED_STATUS
 from generator.constants import JOSH_USER_FOLDER
-from django.dispatch import receiver
-from django.db.models.signals import post_save, pre_delete
-from confman.models import Subdomain
 # iitr.conf already has its short urls included, so that is not considered seperately in the template
 
 
-@receiver(post_save, sender=Subdomain)
 def create_subdomain_configuration(sender, instance, created,  **kwargs):
-    print("I am triggered", created)
     if instance.approval_status is not APPROVED_STATUS:
         return
     folder = instance.folder
@@ -49,7 +44,6 @@ def create_subdomain_configuration(sender, instance, created,  **kwargs):
     f.close()
 
 
-@receiver(pre_delete, sender=Subdomain)
 def delete_subdomain_configuration(sender, instance, **kwargs):
     shortname = instance.shortname
     folder = instance.folder

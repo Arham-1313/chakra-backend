@@ -1,5 +1,8 @@
 from django.db import models
+from django.db.models.signals import post_save, pre_delete
 from confman.constants import APPROVAL_STATUS_TYPES
+from confman.signals.josh_folder_update import create_josh_config
+from confman.signals.subdomain import create_subdomain_configuration, delete_subdomain_configuration
 # uniqueness of shortname, and homepage should not be null for dept-subdomains
 
 
@@ -41,3 +44,8 @@ class Subdomain(models.Model):
 
     class Meta:
         app_label = "confman"
+
+
+post_save.connect(create_subdomain_configuration, sender=Subdomain)
+post_save.connect(create_josh_config, sender=Subdomain)
+pre_delete.connect(delete_subdomain_configuration, sender=Subdomain)

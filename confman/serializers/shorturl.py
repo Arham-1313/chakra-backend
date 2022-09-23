@@ -11,8 +11,10 @@ class ShortUrlRetrieveSerializer(ModelSerializer):
         source='requesting_person.full_name', read_only=True)
     user_email = serializers.EmailField(
         source='requesting_person.email', read_only=True)
-    object_id = serializers.IntegerField()  # shouldn't it be an XMLPage
+    object_id = serializers.IntegerField(
+        read_only=True)  # shouldn't it be an XMLPage
     subdomains = SubdomainRetrieveSerializer(many=True, read_only=True)
+    url_type = serializers.CharField(read_only=True)
 
     class Meta:
         model = Shorturl
@@ -25,7 +27,6 @@ class ShortUrlCreateSerializer(ModelSerializer):
         default=serializers.CurrentUserDefault())
     approval_status = serializers.HiddenField(default=PENDING_STATUS)
     object_id = serializers.IntegerField()
-    url_type = serializers.CharField()
     # subdomains is a many to many field, handle this as a queryset in viewset
 
     class Meta:
