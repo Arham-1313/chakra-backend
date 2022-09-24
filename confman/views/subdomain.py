@@ -64,9 +64,9 @@ class SubdomainViewset(ModelViewSet):
         # Approve request
         subdomainInstance = Subdomain.objects.get(pk=pk)
         subdomainInstance.approval_status = APPROVED_STATUS
-        subdomainInstance.prev_subdomain = None
+        subdomainInstance.prev_shortname = None
         subdomainInstance.save(
-            update_fields=['approval_status', 'prev_subdomain'])
+            update_fields=['approval_status', 'prev_shortname'])
         return Response({"status": "Request Approved"}, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['get'], permission_classes=[IsConfAdmin])
@@ -74,9 +74,9 @@ class SubdomainViewset(ModelViewSet):
         # Reject request
         subdomainInstance = Subdomain.objects.get(pk=pk)
         subdomainInstance.approval_status = DECLINED_STATUS
-        subdomainInstance.prev_subdomain = None
+        subdomainInstance.prev_shortname = None
         subdomainInstance.save(
-            update_fields=['approval_status', 'prev_subdomain'])
+            update_fields=['approval_status', 'prev_shortname'])
         return Response({"status": "Request Rejected"}, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['get'], permission_classes=[])

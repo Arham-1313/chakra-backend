@@ -19,7 +19,8 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='shorturl',
             name='content_type',
-            field=models.ForeignKey(null=True, on_delete=django.db.models.deletion.CASCADE, related_name='chakra_shorturls', to='contenttypes.contenttype'),
+            field=models.ForeignKey(null=True, on_delete=django.db.models.deletion.CASCADE,
+                                    related_name='chakra_shorturls', to='contenttypes.contenttype'),
         ),
         migrations.AddField(
             model_name='shorturl',
@@ -29,11 +30,13 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='shorturl',
             name='url_type',
-            field=models.CharField(choices=[('jsu', 'Josh Short URL'), ('fsu', 'Faculty Short URL')], max_length=3, null=True),
+            field=models.CharField(choices=[(
+                'fosu', 'Josh Short URL'), ('fsu', 'Faculty Short URL')], max_length=3, null=True),
         ),
         migrations.AlterField(
             model_name='shorturl',
             name='subdomains',
-            field=models.ManyToManyField(related_name='subdomain_shorturls', to='confman.Subdomain'),
+            field=models.ManyToManyField(
+                related_name='subdomain_shorturls', to='confman.Subdomain'),
         ),
     ]

@@ -7,7 +7,7 @@ from rest_framework.serializers import ModelSerializer
 from confman.models import Shorturl
 from confman.models import Subdomain
 from confman.serializers.subdomain import SubdomainRetrieveSerializer
-from confman.constants import APPROVED_STATUS, FACULTY_SHORT_URL, IITR_SHORTNAME, JOSH_SHORT_URL, PENDING_STATUS
+from confman.constants import APPROVED_STATUS, FACULTY_SHORT_URL, IITR_SHORTNAME, FOLDER_SHORT_URL, PENDING_STATUS
 from generator.constants import JOSH_USER_FOLDER, XML_FOLDER
 from chakra_backend.settings import IITR_BASE_WEBSITE
 
@@ -49,25 +49,22 @@ class ShortUrlCreateOrUpdateSerializer(ModelSerializer):
         url_type = data.get('url_type')
 
         try:
-            if url_type == JOSH_SHORT_URL:
+            if url_type == FOLDER_SHORT_URL:
                 obj = Folder.objects.get(id=object_id)
             else:
                 obj = XMLPage.objects.get(id=object_id)
         except (XMLPage.DoesNotExist, Folder.DoesNotExist) as _:
             raise ValidationError({"error": "Invalid Object Id"})
-        if obj.page is None:
+        if url_type == FACULTY_SHORT_URL and obj.page is None:
             raise ValidationError(
                 {"error": "Requested page not published yet"})
-
-        if url_type == JOSH_SHORT_URL and obj.parent.folder_name != JOSH_USER_FOLDER:
-            raise ValidationError({"error": "Not a valid Josh User"})
         subdomains = data.pop('subdomains')
 
         for sd in subdomains:
             if sd.approval_status != APPROVED_STATUS:
                 raise ValidationError(
                     {"error": "Requested subdomain needs to be approved by a conf-admin"})
-            if url_type == JOSH_SHORT_URL and sd.folder != obj:
+            if url_type == FOLDER_SHORT_URL and sd.folder != obj:
                 raise ValidationError(
                     {"error": f"You cannot request short url for {sd.subdomain}"})
             if url_type == FACULTY_SHORT_URL and not obj.check_ancestor_folder(sd.folder):

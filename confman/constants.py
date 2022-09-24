@@ -1,5 +1,5 @@
-URL_TYPES = [('jsu', 'Josh Short URL'), ('fsu', 'Faculty Short URL')]
-JOSH_SHORT_URL = 'jsu'
+URL_TYPES = [('fosu', 'Josh Short URL'), ('fsu', 'Faculty Short URL')]
+FOLDER_SHORT_URL = 'fosu'
 FACULTY_SHORT_URL = 'fsu'
 PENDING_STATUS = 'pen'
 APPROVED_STATUS = 'app'

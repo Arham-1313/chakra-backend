@@ -7,6 +7,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.db.models.signals import post_save, post_delete
 
 from confman.signals.short_url import create_shorturl_configuration
+from confman.signals.josh_folder_update import create_josh_config
 
 
 class Shorturl(models.Model):
@@ -18,7 +19,7 @@ class Shorturl(models.Model):
     content_type = models.ForeignKey(
         ContentType, on_delete=models.CASCADE, related_name="chakra_shorturls", null=True)
 
-    url_type = models.CharField(max_length=3, choices=URL_TYPES, null=True)
+    url_type = models.CharField(max_length=4, choices=URL_TYPES, null=True)
     requesting_person = models.ForeignKey(
         to="chakra_auth.ChakraUser",
         related_name='shortUrls',

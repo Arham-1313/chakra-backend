@@ -1,1 +1,0 @@
-AliasMatch $short_url$$ $path

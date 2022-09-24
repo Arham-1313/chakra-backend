@@ -4,7 +4,7 @@
 # include conf.d/includes/upstreams.conf;
 
 # Configuration for rate limiting and throttling
-limit_req_zone $binary_remote_addr zone=${short_name}_zone:16m rate=16r/s;
+limit_req_zone $$binary_remote_addr zone=${short_name}_zone:16m rate=16r/s;
 
 
 # Whether to add the HTTP to HTTPS redirect server
@@ -43,6 +43,4 @@ server {
     # Compression
     # Uses GNU Gzip
     include conf.d/includes/compression.conf;
-
-
 }

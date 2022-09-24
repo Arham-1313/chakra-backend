@@ -1,25 +1,34 @@
 import os
 import shutil
 from string import Template
+from django.apps import apps
 from confman.config import BASE_WEBSITE_PATH, DEPARTMENT_SHORT_URL_DIR, DEPARTMENT_SUBDOMAIN_DIR, JOSH_SUBDOMAIN_DIR, JOSH_SUBDOMAIN_TEMPLATE, SUBDOMAIN_TEMPLATE, CERTIFICATE_FILE, CERTIFICATE_KEY, CERTIFICATE_CHAIN, CONFIG_DIR
 from confman.constants import APPROVED_STATUS, PENDING_STATUS
 from generator.constants import JOSH_USER_FOLDER
 # iitr.conf already has its short urls included, so that is not considered seperately in the template
 
 
+def is_josh(folder):
+    Folder = apps.get_model('filemanager.Folder')
+    josh_folder = Folder.objects.get(parent=None, folder_name=JOSH_USER_FOLDER)
+    return (folder.parent == josh_folder)
+
+
 def delete_configuration_util(instance, is_prev=False):
     shortname = instance.shortname if not is_prev else instance.prev_shortname
     folder = instance.folder
     sddir = DEPARTMENT_SUBDOMAIN_DIR
-    is_josh = (folder.parent.folder_name == JOSH_USER_FOLDER)
-    if is_josh:
+    if is_josh(folder):
         sddir = JOSH_SUBDOMAIN_DIR
     sdconf = f"{sddir}/{shortname}.conf"
-    sd_shorturl_related_conf = f"{DEPARTMENT_SHORT_URL_DIR}/{shortname}.conf"
+
+    if not is_josh(folder):
+        sd_shorturl_related_conf = f"{DEPARTMENT_SHORT_URL_DIR}/{shortname}.conf"
+        if os.path.exists(sd_shorturl_related_conf):
+            os.remove(sd_shorturl_related_conf)
+
     if os.path.exists(sdconf):
         os.remove(sdconf)
-    if os.path.exists(sd_shorturl_related_conf):
-        os.remove(sd_shorturl_related_conf)
 
 
 def create_subdomain_configuration(sender, instance, created,  **kwargs):
@@ -29,16 +38,15 @@ def create_subdomain_configuration(sender, instance, created,  **kwargs):
     shortname = instance.shortname
     prev_shortname = instance.prev_shortname
     sddir = DEPARTMENT_SUBDOMAIN_DIR
-    is_josh = (folder.parent.folder_name == JOSH_USER_FOLDER)
-    if is_josh:
+    if is_josh(folder):
         sddir = JOSH_SUBDOMAIN_DIR
     sdconf = f"{sddir}/{shortname}.conf"
-
     if prev_shortname:
-        src = f"{DEPARTMENT_SHORT_URL_DIR}/{prev_shortname}.conf"
-        dest = f"{DEPARTMENT_SHORT_URL_DIR}/{shortname}.conf"
-        if os.path.exists(src):
-            shutil.copy(src, dest)
+        if not is_josh(folder):
+            src = f"{DEPARTMENT_SHORT_URL_DIR}/{prev_shortname}.conf"
+            dest = f"{DEPARTMENT_SHORT_URL_DIR}/{shortname}.conf"
+            if os.path.exists(src):
+                shutil.copy(src, dest)
         delete_configuration_util(instance, is_prev=True)
 
     if not os.path.exists(sddir):
@@ -46,14 +54,16 @@ def create_subdomain_configuration(sender, instance, created,  **kwargs):
     f = open(sdconf, "w")
 
     configuration = ""
-    domain_template = SUBDOMAIN_TEMPLATE if not is_josh else JOSH_SUBDOMAIN_TEMPLATE
+    domain_template = SUBDOMAIN_TEMPLATE if not is_josh(
+        folder) else JOSH_SUBDOMAIN_TEMPLATE
     # Generate configuration
     template_handle = open(domain_template, "r")
     template = template_handle.read()
     t = Template(template=template)
 
     path = BASE_WEBSITE_PATH + folder.relative_path
-    homepage = instance.homepage.page.file.file_name if not is_josh else None
+    homepage = instance.homepage.page.file.file_name if not is_josh(
+        folder) else None
     configuration += t.substitute(
         short_name=shortname,
         path=path,
