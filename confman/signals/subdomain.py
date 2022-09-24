@@ -1,4 +1,5 @@
 import os
+import shutil
 from string import Template
 from confman.config import BASE_WEBSITE_PATH, DEPARTMENT_SHORT_URL_DIR, DEPARTMENT_SUBDOMAIN_DIR, JOSH_SUBDOMAIN_DIR, JOSH_SUBDOMAIN_TEMPLATE, SUBDOMAIN_TEMPLATE, CERTIFICATE_FILE, CERTIFICATE_KEY, CERTIFICATE_CHAIN, CONFIG_DIR
 from confman.constants import APPROVED_STATUS, PENDING_STATUS
@@ -6,18 +7,39 @@ from generator.constants import JOSH_USER_FOLDER
 # iitr.conf already has its short urls included, so that is not considered seperately in the template
 
 
+def delete_configuration_util(instance, is_prev=False):
+    shortname = instance.shortname if not is_prev else instance.prev_shortname
+    folder = instance.folder
+    sddir = DEPARTMENT_SUBDOMAIN_DIR
+    is_josh = (folder.parent.folder_name == JOSH_USER_FOLDER)
+    if is_josh:
+        sddir = JOSH_SUBDOMAIN_DIR
+    sdconf = f"{sddir}/{shortname}.conf"
+    sd_shorturl_related_conf = f"{DEPARTMENT_SHORT_URL_DIR}/{shortname}.conf"
+    if os.path.exists(sdconf):
+        os.remove(sdconf)
+    if os.path.exists(sd_shorturl_related_conf):
+        os.remove(sd_shorturl_related_conf)
+
+
 def create_subdomain_configuration(sender, instance, created,  **kwargs):
     if instance.approval_status is not APPROVED_STATUS or instance.folder.parent == None:
         return
     folder = instance.folder
     shortname = instance.shortname
-    config = CONFIG_DIR
+    prev_shortname = instance.prev_shortname
     sddir = DEPARTMENT_SUBDOMAIN_DIR
     is_josh = (folder.parent.folder_name == JOSH_USER_FOLDER)
     if is_josh:
         sddir = JOSH_SUBDOMAIN_DIR
-
     sdconf = f"{sddir}/{shortname}.conf"
+
+    if prev_shortname:
+        src = f"{DEPARTMENT_SHORT_URL_DIR}/{prev_shortname}.conf"
+        dest = f"{DEPARTMENT_SHORT_URL_DIR}/{shortname}.conf"
+        if os.path.exists(src):
+            shutil.copy(src, dest)
+        delete_configuration_util(instance, is_prev=True)
 
     if not os.path.exists(sddir):
         os.makedirs(sddir)
@@ -47,14 +69,4 @@ def create_subdomain_configuration(sender, instance, created,  **kwargs):
 def delete_subdomain_configuration(sender, instance, **kwargs):
     if instance.approval_status != APPROVED_STATUS:
         return
-    shortname = instance.shortname
-    folder = instance.folder
-    sddir = DEPARTMENT_SUBDOMAIN_DIR
-    is_josh = (folder.parent.folder_name == JOSH_USER_FOLDER)
-    if is_josh:
-        sddir = JOSH_SUBDOMAIN_DIR
-    sdconf = f"{sddir}/{shortname}.conf"
-    sd_shorturl_related_conf = f"{DEPARTMENT_SHORT_URL_DIR}/{instance.shortname}.conf"
-    os.remove(sdconf)
-    if os.path.exists(sd_shorturl_related_conf):
-        os.remove(sd_shorturl_related_conf)
+    delete_configuration_util(instance)

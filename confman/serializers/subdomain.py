@@ -20,7 +20,7 @@ class SubdomainRetrieveSerializer(ModelSerializer):
     class Meta:
         model = Subdomain
         fields = ['id', 'user_name', 'user_email',
-                  'sub_domain', 'approval_status', 'folder']
+                  'sub_domain', 'approval_status', 'folder', 'prev_shortname']
         read_only_fields = ['approval_status', 'folder']
 
     def get_sub_domain(self, obj):
@@ -34,11 +34,12 @@ class SubdomainCreateOrUpdateSerializer(ModelSerializer):
     approval_status = serializers.HiddenField(default=PENDING_STATUS)
     requesting_person = serializers.HiddenField(
         default=serializers.CurrentUserDefault())
+    prev_shortname = serializers.HiddenField(default=None)
 
     class Meta:
         model = Subdomain
         fields = ['shortname',  'folder', 'homepage',
-                  'approval_status', 'requesting_person']
+                  'approval_status', 'requesting_person', 'prev_shortname']
 
     def get_sub_domain(self, obj):
         return obj.subdomain

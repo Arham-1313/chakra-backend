@@ -39,6 +39,12 @@ class Subdomain(models.Model):
     requesting_person = models.ForeignKey(
         to="chakra_auth.ChakraUser", on_delete=models.SET_NULL, null=True, related_name='subdomains')
 
+    prev_shortname = models.CharField(
+        max_length=100,
+        blank=False,
+        null=True,
+    )
+
     @property
     def subdomain(self):
         return self.shortname + ".iitr.ac.in"
