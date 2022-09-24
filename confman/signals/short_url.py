@@ -15,7 +15,7 @@ def create_configuration(pages, subdomain):
     configuration = ""
     # Generate configuration
     for page in pages:
-        path = page.file.path
+        path = page.page.file.path
         valid_sus = (page.shorturl.filter(
             approval_status=APPROVED_STATUS) & subdomain.subdomain_shorturls.all())
         for su in valid_sus:
@@ -23,18 +23,6 @@ def create_configuration(pages, subdomain):
             configuration += t.substitute(path=path, short_url=short_url)
             configuration += '\n'
     return configuration
-
-
-def get_subdomain_valid_pages(pages, parent_folder):
-    sd_pages = set()
-    for page in pages:
-        folder = page.get_folder
-        while folder != None:
-            if folder == parent_folder:
-                sd_pages.add(page)
-                break
-            folder = folder.parent
-    return sd_pages
 
 
 def create_shorturl_configuration(sender, instance, **kwargs):
@@ -59,7 +47,6 @@ def create_shorturl_configuration(sender, instance, **kwargs):
         filename = f"{DEPARTMENT_SHORT_URL_DIR}/{subdomain.shortname}.conf"
         if folder.folder_name == XML_FOLDER:
             filename = f"{config}/faculty-shorturl.conf"
-        subdomain_pages = get_subdomain_valid_pages(pages, folder)
-        configuration = create_configuration(subdomain_pages, subdomain)
+        configuration = create_configuration(pages, subdomain)
         with open(filename, "w") as f:
             f.write(configuration)

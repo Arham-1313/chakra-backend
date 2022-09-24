@@ -84,6 +84,14 @@ class XMLPage(models.Model):
         elif self.file:
             return self.file.folder
 
+    def check_ancestor_folder(self, parent_folder):
+        folder = self.get_folder
+        while folder != None:
+            if folder == parent_folder:
+                return True
+            folder = folder.parent
+        return False
+
     @property
     def get_node_maintainers_permissions(self):
         folder = self.get_folder

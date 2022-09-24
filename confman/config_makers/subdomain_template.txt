@@ -4,7 +4,7 @@
 # include conf.d/includes/upstreams.conf;
 
 # Configuration for rate limiting and throttling
-limit_req_zone $binary_remote_addr zone=${short_name}_zone:16m rate=16r/s;
+limit_req_zone $$binary_remote_addr zone=${short_name}_zone:16m rate=16r/s;
 
 
 # Whether to add the HTTP to HTTPS redirect server
@@ -26,8 +26,8 @@ server {
     ssl_ciphers ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-SHA384:ECDHE-RSA-AES256-SHA384:ECDHE-ECDSA-AES128-SHA256:ECDHE-RSA-AES128-SHA256;
     ssl_prefer_server_ciphers on;
 
-    ssl_certificate $CERTIFICATE_FILE;
-    ssl_certificate_key $CERTIFICATE_KEY;
+    ssl_certificate $certificate_file;
+    ssl_certificate_key $certificate_key;
 
     # Use the UTF-8 charset
     charset     utf-8;

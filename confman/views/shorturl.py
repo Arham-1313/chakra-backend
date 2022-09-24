@@ -1,5 +1,3 @@
-from urllib.parse import urlparse
-from django.contrib.contenttypes.models import ContentType
 from rest_framework.viewsets import ModelViewSet
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -7,15 +5,10 @@ from rest_framework.decorators import action
 from rest_framework import status
 
 from chakra_auth.permissions.is_conf_admin import IsConfAdmin
-from confman.constants import APPROVED_STATUS, DECLINED_STATUS, JOSH_SHORT_URL
-from confman.models import Subdomain
+from confman.constants import APPROVED_STATUS, DECLINED_STATUS
 from confman.serializers.shorturl import ShortUrlCreateOrUpdateSerializer, ShortUrlRetrieveSerializer
-from filemanager.models import Folder
-from generator.constants import JOSH_USER_FOLDER, XML_FOLDER
-from generator.models.page import XMLPage
 from generator.permissions.page import IsNodeOrPageMaintainer
 from confman.models import Shorturl
-from chakra_backend.settings import IITR_BASE_WEBSITE
 
 
 class ShorturlViewSet(ModelViewSet):

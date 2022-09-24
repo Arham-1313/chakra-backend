@@ -9,7 +9,7 @@ from chakra_auth.permissions import IsChakraAdmin, IsConfAdmin
 from chakra_auth.models import Permission
 from chakra_auth.constants import NODE_MAINTAINER
 from confman.models import Subdomain
-from confman.serializers import SubdomainRetrieveSerializer, SubdomainCreateSerializer
+from confman.serializers import SubdomainRetrieveSerializer, SubdomainCreateOrUpdateSerializer
 from confman.constants import APPROVED_STATUS, DECLINED_STATUS
 from filemanager.models.folder import Folder
 from filemanager.permissions.folder import HasFolderOwnerPermission
@@ -18,7 +18,7 @@ from filemanager.permissions.folder import HasFolderOwnerPermission
 class SubdomainViewset(ModelViewSet):
 
     serializer_class = SubdomainRetrieveSerializer
-    queryset = Subdomain.objects.all()
+    queryset = Subdomain.objects.all().select_related('folder')
     permission_classes_by_action = {
         'default': [IsAuthenticated],
         'list': [IsConfAdmin],
@@ -32,8 +32,8 @@ class SubdomainViewset(ModelViewSet):
             return [permission() for permission in self.permission_classes_by_action['default']]
 
     def get_serializer_class(self):
-        if self.action == 'create':
-            return SubdomainCreateSerializer
+        if self.action == 'create' or self.action == 'update':
+            return SubdomainCreateOrUpdateSerializer
         return SubdomainRetrieveSerializer
 
     def perform_create(self, serializer):
@@ -73,4 +73,5 @@ class SubdomainViewset(ModelViewSet):
             qs |= folder.subdomains
             folder = folder.parent
         qs |= folder.subdomains
+        qs.filter(approval_status=APPROVED_STATUS)
         return Response({"subdomains": SubdomainRetrieveSerializer(qs, many=True)})

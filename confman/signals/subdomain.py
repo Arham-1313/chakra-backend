@@ -1,13 +1,13 @@
 import os
 from string import Template
-from confman.config import BASE_WEBSITE_PATH, DEPARTMENT_SUBDOMAIN_DIR, JOSH_SUBDOMAIN_DIR, JOSH_SUBDOMAIN_TEMPLATE, SUBDOMAIN_TEMPLATE, CERTIFICATE_FILE, CERTIFICATE_KEY, CERTIFICATE_CHAIN, CONFIG_DIR
-from confman.constants import APPROVED_STATUS
+from confman.config import BASE_WEBSITE_PATH, DEPARTMENT_SHORT_URL_DIR, DEPARTMENT_SUBDOMAIN_DIR, JOSH_SUBDOMAIN_DIR, JOSH_SUBDOMAIN_TEMPLATE, SUBDOMAIN_TEMPLATE, CERTIFICATE_FILE, CERTIFICATE_KEY, CERTIFICATE_CHAIN, CONFIG_DIR
+from confman.constants import APPROVED_STATUS, PENDING_STATUS
 from generator.constants import JOSH_USER_FOLDER
 # iitr.conf already has its short urls included, so that is not considered seperately in the template
 
 
 def create_subdomain_configuration(sender, instance, created,  **kwargs):
-    if instance.approval_status is not APPROVED_STATUS:
+    if instance.approval_status is not APPROVED_STATUS or instance.folder.parent == None:
         return
     folder = instance.folder
     shortname = instance.shortname
@@ -19,8 +19,8 @@ def create_subdomain_configuration(sender, instance, created,  **kwargs):
 
     sdconf = f"{sddir}/{shortname}.conf"
 
-    if not os.path.exists(config):
-        os.makedirs(config)
+    if not os.path.exists(sddir):
+        os.makedirs(sddir)
     f = open(sdconf, "w")
 
     configuration = ""
@@ -45,6 +45,8 @@ def create_subdomain_configuration(sender, instance, created,  **kwargs):
 
 
 def delete_subdomain_configuration(sender, instance, **kwargs):
+    if instance.approval_status != APPROVED_STATUS:
+        return
     shortname = instance.shortname
     folder = instance.folder
     sddir = DEPARTMENT_SUBDOMAIN_DIR
@@ -52,4 +54,7 @@ def delete_subdomain_configuration(sender, instance, **kwargs):
     if is_josh:
         sddir = JOSH_SUBDOMAIN_DIR
     sdconf = f"{sddir}/{shortname}.conf"
+    sd_shorturl_related_conf = f"{DEPARTMENT_SHORT_URL_DIR}/{instance.shortname}.conf"
     os.remove(sdconf)
+    if os.path.exists(sd_shorturl_related_conf):
+        os.remove(sd_shorturl_related_conf)
