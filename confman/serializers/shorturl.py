@@ -1,9 +1,19 @@
+from urllib.parse import urlparse
+
+from django.apps import apps
+from django.core.exceptions import ValidationError
 from rest_framework import serializers
 from rest_framework.serializers import ModelSerializer
 from confman.models import Shorturl
 from confman.models import Subdomain
 from confman.serializers.subdomain import SubdomainRetrieveSerializer
-from confman.constants import PENDING_STATUS
+from confman.constants import JOSH_SHORT_URL, PENDING_STATUS
+from generator.constants import JOSH_USER_FOLDER, XML_FOLDER
+from chakra_backend.settings import IITR_BASE_WEBSITE
+
+Folder = apps.get_model('filemanager', 'Folder')
+XMLPage = apps.get_model('generator', 'XMLPage')
+Subdomain = apps.get_model('confman', 'Subdomain')
 
 
 class ShortUrlRetrieveSerializer(ModelSerializer):
@@ -11,18 +21,17 @@ class ShortUrlRetrieveSerializer(ModelSerializer):
         source='requesting_person.full_name', read_only=True)
     user_email = serializers.EmailField(
         source='requesting_person.email', read_only=True)
-    object_id = serializers.IntegerField(
-        read_only=True)  # shouldn't it be an XMLPage
-    subdomains = SubdomainRetrieveSerializer(many=True, read_only=True)
-    url_type = serializers.CharField(read_only=True)
+    object_id = serializers.IntegerField()  # shouldn't it be an XMLPage
+    url_type = serializers.CharField()
+    subdomains = SubdomainRetrieveSerializer(many=True)
 
     class Meta:
         model = Shorturl
         fields = ['id', 'user_name', 'user_email',
-                  'shorturl', 'url_type', 'subdomains', 'object_id']
+                  'shorturl', 'url_type', 'subdomains', 'object_id', 'approval_status']
 
 
-class ShortUrlCreateSerializer(ModelSerializer):
+class ShortUrlCreateOrUpdateSerializer(ModelSerializer):
     requesting_person = serializers.HiddenField(
         default=serializers.CurrentUserDefault())
     approval_status = serializers.HiddenField(default=PENDING_STATUS)
@@ -33,3 +42,29 @@ class ShortUrlCreateSerializer(ModelSerializer):
         model = Shorturl
         fields = ['shorturl',  'url_type', 'approval_status',
                   'requesting_person', 'subdomains', 'object_id']
+
+    def validate(self, attrs):
+        data = super().validate(attrs)
+        object_id = data.get('object_id')
+        url_type = data.get('url_type')
+
+        try:
+            if url_type == JOSH_SHORT_URL:
+                obj = Folder.objects.get(id=object_id)
+            else:
+                obj = XMLPage.objects.get(id=object_id)
+        except (XMLPage.DoesNotExist, Folder.DoesNotExist) as _:
+            raise ValidationError({"error": "Invalid Object Id"})
+
+        if url_type == JOSH_SHORT_URL and obj.parent.folder_name != JOSH_USER_FOLDER:
+            raise ValidationError({"error": "Not a valid Josh User"})
+        subdomains = data.pop('subdomains')
+        xml_folder = Folder.objects.get(
+            folder_name=XML_FOLDER, parent=None)
+        iitr_base_domain = Subdomain.objects.get(
+            folder=xml_folder, shortname=urlparse(IITR_BASE_WEBSITE).netloc)
+        subdomains.append(iitr_base_domain)
+        subdomains = list(set(subdomains))
+        data['subdomains'] = subdomains
+        data['content_object'] = obj
+        return data

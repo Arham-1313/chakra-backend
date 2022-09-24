@@ -1,1 +1,2 @@
 from confman.serializers.subdomain import SubdomainCreateSerializer, SubdomainRetrieveSerializer
+from confman.serializers.shorturl import ShortUrlCreateOrUpdateSerializer, ShortUrlRetrieveSerializer

@@ -9,7 +9,7 @@ from rest_framework import status
 from chakra_auth.permissions.is_conf_admin import IsConfAdmin
 from confman.constants import APPROVED_STATUS, DECLINED_STATUS, JOSH_SHORT_URL
 from confman.models import Subdomain
-from confman.serializers.shorturl import ShortUrlCreateSerializer, ShortUrlRetrieveSerializer
+from confman.serializers.shorturl import ShortUrlCreateOrUpdateSerializer, ShortUrlRetrieveSerializer
 from filemanager.models import Folder
 from generator.constants import JOSH_USER_FOLDER, XML_FOLDER
 from generator.models.page import XMLPage
@@ -34,8 +34,8 @@ class ShorturlViewSet(ModelViewSet):
             return [permission() for permission in self.permission_classes_by_action['default']]
 
     def get_serializer_class(self):
-        if self.action == 'create':
-            return ShortUrlCreateSerializer
+        if self.action == 'create' or self.action == 'update':
+            return ShortUrlCreateOrUpdateSerializer
         return ShortUrlRetrieveSerializer
 
     def create(self, request, *args, **kwargs):
@@ -46,32 +46,13 @@ class ShorturlViewSet(ModelViewSet):
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         data = serializer.validated_data
-        object_id = data.get('object_id')
-        url_type = data.get('url_type')
-
-        try:
-            if url_type == JOSH_SHORT_URL:
-                obj = Folder.objects.get(id=object_id)
-            else:
-                obj = XMLPage.objects.get(id=object_id)
-        except (XMLPage.DoesNotExist, Folder.DoesNotExist) as _:
-            return Response({"error": "Invalid Object Id"}, status=status.HTTP_400_BAD_REQUEST)
-
-        if url_type == JOSH_SHORT_URL and obj.parent.folder_name != JOSH_USER_FOLDER:
-            return Response({"error": "Not a valid Josh User"}, status=status.HTTP_400_BAD_REQUEST)
-
+        obj = data.get('content_object')
         self.check_object_permissions(self.request, obj)
 
         data = {**data}
         qs_subdomains = set(data.get('subdomains'))
-        data.pop('object_id')
         data.pop('subdomains')
-        xml_folder, _ = Folder.objects.get_or_create(
-            folder_name=XML_FOLDER, parent=None)
-        iitr_base_domain = Subdomain.objects.get(
-            folder=xml_folder, shortname=urlparse(IITR_BASE_WEBSITE).netloc)
-        qs_subdomains.add(iitr_base_domain)
-        shorturl = Shorturl.objects.create(content_object=obj, **data)
+        shorturl = Shorturl.objects.create(**data)
         shorturl.subdomains.add(*qs_subdomains)
         shorturl.save()
         headers = self.get_success_headers(serializer.data)

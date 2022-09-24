@@ -4,7 +4,7 @@ from django.db.models.signals import pre_save
 from django.dispatch import receiver
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
-from django.db.models.signals import post_save
+from django.db.models.signals import post_save, pre_delete
 
 from confman.signals.short_url import create_shorturl_configuration
 
@@ -42,3 +42,4 @@ class Shorturl(models.Model):
 
 
 post_save.connect(create_shorturl_configuration, sender=Shorturl)
+pre_delete.connect(create_shorturl_configuration, sender=Shorturl)
