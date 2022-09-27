@@ -41,32 +41,16 @@ class SubdomainViewset(ModelViewSet):
 
     def perform_update(self, serializer):
         subdomainInstance = self.get_object()
-        data = serializer.validated_data or self.request.data
-        has_approval_status = data.get('approval_status', None)
-        if has_approval_status:
-            data.pop('approval_status')
-        folder = data.get('folder', None)
-        if folder is None or folder != subdomainInstance.folder:
-            raise ValidationError({"error": "Folder for this subdomain can't be re-requested. \
-                Create a new subdomain request instead"})
-
         self.check_object_permissions(self.request, subdomainInstance.folder)
-        old_shortname = subdomainInstance.shortname
-        curr_shortname = data.get('shortname', None)
-        prev_shortname = None
-        if old_shortname != curr_shortname:
-            prev_shortname = old_shortname
-        data['prev_shortname'] = prev_shortname
-        Subdomain.objects.filter(id=subdomainInstance.id).update(**data)
+        serializer.save()
 
     @action(detail=True, methods=['get'], permission_classes=[IsConfAdmin])
     def approve(self, request, pk=None):
         # Approve request
         subdomainInstance = Subdomain.objects.get(pk=pk)
         subdomainInstance.approval_status = APPROVED_STATUS
-        subdomainInstance.prev_shortname = None
         subdomainInstance.save(
-            update_fields=['approval_status', 'prev_shortname'])
+            update_fields=['approval_status'])
         return Response({"status": "Request Approved"}, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['get'], permission_classes=[IsConfAdmin])
@@ -74,9 +58,8 @@ class SubdomainViewset(ModelViewSet):
         # Reject request
         subdomainInstance = Subdomain.objects.get(pk=pk)
         subdomainInstance.approval_status = DECLINED_STATUS
-        subdomainInstance.prev_shortname = None
         subdomainInstance.save(
-            update_fields=['approval_status', 'prev_shortname'])
+            update_fields=['approval_status'])
         return Response({"status": "Request Rejected"}, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['get'], permission_classes=[])

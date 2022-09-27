@@ -1,8 +1,9 @@
+from django.core.exceptions import ValidationError
 from rest_framework.serializers import ModelSerializer
 from rest_framework import serializers
 
 from confman.models import Subdomain
-from confman.constants import PENDING_STATUS
+from confman.constants import APPROVED_STATUS, PENDING_STATUS
 
 
 class SubdomainRetrieveSerializer(ModelSerializer):
@@ -43,3 +44,24 @@ class SubdomainCreateOrUpdateSerializer(ModelSerializer):
 
     def get_sub_domain(self, obj):
         return obj.subdomain
+
+    def validate(self, attrs):
+        data = super().validate(attrs)
+        subdomainInstance = self.instance
+        folder = data.get('folder', None)
+
+        if subdomainInstance and not (folder is None or folder == subdomainInstance.folder):
+            raise ValidationError({"error": "Folder for this subdomain can't be re-requested. \
+                Create a new subdomain request instead"})
+
+        old_shortname = subdomainInstance and subdomainInstance.shortname
+        prev_shortname = subdomainInstance and subdomainInstance.prev_shortname
+        curr_shortname = data.get('shortname', None)
+
+        if old_shortname and old_shortname == curr_shortname:
+            data['approval_status'] = subdomainInstance.approval_status
+        if curr_shortname and old_shortname != curr_shortname:
+            prev_shortname = old_shortname
+        if subdomainInstance and subdomainInstance.approval_status == APPROVED_STATUS:
+            data['prev_shortname'] = prev_shortname
+        return data

@@ -3,7 +3,7 @@ import shutil
 from string import Template
 from django.apps import apps
 from confman.config import BASE_WEBSITE_PATH, DEPARTMENT_SHORT_URL_DIR, DEPARTMENT_SUBDOMAIN_DIR, JOSH_SUBDOMAIN_DIR, JOSH_SUBDOMAIN_TEMPLATE, SUBDOMAIN_TEMPLATE, CERTIFICATE_FILE, CERTIFICATE_KEY, CERTIFICATE_CHAIN, CONFIG_DIR
-from confman.constants import APPROVED_STATUS, PENDING_STATUS
+from confman.constants import APPROVED_STATUS
 from generator.constants import JOSH_USER_FOLDER
 # iitr.conf already has its short urls included, so that is not considered seperately in the template
 
@@ -21,7 +21,6 @@ def delete_configuration_util(instance, is_prev=False):
     if is_josh(folder):
         sddir = JOSH_SUBDOMAIN_DIR
     sdconf = f"{sddir}/{shortname}.conf"
-
     if not is_josh(folder):
         sd_shorturl_related_conf = f"{DEPARTMENT_SHORT_URL_DIR}/{shortname}.conf"
         if os.path.exists(sd_shorturl_related_conf):
