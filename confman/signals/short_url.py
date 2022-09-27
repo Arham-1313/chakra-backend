@@ -1,6 +1,7 @@
 import os
 from string import Template
 from confman.constants import APPROVED_STATUS, FACULTY_SHORT_URL, PENDING_STATUS
+from confman.signals.subdomain import is_josh
 from generator.constants import XML_FOLDER
 
 from confman.config import CONFIG_DIR, DEPARTMENT_SHORT_URL_DIR, SHORTURL_TEMPLATE
@@ -44,6 +45,8 @@ def create_shorturl_configuration(sender, instance, **kwargs):
         if subdomain.approval_status != APPROVED_STATUS:
             continue
         folder = subdomain.folder
+        if is_josh(folder):
+            continue
         filename = f"{DEPARTMENT_SHORT_URL_DIR}/{subdomain.shortname}.conf"
         if folder.folder_name == XML_FOLDER:
             filename = f"{config}/faculty-shorturl.conf"

@@ -8,8 +8,7 @@ from confman.models import Shorturl
 from confman.models import Subdomain
 from confman.serializers.subdomain import SubdomainRetrieveSerializer
 from confman.constants import APPROVED_STATUS, FACULTY_SHORT_URL, IITR_SHORTNAME, FOLDER_SHORT_URL, PENDING_STATUS
-from generator.constants import JOSH_USER_FOLDER, XML_FOLDER
-from chakra_backend.settings import IITR_BASE_WEBSITE
+from generator.constants import XML_FOLDER
 
 Folder = apps.get_model('filemanager', 'Folder')
 XMLPage = apps.get_model('generator', 'XMLPage')
@@ -47,6 +46,7 @@ class ShortUrlCreateOrUpdateSerializer(ModelSerializer):
         data = super().validate(attrs)
         object_id = data.get('object_id')
         url_type = data.get('url_type')
+        shorturlInstance = self.instance
 
         try:
             if url_type == FOLDER_SHORT_URL:
@@ -70,6 +70,10 @@ class ShortUrlCreateOrUpdateSerializer(ModelSerializer):
             if url_type == FACULTY_SHORT_URL and not obj.check_ancestor_folder(sd.folder):
                 raise ValidationError(
                     {"error": f"Requested subdomain {sd.subdomain} does not contain {obj.title}"})
+        content_obj = shorturlInstance and shorturlInstance.content_object
+        if content_obj and content_obj != obj:
+            raise ValidationError(
+                {"error": f"You should create a new request instead for {obj}"})
 
         xml_folder = Folder.objects.get(
             folder_name=XML_FOLDER, parent=None)
@@ -79,4 +83,7 @@ class ShortUrlCreateOrUpdateSerializer(ModelSerializer):
         subdomains = list(set(subdomains))
         data['subdomains'] = subdomains
         data['content_object'] = obj
+        shorturl = data.get('shorturl')
+        if shorturl and shorturlInstance and shorturl == shorturlInstance.shorturl:
+            data['approval_status'] = shorturlInstance.approval_status
         return data
