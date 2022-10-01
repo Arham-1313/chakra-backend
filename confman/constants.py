@@ -1,4 +1,4 @@
-URL_TYPES = [('fosu', 'Josh Short URL'), ('fsu', 'Faculty Short URL')]
+URL_TYPES = [('fosu', 'Folder Short URL'), ('fsu', 'Faculty Short URL')]
 FOLDER_SHORT_URL = 'fosu'
 FACULTY_SHORT_URL = 'fsu'
 PENDING_STATUS = 'pen'

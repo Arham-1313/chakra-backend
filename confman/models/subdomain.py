@@ -1,5 +1,6 @@
 from django.db import models
 from django.db.models.signals import post_save, pre_delete
+from django.core.exceptions import ValidationError
 from confman.constants import APPROVAL_STATUS_TYPES
 from confman.signals.subdomain import create_subdomain_configuration, delete_subdomain_configuration
 from generator.constants import XML_FOLDER
@@ -52,14 +53,12 @@ class Subdomain(models.Model):
         app_label = "confman"
 
 
-def remove_shorturls(sender, instance, **kwargs):
+def prevent_base_domain_remove(sender, instance, **kwargs):
     from filemanager.models import Folder
-    qs = instance.subdomain_shorturls.all()
     xml_folder = Folder.objects.get(parent=None, folder_name=XML_FOLDER)
-    if instance.folder == xml_folder and qs.exists():
-        qs.delete()
-
+    if instance.folder == xml_folder:
+        raise ValidationError({"error": "Can't delete base subdomain"})
 
 post_save.connect(create_subdomain_configuration, sender=Subdomain)
-pre_delete.connect(remove_shorturls, sender=Subdomain)
+pre_delete.connect(prevent_base_domain_remove, sender=Subdomain)
 pre_delete.connect(delete_subdomain_configuration, sender=Subdomain)
