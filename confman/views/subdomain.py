@@ -11,7 +11,7 @@ from confman.serializers import SubdomainRetrieveSerializer, SubdomainCreateOrUp
 from confman.constants import APPROVED_STATUS, DECLINED_STATUS
 from filemanager.models.folder import Folder
 from filemanager.permissions.folder import HasFolderOwnerPermission
-
+from generator.models import XMLPage
 
 class SubdomainViewset(ModelViewSet):
 
@@ -62,18 +62,30 @@ class SubdomainViewset(ModelViewSet):
             update_fields=['approval_status'])
         return Response({"status": "Request Rejected"}, status=status.HTTP_200_OK)
 
-    @action(detail=True, methods=['get'], permission_classes=[])
+    @action(detail=True, methods=['get'], permission_classes=[IsAuthenticated])
     def get_folder_subdomains(self, request, pk=None):
         try:
             folder = Folder.objects.get(pk=pk)
         except Folder.DoesNotExist:
             return Response({"error": "Folder does not exist for this id"}, status=status.HTTP_404_NOT_FOUND)
-        if request.user not in folder.maintainers:
+        if not request.user.is_chakra_admin and request.user not in folder.maintainers:
             return Response({"error": "User requesting is not a maintainer"}, status=status.HTTP_400_BAD_REQUEST)
         qs = Subdomain.objects.none()
-        while folder.parent.parent is not None:
-            qs |= folder.subdomains
+        while folder.parent is not None:
+            qs |= folder.subdomains.all()
             folder = folder.parent
-        qs |= folder.subdomains
+        qs |= folder.subdomains.all()
         qs.filter(approval_status=APPROVED_STATUS)
-        return Response({"subdomains": SubdomainRetrieveSerializer(qs, many=True)})
+        return Response({"subdomains": SubdomainRetrieveSerializer(qs, many=True).data})
+
+    @action(detail=True, methods=['get'], permission_classes=[IsAuthenticated])
+    def get_page_subdomains(self, request, pk=None):
+        try:
+            xml_page = XMLPage.objects.get(pk=pk)
+        except XMLPage.DoesNotExist:
+            return Response({"error": "Page does not exist for this id"}, status=status.HTTP_404_NOT_FOUND)
+        
+        if not request.user.is_chakra_admin and request.user not in xml_page.maintainers:
+            return Response({"error": "Requesting user must be a maintainer"}, status=status.HTTP_400_BAD_REQUEST)
+        folder = xml_page.get_folder
+        return self.get_folder_subdomains(request, folder.id)

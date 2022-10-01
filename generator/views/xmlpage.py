@@ -15,6 +15,9 @@ from chakra_auth.models import (
     Permission,
     ChakraUser,
 )
+
+from confman.serializers import ShortUrlRetrieveSerializer
+
 from chakra_backend.settings import IITR_BASE_WEBSITE, PERSONAL_ROOT
 from filemanager.utils.folder import get_folder_from_path
 from generator.constants import CACHE_HINDI_CONVERSION_TIMEOUT
@@ -319,6 +322,17 @@ class XMLPageViewset(mixins.CreateModelMixin,
         self.check_object_permissions(request, xmlpage)
         serializer = EditLogSerializer(log_queryset, many=True)
         return Response(serializer.data, status.HTTP_200_OK)
+
+    @action(methods=['get'], detail=True, name="get_logs")
+    def get_shorturls(self, request, pk):
+        try:
+            xmlpage = XMLPage.objects.get(id=int(pk))
+        except XMLPage.DoesNotExist:
+            return Response({"error": "Invalid XMLPage id"}, status=status.HTTP_404_NOT_FOUND)
+        self.check_object_permissions(request, xmlpage)
+        shorturls = xmlpage.shorturl.all()
+        serializer = ShortUrlRetrieveSerializer(shorturls, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
 
     @action(methods=['get'], detail=True, name="get_page_maintainers")
     def get_page_maintainers(self, request, pk):
