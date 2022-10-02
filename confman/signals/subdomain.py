@@ -61,8 +61,11 @@ def create_subdomain_configuration(sender, instance, created,  **kwargs):
     t = Template(template=template)
 
     path = BASE_WEBSITE_PATH + folder.relative_path
-    homepage = instance.homepage.page.file.file_name if not is_josh(
-        folder) else None
+    try:
+        homepage = instance.homepage.page.file.file_name if not is_josh(folder) else None
+    except:
+        homepage = 'index.html'
+
     configuration += t.substitute(
         short_name=shortname,
         path=path,
