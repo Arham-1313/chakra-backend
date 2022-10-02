@@ -38,6 +38,10 @@ class Shorturl(models.Model):
     subdomains = models.ManyToManyField(
         to="confman.Subdomain", related_name="subdomain_shorturls")
 
+    @property
+    def url(self):
+        return f"https://iitr.ac.in/{self.shorturl}"
+
     class Meta:
         app_label = "confman"
 

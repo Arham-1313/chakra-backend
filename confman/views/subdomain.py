@@ -1,4 +1,5 @@
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
@@ -12,6 +13,7 @@ from confman.constants import APPROVED_STATUS, DECLINED_STATUS
 from filemanager.models.folder import Folder
 from filemanager.permissions.folder import HasFolderOwnerPermission
 from generator.models import XMLPage
+from generator.serializers import XMLPageSerializer
 
 class SubdomainViewset(ModelViewSet):
 
@@ -89,3 +91,13 @@ class SubdomainViewset(ModelViewSet):
             return Response({"error": "Requesting user must be a maintainer"}, status=status.HTTP_400_BAD_REQUEST)
         folder = xml_page.get_folder
         return self.get_folder_subdomains(request, folder.id)
+
+    @action(detail=True, methods=['get'], permission_classes=[HasFolderOwnerPermission])
+    def get_homepages(self, request, pk=None):
+        try:
+            folder = Folder.objects.get(pk=str(pk))
+        except Folder.DoesNotExist:
+            return Response({"error": "Folder does not exist for this id"}, status=status.HTTP_404_NOT_FOUND)
+        files = folder.files.filter(Q(xml_page__isnull=False))
+        xml_pages = XMLPage.objects.filter(file__in=files)
+        return Response({"pages": XMLPageSerializer(xml_pages, many=True).data}, status=status.HTTP_200_OK)

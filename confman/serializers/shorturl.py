@@ -23,12 +23,15 @@ class ShortUrlRetrieveSerializer(ModelSerializer):
     object_id = serializers.IntegerField()  # shouldn't it be an XMLPage
     url_type = serializers.CharField()
     subdomains = SubdomainRetrieveSerializer(many=True)
+    url = serializers.SerializerMethodField()
 
     class Meta:
         model = Shorturl
         fields = ['id', 'user_name', 'user_email',
-                  'shorturl', 'url_type', 'subdomains', 'object_id', 'approval_status']
+                  'shorturl', 'url_type', 'subdomains', 'object_id', 'approval_status', 'url']
 
+    def get_url(self, obj):
+        return obj.url
 
 class ShortUrlCreateOrUpdateSerializer(ModelSerializer):
     requesting_person = serializers.HiddenField(
