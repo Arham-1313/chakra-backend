@@ -64,6 +64,16 @@ class SubdomainViewset(ModelViewSet):
             update_fields=['approval_status'])
         return Response({"status": "Request Rejected"}, status=status.HTTP_200_OK)
 
+    def fetch_folder_subdomains(self, folder):
+        qs = Subdomain.objects.none()
+        while folder.parent is not None:
+            qs |= folder.subdomains.all()
+            folder = folder.parent
+        qs |= folder.subdomains.all()
+        qs = qs.distinct()
+        qs = qs.filter(approval_status=APPROVED_STATUS)
+        return qs
+
     @action(detail=True, methods=['get'], permission_classes=[IsAuthenticated])
     def get_folder_subdomains(self, request, pk=None):
         try:
@@ -72,13 +82,7 @@ class SubdomainViewset(ModelViewSet):
             return Response({"error": "Folder does not exist for this id"}, status=status.HTTP_404_NOT_FOUND)
         if not request.user.is_chakra_admin and request.user not in folder.maintainers:
             return Response({"error": "User requesting is not a maintainer"}, status=status.HTTP_400_BAD_REQUEST)
-        qs = Subdomain.objects.none()
-        while folder.parent is not None:
-            qs |= folder.subdomains.all()
-            folder = folder.parent
-        qs |= folder.subdomains.all()
-        qs.filter(approval_status=APPROVED_STATUS)
-        return Response({"subdomains": SubdomainRetrieveSerializer(qs, many=True).data})
+        return Response({"subdomains": SubdomainRetrieveSerializer(self.fetch_folder_subdomains(folder), many=True).data})
 
     @action(detail=True, methods=['get'], permission_classes=[IsAuthenticated])
     def get_page_subdomains(self, request, pk=None):
@@ -90,7 +94,7 @@ class SubdomainViewset(ModelViewSet):
         if not request.user.is_chakra_admin and request.user not in xml_page.maintainers:
             return Response({"error": "Requesting user must be a maintainer"}, status=status.HTTP_400_BAD_REQUEST)
         folder = xml_page.get_folder
-        return self.get_folder_subdomains(request, folder.id)
+        return Response({"subdomains": SubdomainRetrieveSerializer(self.fetch_folder_subdomains(folder), many=True).data})
 
     @action(detail=True, methods=['get'], permission_classes=[HasFolderOwnerPermission])
     def get_homepages(self, request, pk=None):
