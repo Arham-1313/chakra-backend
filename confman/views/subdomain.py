@@ -75,9 +75,6 @@ class SubdomainViewset(ModelViewSet):
         qs |= folder.subdomains.all()
         qs = qs.distinct()
         qs = qs.filter(approval_status=APPROVED_STATUS)
-        xml_folder = Folder.objects.get(
-            folder_name=XML_FOLDER, parent=None)
-        qs = qs.exclude(folder=xml_folder, shortname=IITR_SHORTNAME)
         return qs
 
     @action(detail=True, methods=['get'], permission_classes=[IsAuthenticated])
