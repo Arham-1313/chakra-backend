@@ -17,14 +17,17 @@ class ShorturlViewSet(ModelViewSet):
     permission_classes_by_action = {
         'default': [IsAuthenticated],
         'list': [IsConfAdmin],
-        'create': [IsNodeOrPageMaintainer]
+        'retrieve': [IsConfAdmin],
+        'create': [IsNodeOrPageMaintainer],
+        'update': [IsNodeOrPageMaintainer]
     }
 
     def get_permissions(self):
         try:
             return [permission() for permission in self.permission_classes_by_action[self.action]]
         except KeyError as e:
-            return [permission() for permission in self.permission_classes_by_action['default']]
+            permission_classes = self.permission_classes or self.permission_classes_by_action['default']
+            return [permission() for permission in permission_classes]
 
     def get_serializer_class(self):
         if self.action == 'create' or self.action == 'update':

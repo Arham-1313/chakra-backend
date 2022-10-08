@@ -1,4 +1,3 @@
-from django.core.exceptions import ValidationError
 from django.db.models import Q
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -9,9 +8,10 @@ from rest_framework.viewsets import ModelViewSet
 from chakra_auth.permissions import IsConfAdmin
 from confman.models import Subdomain
 from confman.serializers import SubdomainRetrieveSerializer, SubdomainCreateOrUpdateSerializer
-from confman.constants import APPROVED_STATUS, DECLINED_STATUS
+from confman.constants import APPROVED_STATUS, DECLINED_STATUS, IITR_SHORTNAME
 from filemanager.models.folder import Folder
 from filemanager.permissions.folder import HasFolderOwnerPermission
+from generator.constants import XML_FOLDER
 from generator.models import XMLPage
 from generator.serializers import XMLPageSerializer
 
@@ -22,7 +22,9 @@ class SubdomainViewset(ModelViewSet):
     permission_classes_by_action = {
         'default': [IsAuthenticated],
         'list': [IsConfAdmin],
-        'create': [HasFolderOwnerPermission]
+        'retreive': [IsConfAdmin],
+        'create': [HasFolderOwnerPermission],
+        'update': [HasFolderOwnerPermission]
     }
 
     def get_permissions(self):
@@ -73,6 +75,9 @@ class SubdomainViewset(ModelViewSet):
         qs |= folder.subdomains.all()
         qs = qs.distinct()
         qs = qs.filter(approval_status=APPROVED_STATUS)
+        xml_folder = Folder.objects.get(
+            folder_name=XML_FOLDER, parent=None)
+        qs = qs.exclude(folder=xml_folder, shortname=IITR_SHORTNAME)
         return qs
 
     @action(detail=True, methods=['get'], permission_classes=[IsAuthenticated])

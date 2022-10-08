@@ -49,6 +49,9 @@ class Subdomain(models.Model):
     def subdomain(self):
         return self.shortname + ".iitr.ac.in"
 
+    def __str__(self):
+        return f"id:{self.id}, shortname: {self.shortname}, status: {self.approval_status}"
+
     class Meta:
         app_label = "confman"
 
