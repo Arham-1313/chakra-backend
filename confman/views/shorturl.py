@@ -65,10 +65,17 @@ class ShorturlViewSet(ModelViewSet):
 
         if shorturl == None or shorturl == shorturl_obj.shorturl:
             return super().partial_update(request, *args, **kwargs)
+        prev_approval_status = shorturl_obj.approval_status
+        try:
+            shorturl_obj.approval_status = PENDING_STATUS
+            shorturl_obj.save()
+            response = super().partial_update(request, *args, **kwargs)
+            return response
 
-        shorturl_obj.approval_status = PENDING_STATUS
-        shorturl_obj.save()
-        return super().partial_update(request, *args, **kwargs)
+        except ValidationError as e:
+            shorturl_obj.approval_status = prev_approval_status
+            shorturl_obj.save()
+            raise e
 
     @action(detail=True, methods=['get'], permission_classes=[IsConfAdmin])
     def approve(self, request, pk=None):
