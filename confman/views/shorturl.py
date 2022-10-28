@@ -5,11 +5,11 @@ from rest_framework.decorators import action
 from rest_framework import status
 
 from chakra_auth.permissions.is_conf_admin import IsConfAdmin
-from confman.constants import APPROVED_STATUS, DECLINED_STATUS
+from confman.constants import APPROVED_STATUS, DECLINED_STATUS, PENDING_STATUS
 from confman.serializers.shorturl import ShortUrlCreateOrUpdateSerializer, ShortUrlRetrieveSerializer
 from generator.permissions.page import IsNodeOrPageMaintainer
 from confman.models import Shorturl
-
+from django.core.exceptions import ValidationError
 
 class ShorturlViewSet(ModelViewSet):
     queryset = Shorturl.objects.all()
@@ -55,6 +55,20 @@ class ShorturlViewSet(ModelViewSet):
         return Response(
             serializer.data, status=status.HTTP_201_CREATED, headers=headers
         )
+    
+    def partial_update(self, request, *args, **kwargs):
+        try:
+            shorturl_obj = Shorturl.objects.get(pk=kwargs['pk'])
+        except Shorturl.DoesNotExist:
+            raise ValidationError('Invalid primary key for Shorturl')   
+        shorturl = request.data.get('shorturl', None)
+
+        if shorturl == None or shorturl == shorturl_obj.shorturl:
+            return super().partial_update(request, *args, **kwargs)
+
+        shorturl_obj.approval_status = PENDING_STATUS
+        shorturl_obj.save()
+        return super().partial_update(request, *args, **kwargs)
 
     @action(detail=True, methods=['get'], permission_classes=[IsConfAdmin])
     def approve(self, request, pk=None):
