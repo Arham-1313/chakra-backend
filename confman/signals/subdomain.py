@@ -60,7 +60,10 @@ def create_subdomain_configuration(sender, instance, created,  **kwargs):
     template = template_handle.read()
     t = Template(template=template)
 
-    path = BASE_WEBSITE_PATH + folder.relative_path
+    path = folder.relative_path
+    pathArr = path.split("/")
+    path = BASE_WEBSITE_PATH + "/".join(pathArr[1:])
+
     try:
         homepage = instance.homepage.page.file.file_name if not is_josh(
             folder) else None
