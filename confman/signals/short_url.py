@@ -49,7 +49,7 @@ def create_shorturl_configuration(sender, instance, **kwargs):
             continue
         filename = f"{DEPARTMENT_SHORT_URL_DIR}/{subdomain.shortname}.conf"
         if folder.folder_name == XML_FOLDER:
-            filename = f"{config}/faculty-shorturl.conf"
+            filename = f"{config}/iitr.conf"
         configuration = create_configuration(pages, subdomain)
         with open(filename, "w") as f:
             f.write(configuration)
