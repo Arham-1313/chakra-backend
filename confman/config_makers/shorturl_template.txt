@@ -1,1 +1,5 @@
-AliasMatch $short_url $path
+location /$short_url {
+    default_type "text/html";
+    alias '$path'
+    add_header Cache-Control "public, max-age=3600, immutable";
+}
