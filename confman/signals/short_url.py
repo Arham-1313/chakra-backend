@@ -4,7 +4,7 @@ from confman.constants import APPROVED_STATUS, FACULTY_SHORT_URL, PENDING_STATUS
 from confman.signals.subdomain import is_josh
 from generator.constants import XML_FOLDER
 
-from confman.config import CONFIG_DIR, DEPARTMENT_SHORT_URL_DIR, SHORTURL_TEMPLATE
+from confman.config import CONFIG_DIR, SHORT_URL_DIR, SHORTURL_TEMPLATE
 from django.db.models import Q
 from django.apps import apps
 
@@ -31,11 +31,10 @@ def create_shorturl_configuration(sender, instance, **kwargs):
     Subdomain = apps.get_model('confman', 'Subdomain')
     if instance.url_type != FACULTY_SHORT_URL or instance.approval_status != APPROVED_STATUS:
         return
-    config = CONFIG_DIR
-    if not os.path.exists(config):
-        os.makedirs(config)
-    if not os.path.exists(DEPARTMENT_SHORT_URL_DIR):
-        os.makedirs(DEPARTMENT_SHORT_URL_DIR)
+    if not os.path.exists(CONFIG_DIR):
+        os.makedirs(CONFIG_DIR)
+    if not os.path.exists(SHORT_URL_DIR):
+        os.makedirs(SHORT_URL_DIR)
 
     subdomains = Subdomain.objects.all()
     configuration = ""
@@ -47,9 +46,9 @@ def create_shorturl_configuration(sender, instance, **kwargs):
         folder = subdomain.folder
         if is_josh(folder):
             continue
-        filename = f"{DEPARTMENT_SHORT_URL_DIR}/{subdomain.shortname}.conf"
+        filename = f"{SHORT_URL_DIR}/{subdomain.shortname}.conf"
         if folder.folder_name == XML_FOLDER:
-            filename = f"{config}/iitr.conf"
+            filename = f"{SHORT_URL_DIR}/iitr.conf"
         configuration = create_configuration(pages, subdomain)
         with open(filename, "w") as f:
             f.write(configuration)

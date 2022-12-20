@@ -1,7 +1,7 @@
 import os
 from string import Template
 
-from confman.config import CONFIG_DIR, JOSHURL_TEMPLATE
+from confman.config import SHORT_URL_DIR, JOSHURL_TEMPLATE
 from confman.constants import APPROVED_STATUS
 from generator.constants import JOSH_USER_FOLDER
 from django.dispatch import receiver
@@ -13,10 +13,9 @@ def create_josh_config(sender, instance, **kwargs):
     Folder = apps.get_model('filemanager.folder')
     josh_folder = Folder.objects.get(parent=None, folder_name=JOSH_USER_FOLDER)
 
-    config = CONFIG_DIR
-    short_url_conf = f"{config}/josh-route.conf"
-    if not os.path.exists(config):
-        os.makedirs(config)
+    short_url_conf = f"{SHORT_URL_DIR}/josh-route.conf"
+    if not os.path.exists(SHORT_URL_DIR):
+        os.makedirs(SHORT_URL_DIR)
 
     f = open(short_url_conf, "w")
 
