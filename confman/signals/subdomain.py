@@ -2,7 +2,7 @@ import os
 import shutil
 from string import Template
 from django.apps import apps
-from confman.config import BASE_WEBSITE_PATH, SHORT_URL_DIR, SUBDOMAIN_DIR, JOSH_SUBDOMAIN_DIR, JOSH_SUBDOMAIN_TEMPLATE, SUBDOMAIN_TEMPLATE, CERTIFICATE_FILE, CERTIFICATE_KEY, CERTIFICATE_CHAIN, CONFIG_DIR
+from confman.config import BASE_WEBSITE_PATH, JOSH_BASE_WEBSITE_PATH, SHORT_URL_DIR, SUBDOMAIN_DIR, JOSH_SUBDOMAIN_DIR, JOSH_SUBDOMAIN_TEMPLATE, SUBDOMAIN_TEMPLATE, CERTIFICATE_FILE, CERTIFICATE_KEY, CERTIFICATE_CHAIN, CONFIG_DIR
 from confman.constants import APPROVED_STATUS
 from generator.constants import JOSH_USER_FOLDER
 # iitr.conf already has its short urls included, so that is not considered seperately in the template
@@ -62,7 +62,12 @@ def create_subdomain_configuration(sender, instance, created,  **kwargs):
 
     path = folder.relative_path
     pathArr = path.split("/")
-    path = BASE_WEBSITE_PATH + "/".join(pathArr[1:])
+    base_path = BASE_WEBSITE_PATH
+
+    if is_josh(folder):
+        base_path = JOSH_BASE_WEBSITE_PATH
+
+    path = base_path + "/".join(pathArr[1:])
 
     try:
         homepage = instance.homepage.page.file.file_name if not is_josh(
