@@ -12,7 +12,8 @@ from django.apps import apps
 def create_josh_config(sender, instance, **kwargs):
     Folder = apps.get_model('filemanager.folder')
     josh_folder = Folder.objects.get(parent=None, folder_name=JOSH_USER_FOLDER)
-
+    if instance and instance.parent != josh_folder:
+        return
     short_url_conf = f"{SHORT_URL_DIR}/josh-route.conf"
     if not os.path.exists(SHORT_URL_DIR):
         os.makedirs(SHORT_URL_DIR)

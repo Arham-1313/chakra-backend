@@ -1,7 +1,7 @@
 import os
 import shutil
 
-from django.db.models.signals import pre_delete, post_save
+from django.db.models.signals import pre_delete, post_save, post_delete
 from django.db import models
 from django.core.files.storage import FileSystemStorage
 from django.conf import settings
@@ -139,3 +139,4 @@ pre_delete.connect(remove_folder, sender=Folder)
 post_save.connect(make_empty_folder, sender=Folder)
 post_save.connect(update_children_paths, sender=Folder)
 post_save.connect(create_josh_config, sender=Folder)
+post_delete.connect(create_josh_config, sender=Folder)

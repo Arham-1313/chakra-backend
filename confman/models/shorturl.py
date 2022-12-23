@@ -6,7 +6,7 @@ from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
 from django.db.models.signals import post_save, post_delete
 
-from confman.signals.short_url import create_shorturl_configuration
+from confman.signals.short_url import schedule_shorturlconf_create
 from confman.signals.josh_folder_update import create_josh_config
 
 
@@ -40,7 +40,7 @@ class Shorturl(models.Model):
 
     def __str__(self):
         return f"id:{self.id}, shorturl: {self.shorturl}, status: {self.approval_status}"
-    
+
     @property
     def url(self):
         return f"https://iitr.ac.in/{self.shorturl}"
@@ -49,5 +49,5 @@ class Shorturl(models.Model):
         app_label = "confman"
 
 
-post_save.connect(create_shorturl_configuration, sender=Shorturl)
-post_delete.connect(create_shorturl_configuration, sender=Shorturl)
+post_save.connect(schedule_shorturlconf_create, sender=Shorturl)
+post_delete.connect(schedule_shorturlconf_create, sender=Shorturl)

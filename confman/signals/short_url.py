@@ -3,6 +3,8 @@ from string import Template
 from confman.constants import APPROVED_STATUS, FACULTY_SHORT_URL, PENDING_STATUS
 from confman.signals.subdomain import is_josh
 from generator.constants import XML_FOLDER
+from celery import shared_task
+from celery.result import AsyncResult
 
 from confman.config import CONFIG_DIR, SHORT_URL_DIR, SHORTURL_TEMPLATE, BASE_WEBSITE_PATH
 from django.db.models import Q
@@ -29,16 +31,20 @@ def create_configuration(pages, subdomain):
     return configuration
 
 
-def create_shorturl_configuration(sender, instance, **kwargs):
-    from generator.models import XMLPage
-    Subdomain = apps.get_model('confman', 'Subdomain')
+def schedule_shorturlconf_create(sender, instance, **kwargs):
     if instance.url_type != FACULTY_SHORT_URL or instance.approval_status != APPROVED_STATUS:
         return
     if not os.path.exists(CONFIG_DIR):
         os.makedirs(CONFIG_DIR)
     if not os.path.exists(SHORT_URL_DIR):
         os.makedirs(SHORT_URL_DIR)
+    task = create_shorturl_configuration.delay()
 
+
+@shared_task
+def create_shorturl_configuration():
+    from generator.models import XMLPage
+    Subdomain = apps.get_model('confman', 'Subdomain')
     subdomains = Subdomain.objects.all()
     configuration = ""
     pages = XMLPage.objects.exclude(
