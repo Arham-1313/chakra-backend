@@ -4,6 +4,7 @@ from django.apps import apps
 from django.core.exceptions import ValidationError
 from rest_framework import serializers
 from rest_framework.serializers import ModelSerializer
+from chakra_backend.settings import IITR_BASE_WEBSITE
 from confman.models import Shorturl
 from confman.models import Subdomain
 from confman.serializers.subdomain import SubdomainRetrieveSerializer
@@ -24,14 +25,31 @@ class ShortUrlRetrieveSerializer(ModelSerializer):
     url_type = serializers.CharField()
     subdomains = SubdomainRetrieveSerializer(many=True)
     url = serializers.SerializerMethodField()
+    site_link = serializers.SerializerMethodField()
 
     class Meta:
         model = Shorturl
         fields = ['id', 'user_name', 'user_email',
-                  'shorturl', 'url_type', 'subdomains', 'object_id', 'approval_status', 'url']
+                  'shorturl', 'url_type', 'subdomains', 'object_id', 'approval_status', 'url', 'site_link']
 
     def get_url(self, obj):
         return obj.url
+
+    def get_site_link(self, obj):
+        #TODO: Update for folder shorturl requests
+        if(obj.url_type == FACULTY_SHORT_URL):
+            try:
+                xml_page = XMLPage.objects.get(id=obj.object_id)
+            except (XMLPage.DoesNotExist, Folder.DoesNotExist) as _:
+                raise ValidationError({"error": "Invalid Object Id"})
+
+            if(xml_page.file):
+                path = xml_page.page.file.relative_path
+                pathArr = path.split("/")[1:] 
+                path = "/".join(pathArr)
+                return f"{IITR_BASE_WEBSITE}/{path}"
+
+        return ''
 
 class ShortUrlCreateOrUpdateSerializer(ModelSerializer):
     requesting_person = serializers.HiddenField(
