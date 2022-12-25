@@ -23,15 +23,15 @@ Request Subdomain Template
 '''
 
 # Email Template for Shorturl Request, Rejection and Approval Request
-SHORTURL_APPROVAL_SUBJECT = 'Approve Subdomain'
+SHORTURL_APPROVAL_SUBJECT = 'Approve Shorturl'
 SHORTURL_APPROVAL_TEMPLATE = '''
-Approve Subdomain Template
+Approve Shorturl Template
 '''
-SHORTURL_REJECT_SUBJECT = 'Reject Subdomain'
+SHORTURL_REJECT_SUBJECT = 'Reject Shorturl'
 SHORTURL_REJECT_TEMPLATE = '''
-Reject Subdomain Template
+Reject Shorturl Template
 '''
-SHORTURL_REQUEST_SUBJECT = 'Request Subdomain'
+SHORTURL_REQUEST_SUBJECT = 'Request Shorturl'
 SHORTURL_REQUEST_TEMPLATE = '''
-Request Subdomain Template
+Request Shorturl Template
 '''

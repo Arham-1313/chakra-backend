@@ -40,7 +40,7 @@ class SubdomainViewset(ModelViewSet):
         if self.request.user.is_authenticated:
             self.recipients = recipients.filter(~Q(id=self.request.user.id))
 
-        return self.recipients
+        return self.recipients.values_list('email', flat=True).distinct()
 
     def get_permissions(self):
         try:
@@ -59,17 +59,17 @@ class SubdomainViewset(ModelViewSet):
         data = serializer.validated_data
         self.check_object_permissions(self.request, data.get('folder'))
         serializer.save()
-        recipients = self.get_recipients()
-        _send_mail(subject=SUBDOMAIN_REQUEST_SUBJECT,
-                   template=SUBDOMAIN_REQUEST_TEMPLATE, recipients_queryset=recipients)
+        recipients = list(self.get_recipients())
+        _send_mail.delay(subject=SUBDOMAIN_REQUEST_SUBJECT,
+                         template=SUBDOMAIN_REQUEST_TEMPLATE, recipients=recipients)
 
     def perform_update(self, serializer):
         subdomainInstance = self.get_object()
         self.check_object_permissions(self.request, subdomainInstance.folder)
         serializer.save()
-        recipients = self.get_recipients()
-        _send_mail(subject=SUBDOMAIN_REQUEST_SUBJECT,
-                   template=SUBDOMAIN_REQUEST_TEMPLATE, recipients_queryset=recipients)
+        recipients = list(self.get_recipients())
+        _send_mail.delay(subject=SUBDOMAIN_REQUEST_SUBJECT,
+                         template=SUBDOMAIN_REQUEST_TEMPLATE, recipients=recipients)
 
     @action(detail=True, methods=['get'], permission_classes=[IsConfAdmin])
     def approve(self, request, pk=None):
@@ -78,12 +78,12 @@ class SubdomainViewset(ModelViewSet):
         subdomainInstance.approval_status = APPROVED_STATUS
         subdomainInstance.save(
             update_fields=['approval_status'])
-        recipients = self.get_recipients()
-        recipients |= ChakraUser.objects.filter(
+        self.recipients |= ChakraUser.objects.filter(
             id=subdomainInstance.requesting_person.id)
+        recipients = list(self.get_recipients())
 
-        _send_mail(subject=SUDBOMAIN_APPROVAL_SUBJECT,
-                   template=SUBDOMAIN_APPROVAL_TEMPLATE, recipients_queryset=recipients)
+        _send_mail.delay(subject=SUDBOMAIN_APPROVAL_SUBJECT,
+                         template=SUBDOMAIN_APPROVAL_TEMPLATE, recipients=recipients)
         return Response({"status": "Request Approved"}, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['get'], permission_classes=[IsConfAdmin])
@@ -94,12 +94,12 @@ class SubdomainViewset(ModelViewSet):
         subdomainInstance.save(
             update_fields=['approval_status'])
 
-        recipients = self.get_recipients()
-        recipients |= ChakraUser.objects.filter(
+        self.recipients |= ChakraUser.objects.filter(
             id=subdomainInstance.requesting_person.id)
+        recipients = list(self.get_recipients())
 
-        _send_mail(subject=SUBDOMAIN_REJECTION_SUBJECT,
-                   template=SUBDOMAIN_REJECTION_TEMPLATE, recipients_queryset=recipients)
+        _send_mail.delay(subject=SUBDOMAIN_REJECTION_SUBJECT,
+                         template=SUBDOMAIN_REJECTION_TEMPLATE, recipients=recipients)
 
         return Response({"status": "Request Rejected"}, status=status.HTTP_200_OK)
 
