@@ -1,3 +1,6 @@
+from django.apps import apps
+from django.db.models import Q
+
 from rest_framework.viewsets import ModelViewSet
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -5,11 +8,15 @@ from rest_framework.decorators import action
 from rest_framework import status
 
 from chakra_auth.permissions.is_conf_admin import IsConfAdmin
-from confman.constants import APPROVED_STATUS, DECLINED_STATUS, PENDING_STATUS
-from confman.serializers.shorturl import ShortUrlCreateOrUpdateSerializer, ShortUrlRetrieveSerializer
+from confman.constants import *
+from confman.utils import _send_mail
+from confman.serializers import ShortUrlCreateOrUpdateSerializer, ShortUrlRetrieveSerializer
 from generator.permissions.page import IsNodeOrPageMaintainer
 from confman.models import Shorturl
 from django.core.exceptions import ValidationError
+
+ChakraUser = apps.get_model('chakra_auth', 'ChakraUser')
+
 
 class ShorturlViewSet(ModelViewSet):
     queryset = Shorturl.objects.all()
@@ -21,12 +28,22 @@ class ShorturlViewSet(ModelViewSet):
         'create': [IsNodeOrPageMaintainer],
         'update': [IsNodeOrPageMaintainer]
     }
+    recipients = ChakraUser.objects.filter(is_conf_admin=True)
+
+    def get_recipients(self):
+        recipients = self.recipients
+
+        if self.request.user.is_authenticated:
+            self.recipients = recipients.filter(~Q(id=self.request.user.id))
+
+        return self.recipients
 
     def get_permissions(self):
         try:
             return [permission() for permission in self.permission_classes_by_action[self.action]]
         except KeyError as e:
-            permission_classes = self.permission_classes or self.permission_classes_by_action['default']
+            permission_classes = self.permission_classes or self.permission_classes_by_action[
+                'default']
             return [permission() for permission in permission_classes]
 
     def get_serializer_class(self):
@@ -51,16 +68,20 @@ class ShorturlViewSet(ModelViewSet):
         shorturl = Shorturl.objects.create(**data)
         shorturl.subdomains.add(*qs_subdomains)
         shorturl.save()
+        recipients = self.get_recipients()
+        _send_mail(subject=SHORTURL_REQUEST_SUBJECT,
+                   template=SHORTURL_REQUEST_TEMPLATE, recipients_queryset=recipients)
+
         headers = self.get_success_headers(serializer.data)
         return Response(
             serializer.data, status=status.HTTP_201_CREATED, headers=headers
         )
-    
+
     def partial_update(self, request, *args, **kwargs):
         try:
             shorturl_obj = Shorturl.objects.get(pk=kwargs['pk'])
         except Shorturl.DoesNotExist:
-            raise ValidationError('Invalid primary key for Shorturl')   
+            raise ValidationError('Invalid primary key for Shorturl')
         shorturl = request.data.get('shorturl', None)
 
         if shorturl == None or shorturl == shorturl_obj.shorturl:
@@ -70,6 +91,9 @@ class ShorturlViewSet(ModelViewSet):
             shorturl_obj.approval_status = PENDING_STATUS
             shorturl_obj.save()
             response = super().partial_update(request, *args, **kwargs)
+            recipients = self.get_recipients()
+            _send_mail(subject=SHORTURL_REQUEST_SUBJECT,
+                       template=SHORTURL_REQUEST_TEMPLATE, recipients_queryset=recipients)
             return response
 
         except ValidationError as e:
@@ -83,6 +107,11 @@ class ShorturlViewSet(ModelViewSet):
         shortUrlInstance = Shorturl.objects.get(pk=pk)
         shortUrlInstance.approval_status = APPROVED_STATUS
         shortUrlInstance.save(update_fields=['approval_status'])
+        recipients = self.get_recipients()
+        recipients |= ChakraUser.objects.filter(
+            id=shortUrlInstance.requesting_person.id)
+        _send_mail(subject=SHORTURL_APPROVAL_SUBJECT,
+                   template=SHORTURL_APPROVAL_TEMPLATE, recipients_queryset=recipients)
         return Response({"status": "Request Approved"}, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['get'], permission_classes=[IsConfAdmin])
@@ -91,4 +120,9 @@ class ShorturlViewSet(ModelViewSet):
         shortUrlInstance = Shorturl.objects.get(pk=pk)
         shortUrlInstance.approval_status = DECLINED_STATUS
         shortUrlInstance.save(update_fields=['approval_status'])
+        recipients = self.get_recipients()
+        recipients |= ChakraUser.objects.filter(
+            id=shortUrlInstance.requesting_person.id)
+        _send_mail(subject=SHORTURL_REJECT_SUBJECT,
+                   template=SHORTURL_REJECT_TEMPLATE, recipients_queryset=recipients)
         return Response({"status": "Request Rejected"}, status=status.HTTP_200_OK)

@@ -1,3 +1,4 @@
+from django.apps import apps
 from django.db.models import Q
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -8,12 +9,16 @@ from rest_framework.viewsets import ModelViewSet
 from chakra_auth.permissions import IsConfAdmin
 from confman.models import Subdomain
 from confman.serializers import SubdomainRetrieveSerializer, SubdomainCreateOrUpdateSerializer
-from confman.constants import APPROVED_STATUS, DECLINED_STATUS, IITR_SHORTNAME
+from confman.constants import *
+from confman.utils import _send_mail
 from filemanager.models.folder import Folder
 from filemanager.permissions.folder import HasFolderOwnerPermission
 from generator.constants import XML_FOLDER
 from generator.models import XMLPage
 from generator.serializers import XMLPageSerializer
+
+ChakraUser = apps.get_model('chakra_auth', 'ChakraUser')
+
 
 class SubdomainViewset(ModelViewSet):
 
@@ -27,11 +32,22 @@ class SubdomainViewset(ModelViewSet):
         'update': [HasFolderOwnerPermission]
     }
 
+    recipients = ChakraUser.objects.filter(is_conf_admin=True)
+
+    def get_recipients(self):
+        recipients = self.recipients
+
+        if self.request.user.is_authenticated:
+            self.recipients = recipients.filter(~Q(id=self.request.user.id))
+
+        return self.recipients
+
     def get_permissions(self):
         try:
             return [permission() for permission in self.permission_classes_by_action[self.action]]
         except KeyError as e:
-            permission_classes = self.permission_classes or self.permission_classes_by_action['default']
+            permission_classes = self.permission_classes or self.permission_classes_by_action[
+                'default']
             return [permission() for permission in permission_classes]
 
     def get_serializer_class(self):
@@ -43,11 +59,17 @@ class SubdomainViewset(ModelViewSet):
         data = serializer.validated_data
         self.check_object_permissions(self.request, data.get('folder'))
         serializer.save()
+        recipients = self.get_recipients()
+        _send_mail(subject=SUBDOMAIN_REQUEST_SUBJECT,
+                   template=SUBDOMAIN_REQUEST_TEMPLATE, recipients_queryset=recipients)
 
     def perform_update(self, serializer):
         subdomainInstance = self.get_object()
         self.check_object_permissions(self.request, subdomainInstance.folder)
         serializer.save()
+        recipients = self.get_recipients()
+        _send_mail(subject=SUBDOMAIN_REQUEST_SUBJECT,
+                   template=SUBDOMAIN_REQUEST_TEMPLATE, recipients_queryset=recipients)
 
     @action(detail=True, methods=['get'], permission_classes=[IsConfAdmin])
     def approve(self, request, pk=None):
@@ -56,6 +78,12 @@ class SubdomainViewset(ModelViewSet):
         subdomainInstance.approval_status = APPROVED_STATUS
         subdomainInstance.save(
             update_fields=['approval_status'])
+        recipients = self.get_recipients()
+        recipients |= ChakraUser.objects.filter(
+            id=subdomainInstance.requesting_person.id)
+
+        _send_mail(subject=SUDBOMAIN_APPROVAL_SUBJECT,
+                   template=SUBDOMAIN_APPROVAL_TEMPLATE, recipients_queryset=recipients)
         return Response({"status": "Request Approved"}, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['get'], permission_classes=[IsConfAdmin])
@@ -65,6 +93,14 @@ class SubdomainViewset(ModelViewSet):
         subdomainInstance.approval_status = DECLINED_STATUS
         subdomainInstance.save(
             update_fields=['approval_status'])
+
+        recipients = self.get_recipients()
+        recipients |= ChakraUser.objects.filter(
+            id=subdomainInstance.requesting_person.id)
+
+        _send_mail(subject=SUBDOMAIN_REJECTION_SUBJECT,
+                   template=SUBDOMAIN_REJECTION_TEMPLATE, recipients_queryset=recipients)
+
         return Response({"status": "Request Rejected"}, status=status.HTTP_200_OK)
 
     def fetch_folder_subdomains(self, folder):
@@ -93,7 +129,7 @@ class SubdomainViewset(ModelViewSet):
             xml_page = XMLPage.objects.get(pk=pk)
         except XMLPage.DoesNotExist:
             return Response({"error": "Page does not exist for this id"}, status=status.HTTP_404_NOT_FOUND)
-        
+
         if not request.user.is_chakra_admin and request.user not in xml_page.maintainers:
             return Response({"error": "Requesting user must be a maintainer"}, status=status.HTTP_400_BAD_REQUEST)
         folder = xml_page.get_folder
