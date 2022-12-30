@@ -5,6 +5,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework import status
 from rest_framework.viewsets import ModelViewSet
+from django.template.loader import render_to_string
 
 from chakra_auth.permissions import IsConfAdmin
 from confman.models import Subdomain
@@ -55,21 +56,40 @@ class SubdomainViewset(ModelViewSet):
             return SubdomainCreateOrUpdateSerializer
         return SubdomainRetrieveSerializer
 
+    def generate_email_template(self, file, instance):
+        message = render_to_string(f"email/subdomain/{file}.html", {
+            'subdomain': instance,
+            'conf_url': f"{CONFMAN_BASE_URL}/subdomain"
+        })
+        return message
+
     def perform_create(self, serializer):
         data = serializer.validated_data
         self.check_object_permissions(self.request, data.get('folder'))
-        serializer.save()
+        subdomainInstance = serializer.save()
         recipients = list(self.get_recipients())
-        _send_mail.delay(subject=SUBDOMAIN_REQUEST_SUBJECT,
-                         template=SUBDOMAIN_REQUEST_TEMPLATE, recipients=recipients)
+        subject = SUBDOMAIN_REQUEST_SUBJECT.format(
+            folder_name=subdomainInstance.folder.folder_name
+        )
+        email_message = self.generate_email_template(
+            file='request', instance=subdomainInstance
+        )
+        _send_mail.delay(subject=subject,
+                         template=email_message, recipients=recipients)
 
     def perform_update(self, serializer):
         subdomainInstance = self.get_object()
         self.check_object_permissions(self.request, subdomainInstance.folder)
         serializer.save()
         recipients = list(self.get_recipients())
-        _send_mail.delay(subject=SUBDOMAIN_REQUEST_SUBJECT,
-                         template=SUBDOMAIN_REQUEST_TEMPLATE, recipients=recipients)
+        subject = SUBDOMAIN_REQUEST_SUBJECT.format(
+            folder_name=subdomainInstance.folder.folder_name
+        )
+        email_message = self.generate_email_template(
+            file='request', instance=subdomainInstance
+        )
+        _send_mail.delay(subject=subject,
+                         template=email_message, recipients=recipients)
 
     @action(detail=True, methods=['get'], permission_classes=[IsConfAdmin])
     def approve(self, request, pk=None):
@@ -81,9 +101,14 @@ class SubdomainViewset(ModelViewSet):
         self.recipients |= ChakraUser.objects.filter(
             id=subdomainInstance.requesting_person.id)
         recipients = list(self.get_recipients())
-
-        _send_mail.delay(subject=SUDBOMAIN_APPROVAL_SUBJECT,
-                         template=SUBDOMAIN_APPROVAL_TEMPLATE, recipients=recipients)
+        subject = SUDBOMAIN_APPROVAL_SUBJECT.format(
+            folder_name=subdomainInstance.folder.folder_name
+        )
+        email_message = self.generate_email_template(
+            file='approve', instance=subdomainInstance
+        )
+        _send_mail.delay(subject=subject,
+                         template=email_message, recipients=recipients)
         return Response({"status": "Request Approved"}, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['get'], permission_classes=[IsConfAdmin])
@@ -97,9 +122,15 @@ class SubdomainViewset(ModelViewSet):
         self.recipients |= ChakraUser.objects.filter(
             id=subdomainInstance.requesting_person.id)
         recipients = list(self.get_recipients())
+        subject = SUBDOMAIN_REJECTION_SUBJECT.format(
+            folder_name=subdomainInstance.folder.folder_name
+        )
+        email_message = self.generate_email_template(
+            file='reject', instance=subdomainInstance
+        )
 
-        _send_mail.delay(subject=SUBDOMAIN_REJECTION_SUBJECT,
-                         template=SUBDOMAIN_REJECTION_TEMPLATE, recipients=recipients)
+        _send_mail.delay(subject=subject,
+                         template=email_message, recipients=recipients)
 
         return Response({"status": "Request Rejected"}, status=status.HTTP_200_OK)
 

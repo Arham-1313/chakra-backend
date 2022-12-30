@@ -1,8 +1,17 @@
+from django.utils.html import strip_tags
 from django.core.mail import send_mail
 from celery import shared_task
 
 
 @shared_task
 def _send_mail(subject, template, recipients):
-    send_mail(subject=subject, message=template, from_email='from@yourdjangoapp.com',
-              recipient_list=recipients, fail_silently=False)
+    text_content = strip_tags(template)
+    html_content = template
+    from_email = 'from@yourdjangoapp.com'
+    send_mail(
+        subject=subject,
+        message=text_content,
+        from_email=from_email,
+        recipient_list=recipients,
+        html_message=html_content
+    )

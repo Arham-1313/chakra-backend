@@ -18,7 +18,7 @@ from chakra_auth.models import (
 
 from confman.serializers import ShortUrlRetrieveSerializer
 
-from chakra_backend.settings import IITR_BASE_WEBSITE, PERSONAL_ROOT
+from chakra_backend.settings import PERSONAL_ROOT
 from filemanager.utils.folder import get_folder_from_path
 from generator.constants import CACHE_HINDI_CONVERSION_TIMEOUT
 from generator.serializers.xmlpage import XMLPageSerializer
@@ -448,13 +448,7 @@ class XMLPageViewset(mixins.CreateModelMixin,
 
         if page_maintainer | node_maintainer | request.user.is_chakra_admin:
             folder = xmlpage.get_folder
-            if xmlpage.file:
-                page_path = xmlpage.file.relative_path
-                page_path = page_path.replace(".xml", ".html")
-                page_path = page_path.strip('XML')
-                link = f"{IITR_BASE_WEBSITE}{page_path}"
-            else:
-                link = "None (publish page to view link)"
+            link = xmlpage.link
             data = {"parents": folder.relative_path,
                     "link": link, "title": xmlpage.title}
             return Response(data, status.HTTP_200_OK)

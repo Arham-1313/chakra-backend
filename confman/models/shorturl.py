@@ -1,13 +1,16 @@
+from urllib.parse import urlparse, urlunparse
+
 from django.db import models
-from confman.constants import APPROVAL_STATUS_TYPES, URL_TYPES
 from django.db.models.signals import pre_save
 from django.dispatch import receiver
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
 from django.db.models.signals import post_save, post_delete
 
+from confman.constants import APPROVAL_STATUS_TYPES, URL_TYPES, IITR_SHORTNAME
 from confman.signals.short_url import schedule_shorturlconf_create
 from confman.signals.josh_folder_update import create_josh_config
+from chakra_backend.settings import IITR_BASE_WEBSITE
 
 
 class Shorturl(models.Model):
@@ -43,7 +46,20 @@ class Shorturl(models.Model):
 
     @property
     def url(self):
-        return f"https://iitr.ac.in/{self.shorturl}"
+        return f"{IITR_BASE_WEBSITE}/{self.shorturl}"
+
+    @property
+    def all_urls(self):
+        base_website = urlparse(IITR_BASE_WEBSITE)
+        shortnames = self.subdomains.all().values_list('shortname', flat=True)
+        urls = []
+        for shortname in shortnames:
+            if shortname == IITR_SHORTNAME:
+                urls.append(f"{IITR_BASE_WEBSITE}/{self.shorturl}")
+            else:
+                urls.append(
+                    f"https://{shortname}.{base_website.netloc}/{self.shorturl}")
+        return urls
 
     class Meta:
         app_label = "confman"

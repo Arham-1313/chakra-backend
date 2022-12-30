@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html>
+
+<body>
+    <br />
+
+    <p>
+        Request for shorturls:
+    <ol>
+        {% for short_url in shorturl.all_urls %}
+        <li><a href="{{short_url}}">{{short_url}}</a></li>
+        {% endfor %}
+    </ol>
+    by <strong>{{shorturl.requesting_person.full_name}}</strong> for <a
+        href="{{page_link}}">{{shorturl.content_object.title}}</a> has been <strong> APPROVED </strong>.
+    </p>
+</body>
+
+</html>

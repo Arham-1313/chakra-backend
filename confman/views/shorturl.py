@@ -1,5 +1,6 @@
 from django.apps import apps
 from django.db.models import Q
+from django.template.loader import render_to_string
 
 from rest_framework.viewsets import ModelViewSet
 from rest_framework.permissions import IsAuthenticated
@@ -51,6 +52,14 @@ class ShorturlViewSet(ModelViewSet):
             return ShortUrlCreateOrUpdateSerializer
         return ShortUrlRetrieveSerializer
 
+    def generate_email_template(self, file, instance):
+        message = render_to_string(f"email/shorturl/{file}.html", {
+            'shorturl': instance,
+            'page_link': instance.content_object.link,
+            'conf_url': f"{CONFMAN_BASE_URL}/shorturls"
+        })
+        return message
+
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -69,8 +78,14 @@ class ShorturlViewSet(ModelViewSet):
         shorturl.subdomains.add(*qs_subdomains)
         shorturl.save()
         recipients = list(self.get_recipients())
-        _send_mail.delay(subject=SHORTURL_REQUEST_SUBJECT,
-                         template=SHORTURL_REQUEST_TEMPLATE, recipients=recipients)
+        subject = SHORTURL_REQUEST_SUBJECT.format(
+            page_link=shorturl.content_object.link
+        )
+        email_message = self.generate_email_template(
+            file='request', instance=shorturl
+        )
+        _send_mail.delay(subject=subject,
+                         template=email_message, recipients=recipients)
 
         headers = self.get_success_headers(serializer.data)
         return Response(
@@ -92,8 +107,14 @@ class ShorturlViewSet(ModelViewSet):
             shorturl_obj.save()
             response = super().partial_update(request, *args, **kwargs)
             recipients = list(self.get_recipients())
-            _send_mail.delay(subject=SHORTURL_REQUEST_SUBJECT,
-                             template=SHORTURL_REQUEST_TEMPLATE, recipients=recipients)
+            subject = SHORTURL_REQUEST_SUBJECT.format(
+                page_link=shorturl.content_object.link
+            )
+            email_message = self.generate_email_template(
+                file='request', instance=shorturl
+            )
+            _send_mail.delay(subject=subject,
+                             template=email_message, recipients=recipients)
             return response
 
         except ValidationError as e:
@@ -110,8 +131,14 @@ class ShorturlViewSet(ModelViewSet):
         self.recipients |= ChakraUser.objects.filter(
             id=shortUrlInstance.requesting_person.id)
         recipients = list(self.get_recipients())
-        _send_mail.delay(subject=SHORTURL_APPROVAL_SUBJECT,
-                         template=SHORTURL_APPROVAL_TEMPLATE, recipients=recipients)
+        subject = SHORTURL_APPROVAL_SUBJECT.format(
+            page_link=shortUrlInstance.content_object.link
+        )
+        email_message = self.generate_email_template(
+            file='approve', instance=shortUrlInstance
+        )
+        _send_mail.delay(subject=subject,
+                         template=email_message, recipients=recipients)
         return Response({"status": "Request Approved"}, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['get'], permission_classes=[IsConfAdmin])
@@ -123,6 +150,12 @@ class ShorturlViewSet(ModelViewSet):
         self.recipients |= ChakraUser.objects.filter(
             id=shortUrlInstance.requesting_person.id)
         recipients = list(self.get_recipients())
-        _send_mail.delay(subject=SHORTURL_REJECT_SUBJECT,
-                         template=SHORTURL_REJECT_TEMPLATE, recipients=recipients)
+        subject = SHORTURL_REJECT_SUBJECT.format(
+            page_link=shortUrlInstance.content_object.link
+        )
+        email_message = self.generate_email_template(
+            file='reject', instance=shortUrlInstance
+        )
+        _send_mail.delay(subject=subject,
+                         template=email_message, recipients=recipients)
         return Response({"status": "Request Rejected"}, status=status.HTTP_200_OK)

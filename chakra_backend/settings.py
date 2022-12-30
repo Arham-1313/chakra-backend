@@ -19,7 +19,6 @@ env = environ.Env()
 environ.Env.read_env()
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
-
 AUTH_USER_MODEL = 'chakra_auth.ChakraUser'
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/4.0/howto/deployment/checklist/
@@ -256,6 +255,7 @@ FILE_UPLOAD_HANDLERS = [
     'django.core.files.uploadhandler.TemporaryFileUploadHandler',
 ]
 IITR_BASE_WEBSITE = env('IITR_BASE_WEBSITE')
+CONFMAN_BASE_URL = env('CONFMAN_BASE_URL')
 
 INTERNAL_IPS = [
     # ...

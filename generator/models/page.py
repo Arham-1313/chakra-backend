@@ -9,6 +9,7 @@ from django.contrib.contenttypes.fields import GenericRelation
 from django.contrib.contenttypes.models import ContentType
 from confman.models import Shorturl
 
+from chakra_backend.settings import IITR_BASE_WEBSITE
 from filemanager.models import File, Folder
 from filemanager.utils.file import create_file
 from generator.models import Menu
@@ -83,6 +84,17 @@ class XMLPage(models.Model):
             return self.draft_file.folder
         elif self.file:
             return self.file.folder
+
+    @property
+    def link(self):
+        if self.file:
+            page_path = self.file.relative_path
+            page_path = page_path.replace(".xml", ".html")
+            page_path = page_path.strip('XML')
+            link = f"{IITR_BASE_WEBSITE}{page_path}"
+        else:
+            link = "None (publish page to view link)"
+        return link
 
     def check_ancestor_folder(self, parent_folder):
         folder = self.get_folder
