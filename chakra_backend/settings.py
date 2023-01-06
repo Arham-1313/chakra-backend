@@ -131,8 +131,11 @@ EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD')
 EMAIL_USE_TLS = True
 EMAIL_USE_SSL = False
 
+# ElasticSearch Creds for Superuser
+ELASTIC_USER = env('ELASTIC_USER')
+ELASTIC_PASS = env('ELASTIC_PASS')
+ELASTIC_SEARCH_URL = env('ELASTIC_SEARCH_URL')
 # SESSIONS_ENGINE='django.contrib.sessions.backends.cached_db'
-
 CACHES = {
     'default': {
         'BACKEND': 'django.core.cache.backends.memcached.MemcachedCache',

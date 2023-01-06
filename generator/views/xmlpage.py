@@ -48,6 +48,7 @@ from django.core.cache import cache
 from filemanager.utils.file import create_file
 from generator.utils.write_xml import write_xml
 from generator.utils.parse_xml import json_from_file
+from generator.utils.search import SearchClient
 from generator.serializers import EditLogSerializer
 from celery.result import AsyncResult
 
@@ -65,6 +66,7 @@ class XMLPageViewset(mixins.CreateModelMixin,
     http_method_names = ["get", "post", "put", "delete"]
     permission_classes = (IsAuthenticated, XMLPagePermission)
     serializer_class = XMLPageSerializer
+    elastic_search = SearchClient()
 
     def retrieve(self, request, pk):
         """
@@ -293,6 +295,7 @@ class XMLPageViewset(mixins.CreateModelMixin,
                 draft_file.delete()
             if xml_page_obj.file:
                 file = xml_page_obj.file
+                self.elastic_search.remove(xml_page_obj)
                 file.delete()
             page_file = xml_page_obj.page.file
             page_file.delete()
@@ -302,6 +305,7 @@ class XMLPageViewset(mixins.CreateModelMixin,
                 draft_file.delete()
             if xml_page_obj.file:
                 file = xml_page_obj.file
+                self.elastic_search.remove(xml_page_obj)
                 file.delete()
             else:
                 xml_page_obj.delete()

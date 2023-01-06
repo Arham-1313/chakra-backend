@@ -35,6 +35,21 @@ def xml_to_json(xml_element: ET._Element):
     return component
 
 
+def get_xml_keywords(path: str):
+    tree = ET.parse(path)
+    res = ''
+    for meta in tree.findall('.//Meta'):
+        res += (meta.attrib['content'] or '') + ' '
+    res = res.strip()
+    return res
+
+
+def get_description(obj):
+    tree = ET.parse(obj.file.path)
+    meta = tree.find('.//Meta[@name="description"]')
+    return meta.attrib['content']
+
+
 def json_from_file(path: str):
     """Parses XML file at given path to JSON
 

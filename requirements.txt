@@ -139,6 +139,8 @@ django-crontab==0.7.1
 django-debug-toolbar==3.5.0
 django-environ==0.8.1
 djangorestframework==3.12.4
+elastic-transport==8.4.0	
+elasticsearch==8.5.3
 et-xmlfile==1.1.0
 Flask==2.0.2
 Flask-API==3.0.post1

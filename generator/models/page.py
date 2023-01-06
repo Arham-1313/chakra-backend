@@ -16,10 +16,11 @@ from generator.models import Menu
 from chakra_auth.models import Permission
 from chakra_auth.constants import NODE_MAINTAINER, PAGE_MAINTAINER
 from generator.utils.transpiler import generate_html, get_html_folder_from_xml_folder
-
+from generator.utils.search import SearchClient
 
 XML_FILE_REGEX = "\.xml$"
 XML_DRAFT_REGEX = "\.draft$"
+elastic_search = SearchClient()
 
 
 class Page(models.Model):
@@ -247,6 +248,7 @@ class XMLPage(models.Model):
                 destination = os.path.join(html_node_images, image)
                 if os.path.isfile(source):
                     shutil.copyfile(source, destination)
+        elastic_search.add(self)
 
         return (True, "Page published successfully")
 
