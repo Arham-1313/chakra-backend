@@ -17,17 +17,18 @@ class Shorturl(models.Model):
     """
     A model storing the mapping between webpages and shortUrls
     """
-    object_id = models.PositiveIntegerField(null=True)
+    object_id = models.PositiveIntegerField(null=True, blank=True)
     content_object = GenericForeignKey()
     content_type = models.ForeignKey(
-        ContentType, on_delete=models.CASCADE, related_name="chakra_shorturls", null=True)
+        ContentType, on_delete=models.CASCADE, related_name="chakra_shorturls", null=True, blank=True)
 
-    url_type = models.CharField(max_length=4, choices=URL_TYPES, null=True)
+    url_type = models.CharField(max_length=4, choices=URL_TYPES, null=True, blank=True)
     requesting_person = models.ForeignKey(
         to="chakra_auth.ChakraUser",
         related_name='shortUrls',
         on_delete=models.SET_NULL,
-        null=True
+        null=True,
+        blank=True
     )
 
     shorturl = models.CharField(

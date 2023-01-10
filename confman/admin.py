@@ -12,3 +12,4 @@ class SubdomainAdmin(admin.ModelAdmin):
 @admin.register(Shorturl)
 class ShorturlAdmin(admin.ModelAdmin):
     autocomplete_fields = ['subdomains']
+    search_fields = ['shorturl', 'subdomains__folder__folder_name', 'approval_status']
