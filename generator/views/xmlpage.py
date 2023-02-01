@@ -30,7 +30,7 @@ from generator.utils.write_meta import (
 from generator.utils.head_component import get_head_component
 from generator.utils.write_xml import json_to_xml
 from generator.permissions.page import XMLPagePermission
-from generator.permissions.page import IsNodeMaintainer, XMLPagePermission
+from generator.permissions.page import IsNodeMaintainer, XMLPagePermission, IsNodeOrPageMaintainer
 from chakra_auth.constants import (
     PAGE_MAINTAINER,
     MODIFIED
@@ -557,6 +557,34 @@ class XMLPageViewset(mixins.CreateModelMixin,
             data={
                 "json": json_file,
                 'body_id': json_file['children'][1]['id']},
+            status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['get'], url_path='eng', url_name='eng', permission_classes=[IsNodeOrPageMaintainer])
+    def get_eng_json(self,request,pk):
+        xmlpage = None
+        try:
+            xmlpage = XMLPage.objects.get(id=int(pk))
+        except XMLPage.DoesNotExist:
+            return Response({"error": "XMLPage does not exist"}, status.HTTP_404_NOT_FOUND)
+        except ValueError as ve:
+            return Response({"error": f"{ve}"}, status.HTTP_404_NOT_FOUND)
+        except AttributeError as ae:
+            return Response({"error": f"{ae}"}, status.HTTP_404_NOT_FOUND)
+
+        folder = xmlpage.get_folder
+        eng_folder_name = folder.path.replace("/Hindi","")
+        title = xmlpage.title
+        if os.path.exists(f"{eng_folder_name}/{title}.xml"):
+            xml_path=f"{eng_folder_name}/{title}.xml"
+        else:
+            xml_path=f"{eng_folder_name}/{title}.xml.draft"
+
+        json_data, id = json_from_file(xml_path)
+        return Response(
+            data={
+                "json": json_data,
+                'body_id': json_data['children'][1]['id'],
+                'max_id': id},
             status=status.HTTP_200_OK)
 
     @action(methods=['post'], detail=True, name='convert_to_hindi', permission_classes=[IsNodeMaintainer])
