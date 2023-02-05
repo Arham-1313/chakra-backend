@@ -3,6 +3,7 @@ import os
 import shutil
 import urllib.parse
 from hashlib import sha256
+from generator.permissions.publish import FacultyProfilePermission
 
 from lxml import etree as ET
 from rest_framework import status, viewsets
@@ -51,6 +52,9 @@ from generator.utils.parse_xml import json_from_file
 from generator.utils.search import SearchClient
 from generator.serializers import EditLogSerializer
 from celery.result import AsyncResult
+from rest_framework.views import APIView
+from rest_framework.permissions import IsAuthenticated
+from filemanager.utils.folder import folder_is_hindi
 
 
 class XMLPageViewset(mixins.CreateModelMixin,
@@ -685,3 +689,81 @@ class XMLPageViewset(mixins.CreateModelMixin,
             {"msg": "Page Conversion Initiated"},
             status=status.HTTP_200_OK
         )
+class KeyWordsFacultyProfileView(APIView):
+    
+    permission_classes = [FacultyProfilePermission]
+
+    def post(self, request):
+        emp_id = request.data.get('employee_id', None)
+        dept = request.data.get('dept', None)
+        folder_qs = Folder.objects.get(
+            folder_name="XML").descendents.filter(folder_name=dept)
+
+        if not folder_qs.exists():
+            return Response(status=status.HTTP_400_BAD_REQUEST, data="Incorrect dept name")
+
+        dept_folder = None
+        for folder in folder_qs:
+            if folder_is_hindi(folder):
+                continue
+            dept_folder = folder
+            break
+        if dept_folder is None:
+            return Response(status=status.HTTP_400_BAD_REQUEST, data="Incorrect dept name")
+
+        fac_folder = dept_folder.descendents.get(folder_name="Faculty")
+
+        try:
+            fac_prof_xml = XMLPage.objects.get(
+                draft_file__in=fac_folder.files.all(), draft_file__file_name__icontains=emp_id)
+
+        except XMLPage.DoesNotExist:
+            try:
+                fac_prof_xml = XMLPage.objects.get(
+                    file__in=fac_folder.files.all(), file__file_name__icontains=emp_id)
+            except XMLPage.DoesNotExist:
+                return Response(status=status.HTTP_400_BAD_REQUEST, data="Faculty Profile does not exist")
+
+        action = request.data.get('action', None)
+
+        tree = ET.parse(fac_prof_xml.draft_file.path)
+        myroot = tree.getroot()
+        for head in myroot.findall('Head'):
+            for meta in head.findall('Meta'):
+                for attr, value in meta.items():
+                    if attr == "name" and value=="keywords":
+                        keys = meta.attrib['content']
+                        search_keywords = keys.split()
+
+        if action == "get":
+            data = []
+            keys = " ".join(list(search_keywords))
+            data.append({"keyword": keys, "id":1})
+            try :
+                return Response(data, status=status.HTTP_200_OK)
+            except Exception as e :
+                return Response(status=status.HTTP_400_BAD_REQUEST, data="Something went wrong. Try again")
+        
+        if action == "put":
+            keys = request.data.get('keyword',None)
+             
+            if keys is None: 
+                return Response({"msg": "Keyword not found"}, status=status.HTTP_400_BAD_REQUEST)
+            
+            search_keywords = keys.split()
+            keys = " ".join(list(search_keywords))
+            for head in myroot.findall('Head'):
+                for meta in head.findall('Meta'):
+                    for attr, value in meta.items():
+                        if attr == "name" and value=="keywords":
+                            meta.set("content", keys)
+            try:
+                tree.write(fac_prof_xml.draft_file.path)
+                data ={}
+                data["keyword"] = keys
+                data["id"] = 1
+                return Response(data, status=status.HTTP_201_CREATED)
+            except Exception as e :
+                return Response(status=status.HTTP_400_BAD_REQUEST, data="Something went wrong. Try again")
+
+        return Response({"msg": "Action not supported"}, status=status.HTTP_400_BAD_REQUEST)

@@ -1,10 +1,12 @@
 from django.urls import path
 from rest_framework import routers
 
-from confman.views import SubdomainViewset
+from confman.views import SubdomainViewset, ShortURLFacultyProfile
 from confman.views.shorturl import ShorturlViewSet
 
-urlpatterns = []
+urlpatterns = [
+ path('faculty_shorturls/', ShortURLFacultyProfile.as_view()),
+]
 
 router = routers.SimpleRouter()
 

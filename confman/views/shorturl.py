@@ -10,11 +10,20 @@ from rest_framework import status
 
 from chakra_auth.permissions.is_conf_admin import IsConfAdmin
 from confman.constants import *
+from confman.models.subdomain import Subdomain
 from confman.utils import _send_mail
 from confman.serializers import ShortUrlCreateOrUpdateSerializer, ShortUrlRetrieveSerializer
 from generator.permissions.page import IsNodeOrPageMaintainer
 from confman.models import Shorturl
 from django.core.exceptions import ValidationError
+from rest_framework.views import APIView
+from generator.permissions.publish import FacultyProfilePermission
+from filemanager.models import Folder
+from rest_framework.response import Response
+from filemanager.utils.folder import folder_is_hindi
+from generator.models import XMLPage
+from rest_framework import viewsets
+
 
 ChakraUser = apps.get_model('chakra_auth', 'ChakraUser')
 
@@ -159,3 +168,117 @@ class ShorturlViewSet(ModelViewSet):
         _send_mail.delay(subject=subject,
                          template=email_message, recipients=recipients)
         return Response({"status": "Request Rejected"}, status=status.HTTP_200_OK)
+
+class ShortURLFacultyProfile(APIView):
+    """
+        This APIView is for fac_app and chakra interaction to create Short Url from faculty-profile 
+    """
+    
+    permission_classes = [FacultyProfilePermission]
+
+    def get(self, request, format=None):
+        return Response({"msg": "Chakra integrated"}, status=status.HTTP_200_OK)
+
+    def post(self, request):
+        emp_id = request.data.get('employee_id', None)
+        dept = request.data.get('dept', None)
+        folder_qs = Folder.objects.get(
+            folder_name="XML").descendents.filter(folder_name=dept)
+
+        if not folder_qs.exists():
+            return Response(status=status.HTTP_400_BAD_REQUEST, data="Incorrect dept name")
+
+        dept_folder = None
+        for folder in folder_qs:
+            if folder_is_hindi(folder):
+                continue
+            dept_folder = folder
+            break
+        if dept_folder is None:
+            return Response(status=status.HTTP_400_BAD_REQUEST, data="Incorrect dept name")
+
+        fac_folder = dept_folder.descendents.get(folder_name="Faculty")
+
+        try:
+            fac_prof_xml = XMLPage.objects.get(
+                draft_file__in=fac_folder.files.all(), draft_file__file_name__icontains=emp_id)
+
+        except XMLPage.DoesNotExist:
+            try:
+                fac_prof_xml = XMLPage.objects.get(
+                    file__in=fac_folder.files.all(), file__file_name__icontains=emp_id)
+                shorturls = fac_prof_xml.shorturl.all()
+            except XMLPage.DoesNotExist:
+                return Response(status=status.HTTP_400_BAD_REQUEST, data="Faculty Profile does not exist")
+        action = request.data.get('action', None)
+
+        if action == "get":
+            shorturls = None
+            shorturls = fac_prof_xml.shorturl.all()
+            if shorturls:
+                serializer = ShortUrlRetrieveSerializer(shorturls, many=True)
+                return Response(serializer.data, status=status.HTTP_200_OK)
+            else:
+                return Response(status=status.HTTP_400_BAD_REQUEST, data="Something went wrong. Try again")
+        
+        if action == "post":
+            short = request.data.get('short', None)
+            if short is None: 
+                return Response({"msg":"shorturl not provided"},status=status.HTTP_400_BAD_REQUEST)
+
+            subdomains =[]
+            subdomain_qs = Subdomain.objects.all()
+            for sub in subdomain_qs:
+                folder = sub.folder
+                if folder.folder_name==dept:
+                    subdomains.append(sub.id)
+                if sub.shortname == IITR_SHORTNAME:
+                    subdomains.append(sub.id)
+            qs_subdomains = set(subdomains)
+            
+            try: 
+                shorturl = Shorturl.objects.create(shorturl=short,url_type = FACULTY_SHORT_URL,object_id = fac_prof_xml.id, approval_status =PENDING_STATUS,  content_object = fac_prof_xml)
+                shorturl.subdomains.add(*qs_subdomains)
+                shorturl.save()
+                return Response(ShortUrlRetrieveSerializer(shorturl).data, status=status.HTTP_201_CREATED)
+
+            except Exception as e:
+                return Response(status=status.HTTP_400_BAD_REQUEST, data=e.args)
+        
+        if action == "put":
+            pk = request.data.get("id", None)
+            try:
+                shorturl_obj = Shorturl.objects.get(pk=pk)
+            except Shorturl.DoesNotExist:
+                raise ValidationError('Invalid primary key for Shorturl')
+
+            shorturl = request.data.get('short', None)
+            prev_approval_status = shorturl_obj.approval_status
+            try:
+                shorturl_obj.approval_status = PENDING_STATUS
+                shorturl_obj.shorturl = shorturl
+                shorturl_obj.save()
+                serializer = ShortUrlRetrieveSerializer(shorturl_obj)
+                return Response(serializer.data, status=status.HTTP_201_CREATED)
+            except ValidationError as e:
+                shorturl_obj.approval_status = prev_approval_status
+                shorturl_obj.save()
+                raise e
+        
+        if action == "delete" : 
+            pk = request.data.get("id", None)
+            type(pk)
+            try:
+                shorturl_obj = Shorturl.objects.get(pk=pk)
+            except Shorturl.DoesNotExist:
+                raise ValidationError('Invalid primary key for Shorturl')
+            
+            try:
+                shorturl_obj.delete()
+            except Exception as e:
+                return Response({"msg": "Deletion failed"}, status=status.HTTP_400_BAD_REQUEST)
+
+            return Response({"msg": "Deleted successfully"},status=status.HTTP_200_OK)
+
+
+        return Response({"msg": "Action not supported"}, status=status.HTTP_400_BAD_REQUEST)

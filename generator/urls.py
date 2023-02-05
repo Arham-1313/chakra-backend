@@ -12,7 +12,8 @@ from generator.views import (
     MenuViewSet,
     PublishFacultyProfileView,
     PublishAllPageView,
-    PollStateAPIView
+    PollStateAPIView,
+    KeyWordsFacultyProfileView
 )
 from generator.views.valid_nodes import ValidNodesApiView
 
@@ -31,6 +32,7 @@ urlpatterns = [
     path('valid_nodes/', ValidNodesApiView.as_view(), name='valid_nodes'),
     path('node/<pk>/', NodeAPIView.as_view(), name='node'),
     path('templates/', TemplateAPIView.as_view(), name='templates'),
+    path ('keywords/',KeyWordsFacultyProfileView.as_view(), name='keywords')
 ]
 
 urlpatterns += router.urls

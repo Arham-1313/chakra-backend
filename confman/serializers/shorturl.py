@@ -25,15 +25,19 @@ class ShortUrlRetrieveSerializer(ModelSerializer):
     url_type = serializers.CharField()
     subdomains = SubdomainRetrieveSerializer(many=True)
     url = serializers.SerializerMethodField()
+    all_urls = serializers.SerializerMethodField()
     site_link = serializers.SerializerMethodField()
 
     class Meta:
         model = Shorturl
         fields = ['id', 'user_name', 'user_email',
-                  'shorturl', 'url_type', 'subdomains', 'object_id', 'approval_status', 'url', 'site_link']
+                  'shorturl', 'url_type', 'subdomains', 'object_id', 'approval_status', 'url', 'all_urls', 'site_link']
 
     def get_url(self, obj):
         return obj.url
+    
+    def get_all_urls(self, obj):
+        return obj.all_urls
 
     def get_site_link(self, obj):
         #TODO: Update for folder shorturl requests
