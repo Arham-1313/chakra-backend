@@ -6,6 +6,8 @@ from chakra_backend.settings import PERSONAL_ROOT
 from filemanager.models import Folder
 from generator.utils.validnodes_config import WEBSITE_NODE_STRUCTURE
 from generator.constants import JOSH_USER_FOLDER, HTML_FOLDER, XML_FOLDER, HINDI_FOLDER
+josh_folder, _ = Folder.objects.get_or_create(
+    folder_name=JOSH_USER_FOLDER, parent=None)
 
 html_folder, _ = Folder.objects.get_or_create(
     folder_name=HTML_FOLDER, parent=None)
@@ -19,8 +21,6 @@ hindi_folder_html, _ = Folder.objects.get_or_create(
     folder_name=HINDI_FOLDER,
     parent=html_folder
 )
-josh_folder, _ = Folder.objects.get_or_create(
-    folder_name=JOSH_USER_FOLDER, parent=None)
 
 
 def create_nodes(node_dict: dict(), parent: Folder):

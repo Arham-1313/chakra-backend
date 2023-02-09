@@ -44,6 +44,9 @@ class Subdomain(models.Model):
         blank=False,
         null=True,
     )
+    rejection_reason=models.CharField(
+        max_length=500,null=True,blank=True
+    )
 
     @property
     def subdomain(self):

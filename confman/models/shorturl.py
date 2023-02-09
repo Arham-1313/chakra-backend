@@ -41,6 +41,9 @@ class Shorturl(models.Model):
         max_length=3, choices=APPROVAL_STATUS_TYPES)
     subdomains = models.ManyToManyField(
         to="confman.Subdomain", related_name="subdomain_shorturls", blank=True)
+    rejection_reason=models.CharField(
+        max_length=500,null=True,blank=True
+    )
 
     def __str__(self):
         return f"id:{self.id}, shorturl: {self.shorturl}, status: {self.approval_status}"
