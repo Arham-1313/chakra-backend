@@ -24,6 +24,7 @@ from filemanager.utils.folder import get_folder_from_path
 from generator.constants import CACHE_HINDI_CONVERSION_TIMEOUT
 from generator.serializers.xmlpage import XMLPageSerializer
 from generator.tasks import write_xml_hindi
+from generator.utils.get_faculty_details import get_faculty_details
 from generator.utils.write_meta import (
     get_new_json,
     get_breadcrumb_children
@@ -696,33 +697,9 @@ class KeyWordsFacultyProfileView(APIView):
     def post(self, request):
         emp_id = request.data.get('employee_id', None)
         dept = request.data.get('dept', None)
-        folder_qs = Folder.objects.get(
-            folder_name="XML").descendents.filter(folder_name=dept)
-
-        if not folder_qs.exists():
-            return Response(status=status.HTTP_400_BAD_REQUEST, data="Incorrect dept name")
-
-        dept_folder = None
-        for folder in folder_qs:
-            if folder_is_hindi(folder):
-                continue
-            dept_folder = folder
-            break
-        if dept_folder is None:
-            return Response(status=status.HTTP_400_BAD_REQUEST, data="Incorrect dept name")
-
-        fac_folder = dept_folder.descendents.get(folder_name="Faculty")
-
-        try:
-            fac_prof_xml = XMLPage.objects.get(
-                draft_file__in=fac_folder.files.all(), draft_file__file_name__icontains=emp_id)
-
-        except XMLPage.DoesNotExist:
-            try:
-                fac_prof_xml = XMLPage.objects.get(
-                    file__in=fac_folder.files.all(), file__file_name__icontains=emp_id)
-            except XMLPage.DoesNotExist:
-                return Response(status=status.HTTP_400_BAD_REQUEST, data="Faculty Profile does not exist")
+        (fac_prof_xml,_,error, response) = get_faculty_details(dept=dept,emp_id=emp_id) 
+        if error :
+            return response
 
         action = request.data.get('action', None)
 
@@ -767,3 +744,4 @@ class KeyWordsFacultyProfileView(APIView):
                 return Response(status=status.HTTP_400_BAD_REQUEST, data="Something went wrong. Try again")
 
         return Response({"msg": "Action not supported"}, status=status.HTTP_400_BAD_REQUEST)
+        

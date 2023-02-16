@@ -23,6 +23,7 @@ from rest_framework.response import Response
 from filemanager.utils.folder import folder_is_hindi
 from generator.models import XMLPage
 from rest_framework import viewsets
+from generator.utils.get_faculty_details import get_faculty_details
 
 
 ChakraUser = apps.get_model('chakra_auth', 'ChakraUser')
@@ -182,34 +183,10 @@ class ShortURLFacultyProfile(APIView):
     def post(self, request):
         emp_id = request.data.get('employee_id', None)
         dept = request.data.get('dept', None)
-        folder_qs = Folder.objects.get(
-            folder_name="XML").descendents.filter(folder_name=dept)
-
-        if not folder_qs.exists():
-            return Response(status=status.HTTP_400_BAD_REQUEST, data="Incorrect dept name")
-
-        dept_folder = None
-        for folder in folder_qs:
-            if folder_is_hindi(folder):
-                continue
-            dept_folder = folder
-            break
-        if dept_folder is None:
-            return Response(status=status.HTTP_400_BAD_REQUEST, data="Incorrect dept name")
-
-        fac_folder = dept_folder.descendents.get(folder_name="Faculty")
-
-        try:
-            fac_prof_xml = XMLPage.objects.get(
-                draft_file__in=fac_folder.files.all(), draft_file__file_name__icontains=emp_id)
-
-        except XMLPage.DoesNotExist:
-            try:
-                fac_prof_xml = XMLPage.objects.get(
-                    file__in=fac_folder.files.all(), file__file_name__icontains=emp_id)
-                shorturls = fac_prof_xml.shorturl.all()
-            except XMLPage.DoesNotExist:
-                return Response(status=status.HTTP_400_BAD_REQUEST, data="Faculty Profile does not exist")
+        (fac_prof_xml,_,error, response) = get_faculty_details(dept=dept, emp_id=emp_id, exclude_draft=True)
+        if error : 
+            return response
+        shorturls = fac_prof_xml.shorturl.all()
         action = request.data.get('action', None)
 
         if action == "get":
@@ -225,15 +202,7 @@ class ShortURLFacultyProfile(APIView):
             short = request.data.get('short', None)
             if short is None: 
                 return Response({"msg":"shorturl not provided"},status=status.HTTP_400_BAD_REQUEST)
-
-            subdomains =[]
-            subdomain_qs = Subdomain.objects.all()
-            for sub in subdomain_qs:
-                folder = sub.folder
-                if folder.folder_name==dept:
-                    subdomains.append(sub.id)
-                if sub.shortname == IITR_SHORTNAME:
-                    subdomains.append(sub.id)
+            subdomains = Subdomain.objects.filter(Q(folder__folder_name = dept)|Q(shortname = IITR_SHORTNAME)).values_list("id", flat=True)
             qs_subdomains = set(subdomains)
             
             try: 

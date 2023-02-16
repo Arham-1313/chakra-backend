@@ -22,6 +22,7 @@ from generator.models import EditLog, XMLPage
 from generator.serializers import XMLPageSerializer
 from generator.tasks import publish_for_a_folder
 from generator.constants import CACHE_PUBLISH_ALL_TIMEOUT
+from generator.utils.get_faculty_details import get_faculty_details
 
 
 class PublishPageView(APIView):
@@ -88,36 +89,11 @@ class PublishFacultyProfileView(APIView):
         emp_id = request.data.get('employee_id', None)
         dept = request.data.get('dept', None)
 
-        folder_qs = Folder.objects.get(
-            folder_name="XML").descendents.filter(folder_name=dept)
+        (fac_prof_xml, republish, error, response) = get_faculty_details(dept=dept, emp_id=emp_id)
+        if error:
+            return response
 
-        if not folder_qs.exists():
-            return Response(status=status.HTTP_400_BAD_REQUEST, data="Incorrect dept name")
-
-        dept_folder = None
-        for folder in folder_qs:
-            if folder_is_hindi(folder):
-                continue
-            dept_folder = folder
-            break
-        if dept_folder is None:
-            return Response(status=status.HTTP_400_BAD_REQUEST, data="Incorrect dept name")
-
-        fac_folder = dept_folder.descendents.get(folder_name="Faculty")
-
-        try:
-            fac_prof_xml = XMLPage.objects.get(
-                draft_file__in=fac_folder.files.all(), draft_file__file_name__icontains=emp_id)
-
-            success, msg = fac_prof_xml.publish(republish=False)
-        except XMLPage.DoesNotExist:
-            try:
-                fac_prof_xml = XMLPage.objects.get(
-                    file__in=fac_folder.files.all(), file__file_name__icontains=emp_id)
-                success, msg = fac_prof_xml.publish(republish=True)
-            except XMLPage.DoesNotExist:
-                return Response(status=status.HTTP_400_BAD_REQUEST, data="Faculty Profile does not exist")
-
+        success, msg = fac_prof_xml.publish(republish=republish)
         if success:
             return Response(status=status.HTTP_200_OK, data={'url': XMLPageSerializer(fac_prof_xml).data.get('link', None)})
         else:
