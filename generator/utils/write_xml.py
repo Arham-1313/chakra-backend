@@ -7,6 +7,7 @@ from generator.constants import HINDI_FOLDER
 
 import urllib.parse
 import requests
+import re
 from urllib.parse import urlparse, urlunparse
 """
 JSON Format Reference
@@ -39,11 +40,77 @@ data = {
 """
 validator = URLValidator()
 
+def bold_italic_md_to_tag(text: str, markdown: str):
+    txt=""
+    if(markdown == "**"):
+        open_tag="<b>"
+        closing_tag="</b>"
+    if(markdown == "*"):
+        open_tag="<i>"
+        closing_tag="</i>"
+    open=False
+    i=0
+    md_length = len(markdown)
+    while(i<len(text)):
+        if(i!=len(text)-(md_length-1) and text[i:i+md_length]==markdown):
+            if(open):
+                txt+=closing_tag
+                i+=md_length-1
+                open = not open
+            elif(text.find(markdown,i+md_length)!=-1):
+                txt+=open_tag
+                i+=md_length-1
+                open = not open
+            else:
+                txt+=text[i]
+        else:
+            txt+=text[i]
+        i+=1
+    return txt
+
+def link_md_to_tag(text: str):
+    link_md_rgx="\[.*?\]\(.*?\)"
+    while(re.search(link_md_rgx,text)):
+        link_obj=re.search(link_md_rgx,text)
+        link_obj_str=link_obj.group()
+        link_text=re.search("(?<=\[).*?(?=\])",link_obj_str)
+        link_url=re.search("(?<=\().*?(?=\))",link_obj_str)
+        text=text[0:link_obj.start()]+"<a href='"+link_url.group()+"'>"+link_text.group()+"</a>"+text[link_obj.end():]
+    return text
+
+def link_tag_to_md(text: str):
+    link_tag_rgx = "<a\shref.*?</a>"
+    while(re.search(link_tag_rgx,text)):
+        link_obj=re.search(link_tag_rgx,text)
+        link_obj_str=link_obj.group()
+        link_text_rgx = "(?<=>).*?(?=</a>)"
+        link_text = re.search(link_text_rgx,link_obj_str)
+        link_url_rgx = "(?<=a\shref=\").*?(?=\">)"
+        link_url = re.search(link_url_rgx,link_obj_str)
+        text = text[0:link_obj.start()]+"["+link_text.group()+"]("+link_url.group()+")"+text[link_obj.end():]
+    return text
+
+
+def markdown_to_html(text: str):
+    text = bold_italic_md_to_tag(text,"**")
+    text = bold_italic_md_to_tag(text,"*")
+    text = link_md_to_tag(text)
+    text=text.replace(" \\","<br/>")
+    return text
+
+def html_to_markdown(text: str):
+    text = re.sub("<\/{0,1}b>","**",text)
+    text = re.sub("<\/{0,1}i>","*",text)
+    text = re.sub("<br/>"," \\\\",text)
+    text = link_tag_to_md(text)
+    return text
+
 
 def generate_post_hindiconversion_data(text: str) -> dict:
+    txt = markdown_to_html(text)
     return {
-        "q": text,
-        "format": "text",
+        "q": txt,
+        "format": "html",
         "source": "en",
         "target": "hi"
     }
@@ -79,7 +146,8 @@ def to_hindi(innerText: str) -> str:
     json_response = response.json()
     err = json_response.get("error", False)
     if not err:
-        return json_response['translatedText']
+        translated_response = html_to_markdown(json_response['translatedText'])
+        return translated_response
 
 
 def json_to_xml(data: dict, is_hindi=False):
