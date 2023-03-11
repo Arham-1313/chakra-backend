@@ -3,7 +3,7 @@ from lxml import etree as ET
 from .parse_csv import parse_csv
 from django.core.validators import URLValidator
 from chakra_backend.settings import HINDI_SUPPORT_API_URL, IITR_BASE_WEBSITE, CMSREDESIGN_BASE_URL
-from generator.constants import HINDI_FOLDER
+from generator.constants import *
 
 import urllib.parse
 import requests
@@ -11,12 +11,12 @@ import re
 from urllib.parse import urlparse, urlunparse
 """
 JSON Format Reference
-label is the tag, innerText and children are self-explanatory 
+label is the tag, innerText and children are self-explanatory
 and all else are attributes
 data = {
     'label': 'FullWidth',
     'innerText': 'something',
-    'pos': '1', 
+    'pos': '1',
     'children': [
         {
             'label': 'FullWidth',
@@ -40,68 +40,71 @@ data = {
 """
 validator = URLValidator()
 
+
 def bold_italic_md_to_tag(text: str, markdown: str):
-    txt=""
-    if(markdown == "**"):
-        open_tag="<b>"
-        closing_tag="</b>"
-    if(markdown == "*"):
-        open_tag="<i>"
-        closing_tag="</i>"
-    open=False
-    i=0
+    txt = ""
+    if (markdown == "**"):
+        open_tag = "<b>"
+        closing_tag = "</b>"
+    if (markdown == "*"):
+        open_tag = "<i>"
+        closing_tag = "</i>"
+    open = False
+    i = 0
     md_length = len(markdown)
-    while(i<len(text)):
-        if(i!=len(text)-(md_length-1) and text[i:i+md_length]==markdown):
-            if(open):
-                txt+=closing_tag
-                i+=md_length-1
+    while (i < len(text)):
+        if (i != len(text) - (md_length - 1)
+                and text[i:i + md_length] == markdown):
+            if (open):
+                txt += closing_tag
+                i += md_length - 1
                 open = not open
-            elif(text.find(markdown,i+md_length)!=-1):
-                txt+=open_tag
-                i+=md_length-1
+            elif (text.find(markdown, i + md_length) != -1):
+                txt += open_tag
+                i += md_length - 1
                 open = not open
             else:
-                txt+=text[i]
+                txt += text[i]
         else:
-            txt+=text[i]
+            txt += text[i]
         i+=1
     return txt
 
+
 def link_md_to_tag(text: str):
-    link_md_rgx="\[.*?\]\(.*?\)"
-    while(re.search(link_md_rgx,text)):
-        link_obj=re.search(link_md_rgx,text)
-        link_obj_str=link_obj.group()
-        link_text=re.search("(?<=\[).*?(?=\])",link_obj_str)
-        link_url=re.search("(?<=\().*?(?=\))",link_obj_str)
-        text=text[0:link_obj.start()]+"<a href='"+link_url.group()+"'>"+link_text.group()+"</a>"+text[link_obj.end():]
+    while (re.search(LINK_MD_REGEX, text)):
+        link_obj = re.search(LINK_MD_REGEX, text)
+        link_obj_str = link_obj.group()
+        link_text = re.search(LINK_MD_TEXT_REGEX, link_obj_str)
+        link_url = re.search(LINK_MD_URL_REGEX, link_obj_str)
+        text = "{}<a href='{}'>{}</a>{}".format(text[0:link_obj.start(
+        )], link_url.group(), link_text.group(), text[link_obj.end():])
     return text
 
+
 def link_tag_to_md(text: str):
-    link_tag_rgx = "<a\shref.*?</a>"
-    while(re.search(link_tag_rgx,text)):
-        link_obj=re.search(link_tag_rgx,text)
-        link_obj_str=link_obj.group()
-        link_text_rgx = "(?<=>).*?(?=</a>)"
-        link_text = re.search(link_text_rgx,link_obj_str)
-        link_url_rgx = "(?<=a\shref=\").*?(?=\">)"
-        link_url = re.search(link_url_rgx,link_obj_str)
-        text = text[0:link_obj.start()]+"["+link_text.group()+"]("+link_url.group()+")"+text[link_obj.end():]
+    while (re.search(LINK_TAG_REGEX, text)):
+        link_obj = re.search(LINK_TAG_REGEX, text)
+        link_obj_str = link_obj.group()
+        link_text = re.search(LINK_TEXT_REGEX, link_obj_str)
+        link_url = re.search(LINK_URL_REGEX, link_obj_str)
+        text = "{}[{}]({}){}".format(text[0:link_obj.start()],
+                                     link_text.group(), link_url.group(), text[link_obj.end():])
     return text
 
 
 def markdown_to_html(text: str):
-    text = bold_italic_md_to_tag(text,"**")
-    text = bold_italic_md_to_tag(text,"*")
+    text = bold_italic_md_to_tag(text, "**")
+    text = bold_italic_md_to_tag(text, "*")
     text = link_md_to_tag(text)
-    text=text.replace(" \\","<br/>")
+    text = text.replace(" \\", "<br/>")
     return text
 
+
 def html_to_markdown(text: str):
-    text = re.sub("<\/{0,1}b>","**",text)
-    text = re.sub("<\/{0,1}i>","*",text)
-    text = re.sub("<br/>"," \\\\",text)
+    text = re.sub("<\\/{0,1}b>", "**", text)
+    text = re.sub("<\\/{0,1}i>", "*", text)
+    text = re.sub("<br/>", " \\\\", text)
     text = link_tag_to_md(text)
     return text
 
@@ -161,7 +164,7 @@ def json_to_xml(data: dict, is_hindi=False):
     """
     label = data.get('label', None)
     if label is None:
-        raise("Label none of an element!")
+        raise ("Label none of an element!")
     if (label == 'Table' and data.get("src", "") != ""):
         data = parse_csv(data.get("src"))
 
@@ -183,7 +186,7 @@ def json_to_xml(data: dict, is_hindi=False):
     innerText = data.get('innerText', None)
 
     try:
-        if is_hindi and innerText != None and innerText.strip().lower() != "":
+        if is_hindi and innerText is not None and innerText.strip().lower() != "":
             root.text = to_hindi(innerText=innerText)
         else:
             root.text = innerText
