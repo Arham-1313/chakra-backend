@@ -584,9 +584,9 @@ class XMLPageViewset(mixins.CreateModelMixin,
         else:
             xml_eng = XMLPage.objects.get(title=title)
             if xml_eng.file:
-                xml_path = xml_eng.file.file_name
+                xml_path = xml_eng.file.path
             else:
-                xml_path = xml_eng.draft_file.file_name
+                xml_path = xml_eng.draft_file.path
 
         json_data, id = json_from_file(xml_path)
         return Response(
