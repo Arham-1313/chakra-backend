@@ -573,7 +573,10 @@ class XMLPageViewset(mixins.CreateModelMixin,
 
         folder = xmlpage.get_folder
         eng_folder_name = folder.path.replace("/Hindi","")
-        title = xmlpage.title
+        if xmlpage.file:
+            title = list(xmlpage.file.file_name.split(".xml"))[0]
+        else:
+            title = list(xmlpage.draft_file.file_name.split(".xml"))[0]
         if os.path.exists(f"{eng_folder_name}/{title}.xml"):
             xml_path=f"{eng_folder_name}/{title}.xml"
         else:
