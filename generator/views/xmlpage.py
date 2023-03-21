@@ -579,8 +579,14 @@ class XMLPageViewset(mixins.CreateModelMixin,
             title = list(xmlpage.draft_file.file_name.split(".xml"))[0]
         if os.path.exists(f"{eng_folder_name}/{title}.xml"):
             xml_path=f"{eng_folder_name}/{title}.xml"
-        else:
+        elif os.path.exists(f"{eng_folder_name}/{title}.xml.draft"):
             xml_path=f"{eng_folder_name}/{title}.xml.draft"
+        else:
+            xml_eng = XMLPage.objects.get(title=title)
+            if xml_eng.file:
+                xml_path = xml_eng.file.file_name
+            else:
+                xml_path = xml_eng.draft_file.file_name
 
         json_data, id = json_from_file(xml_path)
         return Response(
