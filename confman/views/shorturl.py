@@ -175,6 +175,9 @@ class ShortURLFacultyProfile(APIView):
         This APIView is for fac_app and chakra interaction to create Short Url from faculty-profile 
     """
     recipients = ChakraUser.objects.filter(is_conf_admin=True)
+
+    def get_recipients(self):
+        return self.recipients.values_list('email', flat=True).distinct()
     
     def generate_email_template(self, file, instance):
         message = render_to_string(f"email/shorturl/{file}.html", {
@@ -218,7 +221,7 @@ class ShortURLFacultyProfile(APIView):
                 shorturl = Shorturl.objects.create(shorturl=short,url_type = FACULTY_SHORT_URL,object_id = fac_prof_xml.id, approval_status =PENDING_STATUS,  content_object = fac_prof_xml)
                 shorturl.subdomains.add(*qs_subdomains)
                 shorturl.save()
-                recipients = list(self.recipients)
+                recipients = list(self.get_recipients())
                 subject = SHORTURL_REQUEST_SUBJECT.format(
                     page_link=shorturl.content_object.link
                 )
@@ -245,7 +248,7 @@ class ShortURLFacultyProfile(APIView):
                 shorturl_obj.approval_status = PENDING_STATUS
                 shorturl_obj.shorturl = shorturl
                 shorturl_obj.save()
-                recipients = list(self.recipients)
+                recipients = list(self.get_recipients())
                 subject = SHORTURL_REQUEST_SUBJECT.format(
                 page_link=shorturl_obj.content_object.link
                 )
