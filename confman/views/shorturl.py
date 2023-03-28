@@ -209,6 +209,15 @@ class ShortURLFacultyProfile(APIView):
                 shorturl = Shorturl.objects.create(shorturl=short,url_type = FACULTY_SHORT_URL,object_id = fac_prof_xml.id, approval_status =PENDING_STATUS,  content_object = fac_prof_xml)
                 shorturl.subdomains.add(*qs_subdomains)
                 shorturl.save()
+                recipients = list(self.get_recipients())
+                subject = SHORTURL_REQUEST_SUBJECT.format(
+                    page_link=shorturl.content_object.link
+                )
+                email_message = self.generate_email_template(
+                    file='request', instance=shorturl
+                )
+                _send_mail.delay(subject=subject,
+                                template=email_message, recipients=recipients)
                 return Response(ShortUrlRetrieveSerializer(shorturl).data, status=status.HTTP_201_CREATED)
 
             except Exception as e:
@@ -227,6 +236,15 @@ class ShortURLFacultyProfile(APIView):
                 shorturl_obj.approval_status = PENDING_STATUS
                 shorturl_obj.shorturl = shorturl
                 shorturl_obj.save()
+                recipients = list(self.get_recipients())
+                subject = SHORTURL_REQUEST_SUBJECT.format(
+                page_link=shorturl.content_object.link
+                )
+                email_message = self.generate_email_template(
+                file='request', instance=shorturl
+                )
+                _send_mail.delay(subject=subject,
+                             template=email_message, recipients=recipients)
                 serializer = ShortUrlRetrieveSerializer(shorturl_obj)
                 return Response(serializer.data, status=status.HTTP_201_CREATED)
             except ValidationError as e:
