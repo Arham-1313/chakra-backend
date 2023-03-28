@@ -702,8 +702,8 @@ class KeyWordsFacultyProfileView(APIView):
             return response
 
         action = request.data.get('action', None)
-
-        tree = ET.parse(fac_prof_xml.draft_file.path)
+        file_path = fac_prof_xml.draft_file.path if fac_prof_xml.draft_file is not None else fac_prof_xml.file.path 
+        tree = ET.parse(file_path)
         myroot = tree.getroot()
         for head in myroot.findall('Head'):
             for meta in head.findall('Meta'):
@@ -735,6 +735,15 @@ class KeyWordsFacultyProfileView(APIView):
                         if attr == "name" and value=="keywords":
                             meta.set("content", keys)
             try:
+                if not fac_prof_xml.draft_file:
+                    draft_file = create_file(
+                        parent_folder=fac_prof_xml.get_folder,
+                        file_name=f"{fac_prof_xml.file.file_name}.draft",
+                        override=False
+                    )
+                    fac_prof_xml.draft_file = draft_file
+                    fac_prof_xml.save()
+                
                 tree.write(fac_prof_xml.draft_file.path)
                 data ={}
                 data["keyword"] = keys
