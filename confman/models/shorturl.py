@@ -7,7 +7,7 @@ from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
 from django.db.models.signals import post_save, post_delete
 
-from confman.constants import APPROVAL_STATUS_TYPES, URL_TYPES, IITR_SHORTNAME
+from confman.constants import APPROVAL_STATUS_TYPES, URL_TYPES, IITR_SHORTNAME,REQUEST_FROM_CHOICES
 from confman.signals.short_url import schedule_shorturlconf_create
 from confman.signals.josh_folder_update import create_josh_config
 from chakra_backend.settings import IITR_BASE_WEBSITE
@@ -43,6 +43,9 @@ class Shorturl(models.Model):
         to="confman.Subdomain", related_name="subdomain_shorturls", blank=True)
     rejection_reason=models.CharField(
         max_length=500,null=True,blank=True
+    )
+    request_from=models.CharField(
+        max_length=10,choices=REQUEST_FROM_CHOICES
     )
 
     def __str__(self):

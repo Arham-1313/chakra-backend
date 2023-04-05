@@ -84,6 +84,7 @@ class ShorturlViewSet(ModelViewSet):
         data = {**data}
         qs_subdomains = set(data.get('subdomains'))
         data.pop('subdomains')
+        print(data)
         shorturl = Shorturl.objects.create(**data)
         shorturl.subdomains.add(*qs_subdomains)
         shorturl.save()
@@ -151,12 +152,13 @@ class ShorturlViewSet(ModelViewSet):
                          template=email_message, recipients=recipients)
         return Response({"status": "Request Approved"}, status=status.HTTP_200_OK)
 
-    @action(detail=True, methods=['get'], permission_classes=[IsConfAdmin])
+    @action(detail=True, methods=['get','post'], permission_classes=[IsConfAdmin])
     def reject(self, request, pk=None):
         # Reject request
         shortUrlInstance = Shorturl.objects.get(pk=pk)
         shortUrlInstance.approval_status = DECLINED_STATUS
-        shortUrlInstance.save(update_fields=['approval_status'])
+        shortUrlInstance.rejection_reason = request.data['rejection_reason']
+        shortUrlInstance.save(update_fields=['approval_status','rejection_reason'])
         self.recipients |= ChakraUser.objects.filter(
             id=shortUrlInstance.requesting_person.id)
         recipients = list(self.get_recipients())

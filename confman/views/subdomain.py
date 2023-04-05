@@ -111,13 +111,14 @@ class SubdomainViewset(ModelViewSet):
                          template=email_message, recipients=recipients)
         return Response({"status": "Request Approved"}, status=status.HTTP_200_OK)
 
-    @action(detail=True, methods=['get'], permission_classes=[IsConfAdmin])
+    @action(detail=True, methods=['get','post'], permission_classes=[IsConfAdmin])
     def reject(self, request, pk=None):
         # Reject request
         subdomainInstance = Subdomain.objects.get(pk=pk)
         subdomainInstance.approval_status = DECLINED_STATUS
+        subdomainInstance.rejection_reason=request.data['rejection_reason']
         subdomainInstance.save(
-            update_fields=['approval_status'])
+            update_fields=['approval_status','rejection_reason'])
 
         self.recipients |= ChakraUser.objects.filter(
             id=subdomainInstance.requesting_person.id)

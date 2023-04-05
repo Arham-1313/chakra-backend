@@ -1,7 +1,7 @@
 from django.db import models
 from django.db.models.signals import post_save, pre_delete
 from django.core.exceptions import ValidationError
-from confman.constants import APPROVAL_STATUS_TYPES, IITR_SHORTNAME
+from confman.constants import APPROVAL_STATUS_TYPES, IITR_SHORTNAME,REQUEST_FROM_CHOICES
 from confman.signals.subdomain import create_subdomain_configuration, delete_subdomain_configuration
 from generator.constants import XML_FOLDER
 # uniqueness of shortname, and homepage should not be null for dept-subdomains
@@ -46,6 +46,9 @@ class Subdomain(models.Model):
     )
     rejection_reason=models.CharField(
         max_length=500,null=True,blank=True
+    )
+    request_from=models.CharField(
+        max_length=10,choices=REQUEST_FROM_CHOICES
     )
 
     @property
