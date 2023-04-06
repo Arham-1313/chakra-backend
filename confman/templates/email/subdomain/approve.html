@@ -1,8 +1,7 @@
-{% extends "email/base.html" %}
-{% block content %}
+{% extends "email/base.html" %} {% block content %}
 <p>
-    Request for subdomain <strong>{{subdomain.shortname}}.iitr.ac.in</strong> by
-    <strong>{{subdomain.requesting_person.full_name}}</strong> has been <strong> APPROVED </strong>.
-    Login to chakra.channeli.in to track recent activity.
+  Request for subdomain <strong>{{subdomain.shortname}}.iitr.ac.in</strong> by
+  <strong>{{subdomain.requesting_person.full_name}}</strong> has been
+  <strong> APPROVED </strong>.
 </p>
 {% endblock %}

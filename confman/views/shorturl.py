@@ -84,7 +84,6 @@ class ShorturlViewSet(ModelViewSet):
         data = {**data}
         qs_subdomains = set(data.get('subdomains'))
         data.pop('subdomains')
-        print(data)
         shorturl = Shorturl.objects.create(**data)
         shorturl.subdomains.add(*qs_subdomains)
         shorturl.save()
