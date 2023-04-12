@@ -86,7 +86,39 @@ def get_new_json(description: str, xml_page: XMLPage, template_id: None):
              }
         ]
     }
+
+    faculty_draft_json= {
+        'label': 'HTML',
+        'children': [
+            get_head_component(xml_page.title, description, ""),
+            {'label': 'Body',
+             'children': [
+                 {'label': 'Header',
+                  'children': []},
+                 {'label': 'Menu'},
+             ]
+             }
+        ]
+    }
+
     if template_id is not None:
+
+        """
+        Faculty Profile template id on production 
+        """
+        faculty_prof_template_id = 7
+        if template_id==faculty_prof_template_id :
+            try:
+                template = Template.objects.get(id=template_id)
+                template_json, _ = json_from_file(template.path)
+                faculty_draft_json['children'][1]['children'] += template_json['children']
+            except:
+                pass
+        faculty_draft_json['children'][1]['children'].append({
+            'label': 'Footer'
+        })
+        return faculty_draft_json
+
         try:
             template = Template.objects.get(id=template_id)
             template_json, _ = json_from_file(template.path)
