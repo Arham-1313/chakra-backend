@@ -194,7 +194,7 @@ class ShortURLFacultyProfile(APIView):
 
     def post(self, request):
         emp_id = request.data.get('employee_id', None)
-        dept = request.data.get('dept', None)
+        dept = request.data.get('dept', None)      
         (fac_prof_xml,_,error, response) = get_faculty_details(dept=dept, emp_id=emp_id, exclude_draft=True)
         if error : 
             return response
@@ -202,12 +202,11 @@ class ShortURLFacultyProfile(APIView):
         action = request.data.get('action', None)
 
         if action == "get":
-            shorturls = None
-            shorturls = fac_prof_xml.shorturl.all()
-            if shorturls:
+            try:
+                shorturls = fac_prof_xml.shorturl.all()
                 serializer = ShortUrlRetrieveSerializer(shorturls, many=True)
                 return Response(serializer.data, status=status.HTTP_200_OK)
-            else:
+            except Exception as e: 
                 return Response(status=status.HTTP_400_BAD_REQUEST, data="Something went wrong. Try again")
         
         if action == "post":
