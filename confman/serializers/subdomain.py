@@ -21,7 +21,7 @@ class SubdomainRetrieveSerializer(ModelSerializer):
     class Meta:
         model = Subdomain
         fields = ['id', 'user_name', 'user_email',
-                  'sub_domain', 'approval_status', 'folder', 'prev_shortname','request_from','rejection_reason']
+                  'sub_domain', 'approval_status', 'folder', 'prev_shortname','rejection_reason']
         read_only_fields = ['approval_status', 'folder']
 
     def get_sub_domain(self, obj):
@@ -40,7 +40,7 @@ class SubdomainCreateOrUpdateSerializer(ModelSerializer):
     class Meta:
         model = Subdomain
         fields = ['shortname',  'folder', 'homepage',
-                  'approval_status', 'requesting_person', 'prev_shortname','request_from','rejection_reason']
+                  'approval_status', 'requesting_person', 'prev_shortname','rejection_reason']
 
     def get_sub_domain(self, obj):
         return obj.subdomain

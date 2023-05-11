@@ -212,14 +212,13 @@ class ShortURLFacultyProfile(APIView):
         
         if action == "post":
             short = request.data.get('short', None)
-            request_from=request.data.get('request_from')
             if short is None: 
                 return Response({"msg":"shorturl not provided"},status=status.HTTP_400_BAD_REQUEST)
             subdomains = Subdomain.objects.filter(Q(folder__folder_name = dept)|Q(shortname = IITR_SHORTNAME)).values_list("id", flat=True)
             qs_subdomains = set(subdomains)
             
             try: 
-                shorturl = Shorturl.objects.create(shorturl=short,url_type = FACULTY_SHORT_URL,object_id = fac_prof_xml.id, approval_status =PENDING_STATUS,  content_object = fac_prof_xml,request_from=request_from)
+                shorturl = Shorturl.objects.create(shorturl=short,url_type = FACULTY_SHORT_URL,object_id = fac_prof_xml.id, approval_status =PENDING_STATUS,  content_object = fac_prof_xml)
                 shorturl.subdomains.add(*qs_subdomains)
                 shorturl.save()
                 recipients = list(self.get_recipients())

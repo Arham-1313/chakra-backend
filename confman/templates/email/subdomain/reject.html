@@ -2,7 +2,10 @@
 <p>
   Request for subdomain <strong>{{subdomain.shortname}}.iitr.ac.in</strong> by
   <strong>{{subdomain.requesting_person.full_name}}</strong> has been
-  <strong> REJECTED </strong> due to
+  <strong> REJECTED </strong> 
+  {% if subdomain.rejection_reason %}
+  due to
   <u> {{subdomain.rejection_reason}} </u>
+  {% endif%}
 </p>
 {% endblock %}

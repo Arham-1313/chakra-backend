@@ -9,9 +9,11 @@
 </ol>
 by <strong>{{shorturl.requesting_person.full_name}}</strong> for <a
     href="{{page_link}}">{{shorturl.content_object.title}}</a> has been <strong> REJECTED </strong>
+    {% if shorturl.rejection_reason %}
     due to 
     <u>
         {{shorturl.rejection_reason}}
     </u>
+    {% endif %}
 </p>
 {% endblock %}

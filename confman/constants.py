@@ -20,7 +20,3 @@ SHORTURL_APPROVAL_SUBJECT = '[no-reply] Shorturl Request Approved for {page_link
 SHORTURL_REJECT_SUBJECT = '[no-reply] Shorturl Request Rejected for {page_link}'
 SHORTURL_REQUEST_SUBJECT = '[no-reply] Shorturl Request for {page_link}'
 
-REQUEST_FROM_CHOICES=[
-    ('chakra','Chakra'),
-    ('facApp','Faculty App')
-]

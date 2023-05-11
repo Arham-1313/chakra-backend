@@ -31,7 +31,7 @@ class ShortUrlRetrieveSerializer(ModelSerializer):
     class Meta:
         model = Shorturl
         fields = ['id', 'user_name', 'user_email',
-                  'shorturl', 'url_type', 'subdomains', 'object_id', 'approval_status', 'url', 'site_link','rejection_reason','request_from','all_urls']
+                  'shorturl', 'url_type', 'subdomains', 'object_id', 'approval_status', 'url', 'site_link','rejection_reason','all_urls']
 
     def get_url(self, obj):
         return obj.url
@@ -65,7 +65,7 @@ class ShortUrlCreateOrUpdateSerializer(ModelSerializer):
     class Meta:
         model = Shorturl
         fields = ['shorturl',  'url_type', 'approval_status',
-                  'requesting_person', 'subdomains', 'object_id','request_from','rejection_reason']
+                  'requesting_person', 'subdomains', 'object_id','rejection_reason']
 
     def validate(self, attrs):
         data = super().validate(attrs)
