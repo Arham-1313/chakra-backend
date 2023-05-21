@@ -692,7 +692,7 @@ class XMLPageViewset(mixins.CreateModelMixin,
         )
 class KeyWordsFacultyProfileView(APIView):
     
-    # permission_classes = [FacultyProfilePermission]
+    permission_classes = [FacultyProfilePermission]
 
     def post(self, request):
         emp_id = request.data.get('employee_id', None)
