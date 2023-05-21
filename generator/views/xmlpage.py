@@ -339,7 +339,7 @@ class XMLPageViewset(mixins.CreateModelMixin,
         except XMLPage.DoesNotExist:
             return Response({"error": "Invalid XMLPage id"}, status=status.HTTP_404_NOT_FOUND)
         self.check_object_permissions(request, xmlpage)
-        shorturls = xmlpage.shorturl.all()
+        shorturls = xmlpage.shorturl.all().order_by('-id')
         serializer = ShortUrlRetrieveSerializer(shorturls, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
@@ -692,7 +692,7 @@ class XMLPageViewset(mixins.CreateModelMixin,
         )
 class KeyWordsFacultyProfileView(APIView):
     
-    permission_classes = [FacultyProfilePermission]
+    # permission_classes = [FacultyProfilePermission]
 
     def post(self, request):
         emp_id = request.data.get('employee_id', None)
