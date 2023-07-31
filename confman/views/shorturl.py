@@ -141,17 +141,16 @@ class ShorturlViewSet(ModelViewSet):
         if shortUrlInstance.requesting_person:
             self.recipients |= ChakraUser.objects.filter(
                 id=shortUrlInstance.requesting_person.id)
-            recipients = list(self.get_recipients())
-            subject = SHORTURL_APPROVAL_SUBJECT.format(
-                page_link=shortUrlInstance.content_object.link
-            )
-            email_message = self.generate_email_template(
-                file='approve', instance=shortUrlInstance
-            )
-            _send_mail.delay(subject=subject,
-                            template=email_message, recipients=recipients)
-            return Response({"status": "Request Approved"}, status=status.HTTP_200_OK)
-        return Response({"status": "Email Recipient Not Found"})
+        recipients = list(self.get_recipients())
+        subject = SHORTURL_APPROVAL_SUBJECT.format(
+            page_link=shortUrlInstance.content_object.link
+        )
+        email_message = self.generate_email_template(
+            file='approve', instance=shortUrlInstance
+        )
+        _send_mail.delay(subject=subject,
+                        template=email_message, recipients=recipients)
+        return Response({"status": "Request Approved"}, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['get'], permission_classes=[IsConfAdmin])
     def reject(self, request, pk=None):
@@ -162,17 +161,16 @@ class ShorturlViewSet(ModelViewSet):
         if shortUrlInstance.requesting_person:
             self.recipients |= ChakraUser.objects.filter(
                 id=shortUrlInstance.requesting_person.id)
-            recipients = list(self.get_recipients())
-            subject = SHORTURL_REJECT_SUBJECT.format(
-                page_link=shortUrlInstance.content_object.link
-            )
-            email_message = self.generate_email_template(
-                file='reject', instance=shortUrlInstance
-            )
-            _send_mail.delay(subject=subject,
-                            template=email_message, recipients=recipients)
-            return Response({"status": "Request Rejected"}, status=status.HTTP_200_OK)
-        return Response({"status": "Email Recipient Not Found"})
+        recipients = list(self.get_recipients())
+        subject = SHORTURL_REJECT_SUBJECT.format(
+            page_link=shortUrlInstance.content_object.link
+        )
+        email_message = self.generate_email_template(
+            file='reject', instance=shortUrlInstance
+        )
+        _send_mail.delay(subject=subject,
+                        template=email_message, recipients=recipients)
+        return Response({"status": "Request Rejected"}, status=status.HTTP_200_OK)
 
 class ShortURLFacultyProfile(APIView):
     """
