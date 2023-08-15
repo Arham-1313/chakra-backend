@@ -30,7 +30,6 @@ ChakraUser = apps.get_model('chakra_auth', 'ChakraUser')
 
 
 class ShorturlViewSet(ModelViewSet):
-    queryset = Shorturl.objects.all()
     serializer_class = ShortUrlRetrieveSerializer
     permission_classes_by_action = {
         'default': [IsAuthenticated],
@@ -40,6 +39,9 @@ class ShorturlViewSet(ModelViewSet):
         'update': [IsNodeOrPageMaintainer]
     }
     recipients = ChakraUser.objects.filter(is_conf_admin=True)
+
+    def get_queryset(self):
+        return Shorturl.objects.filter(approval_status=PENDING_STATUS)
 
     def get_recipients(self):
         recipients = self.recipients
