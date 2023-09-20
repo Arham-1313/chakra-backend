@@ -30,7 +30,6 @@ ChakraUser = apps.get_model('chakra_auth', 'ChakraUser')
 
 
 class ShorturlViewSet(ModelViewSet):
-    queryset = Shorturl.objects.all()
     serializer_class = ShortUrlRetrieveSerializer
     permission_classes_by_action = {
         'default': [IsAuthenticated],
@@ -40,6 +39,9 @@ class ShorturlViewSet(ModelViewSet):
         'update': [IsNodeOrPageMaintainer]
     }
     recipients = ChakraUser.objects.filter(is_conf_admin=True)
+
+    def get_queryset(self):
+        return Shorturl.objects.filter(approval_status=PENDING_STATUS)
 
     def get_recipients(self):
         recipients = self.recipients
@@ -138,8 +140,9 @@ class ShorturlViewSet(ModelViewSet):
         shortUrlInstance = Shorturl.objects.get(pk=pk)
         shortUrlInstance.approval_status = APPROVED_STATUS
         shortUrlInstance.save(update_fields=['approval_status'])
-        self.recipients |= ChakraUser.objects.filter(
-            id=shortUrlInstance.requesting_person.id)
+        if shortUrlInstance.requesting_person:
+            self.recipients |= ChakraUser.objects.filter(
+                id=shortUrlInstance.requesting_person.id)
         recipients = list(self.get_recipients())
         subject = SHORTURL_APPROVAL_SUBJECT.format(
             page_link=shortUrlInstance.content_object.link
@@ -148,7 +151,7 @@ class ShorturlViewSet(ModelViewSet):
             file='approve', instance=shortUrlInstance
         )
         _send_mail.delay(subject=subject,
-                         template=email_message, recipients=recipients)
+                        template=email_message, recipients=recipients)
         return Response({"status": "Request Approved"}, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['get','post'], permission_classes=[IsConfAdmin])
@@ -168,7 +171,7 @@ class ShorturlViewSet(ModelViewSet):
             file='reject', instance=shortUrlInstance
         )
         _send_mail.delay(subject=subject,
-                         template=email_message, recipients=recipients)
+                        template=email_message, recipients=recipients)
         return Response({"status": "Request Rejected"}, status=status.HTTP_200_OK)
 
 class ShortURLFacultyProfile(APIView):
