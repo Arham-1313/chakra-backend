@@ -117,7 +117,7 @@ def get_new_json(description: str, xml_page: XMLPage, template_id: None):
         faculty_draft_json['children'][1]['children'].append({
             'label': 'Footer'
         })
-        return faculty_draft_json
+            return faculty_draft_json
 
         try:
             template = Template.objects.get(id=template_id)
