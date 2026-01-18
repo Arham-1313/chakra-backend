@@ -50,7 +50,10 @@ def generate_html(input_path: str, output_path: str = None, write_stdout: bool =
     }
     res = requests.get(SERVER_URL, params=params)
     if res.status_code != status.HTTP_200_OK:
-        raise Exception("Error in generating html")
+        error_msg = f"Error in generating html. Status: {res.status_code}"
+        if hasattr(res, 'text') and res.text:
+            error_msg += f", Response: {res.text[:500]}"
+        raise Exception(error_msg)
     if write_stdout:
         return res.content
 
@@ -66,11 +69,15 @@ def get_footer_config_json(xml_page_id):
     footer_config = Footer.get_footer_config(xml_page_id)
 
     # Merge with defaults - use custom values if provided, otherwise defaults
-    final_config = {
-        'contact_name': footer_config.get('contact_name') if footer_config and footer_config.get('contact_name') else DEFAULT_FOOTER_CONFIG['contact_name'],
-        'contact_phone': footer_config.get('contact_phone') if footer_config and footer_config.get('contact_phone') else DEFAULT_FOOTER_CONFIG['contact_phone'],
-        'contact_email': footer_config.get('contact_email') if footer_config and footer_config.get('contact_email') else DEFAULT_FOOTER_CONFIG['contact_email'],
-    }
+    if footer_config:
+        final_config = {
+            'contact_name': footer_config.get('contact_name') if footer_config.get('contact_name') else DEFAULT_FOOTER_CONFIG['contact_name'],
+            'contact_phone': footer_config.get('contact_phone') if footer_config.get('contact_phone') else DEFAULT_FOOTER_CONFIG['contact_phone'],
+            'contact_email': footer_config.get('contact_email') if footer_config.get('contact_email') else DEFAULT_FOOTER_CONFIG['contact_email'],
+        }
+    else:
+        # No custom config, use defaults
+        final_config = DEFAULT_FOOTER_CONFIG.copy()
 
     # Return base64 encoded JSON
     return base64.b64encode(json.dumps(final_config).encode()).decode()
