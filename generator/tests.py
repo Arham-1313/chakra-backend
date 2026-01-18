@@ -1,3 +1,124 @@
 from django.test import TestCase
+from rest_framework.test import APITestCase
+from rest_framework import status
 
-# Create your tests here.
+from generator.models import Footer
+from filemanager.models import Folder
+
+
+class FooterModelTestCase(TestCase):
+    """Test cases for Footer model"""
+
+    def setUp(self):
+        """Set up test fixtures"""
+        # Create folder hierarchy: root -> department -> subdepartment
+        self.root_folder = Folder.objects.create(
+            folder_name='XML',
+            parent=None
+        )
+        self.dept_folder = Folder.objects.create(
+            folder_name='CSE',
+            parent=self.root_folder
+        )
+        self.sub_folder = Folder.objects.create(
+            folder_name='research',
+            parent=self.dept_folder
+        )
+
+    def test_footer_creation(self):
+        """Test creating a footer config"""
+        footer = Footer.objects.create(
+            folder=self.dept_folder,
+            contact_name='Dr. John Doe',
+            contact_phone='+91-1234-567890',
+            contact_email='john@iitr.ac.in'
+        )
+        self.assertEqual(footer.folder, self.dept_folder)
+        self.assertEqual(footer.contact_name, 'Dr. John Doe')
+        self.assertEqual(
+            str(footer), f'Footer: {self.dept_folder.folder_name}')
+
+    def test_footer_one_to_one_constraint(self):
+        """Test that only one footer can exist per folder"""
+        Footer.objects.create(
+            folder=self.dept_folder,
+            contact_name='Test Contact'
+        )
+        with self.assertRaises(Exception):
+            Footer.objects.create(
+                folder=self.dept_folder,
+                contact_name='Another Contact'
+            )
+
+    def test_get_footer_config_by_folder_direct(self):
+        """Test getting footer config for folder that has config"""
+        Footer.objects.create(
+            folder=self.dept_folder,
+            contact_name='Department Contact',
+            contact_phone='+91-9999-999999',
+            contact_email='dept@iitr.ac.in'
+        )
+        config = Footer.get_footer_config_by_folder(self.dept_folder.id)
+        self.assertIsNotNone(config)
+        self.assertEqual(config['contact_name'], 'Department Contact')
+        self.assertEqual(config['contact_phone'], '+91-9999-999999')
+
+    def test_get_footer_config_by_folder_inheritance(self):
+        """Test that subfolder inherits parent folder's footer config"""
+        Footer.objects.create(
+            folder=self.dept_folder,
+            contact_name='Department Contact',
+            contact_phone='+91-9999-999999'
+        )
+        # Get config for subfolder (should inherit from parent)
+        config = Footer.get_footer_config_by_folder(self.sub_folder.id)
+        self.assertIsNotNone(config)
+        self.assertEqual(config['contact_name'], 'Department Contact')
+
+    def test_get_footer_config_by_folder_no_config(self):
+        """Test that None is returned when no footer config exists"""
+        config = Footer.get_footer_config_by_folder(self.root_folder.id)
+        self.assertIsNone(config)
+
+
+class FooterAPITestCase(APITestCase):
+    """Test cases for Footer API endpoints"""
+
+    def setUp(self):
+        """Set up test fixtures"""
+        self.root_folder = Folder.objects.create(
+            folder_name='XML',
+            parent=None
+        )
+        self.dept_folder = Folder.objects.create(
+            folder_name='CSE',
+            parent=self.root_folder
+        )
+
+    def test_list_footers_unauthenticated(self):
+        """Test that unauthenticated users cannot list footers"""
+        response = self.client.get('/generator/footer/')
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_by_folder_endpoint(self):
+        """Test the by-folder endpoint returns correct config"""
+        Footer.objects.create(
+            folder=self.dept_folder,
+            contact_name='Test Contact',
+            contact_phone='+91-1111-111111',
+            contact_email='test@iitr.ac.in'
+        )
+        response = self.client.get(
+            f'/generator/footer/by-folder/{self.dept_folder.id}/')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['contact_name'], 'Test Contact')
+        self.assertTrue(response.data['is_custom'])
+
+    def test_by_folder_endpoint_no_config(self):
+        """Test that by-folder returns defaults when no config exists"""
+        response = self.client.get(
+            f'/generator/footer/by-folder/{self.root_folder.id}/')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertFalse(response.data['is_custom'])
+        # Should return default values
+        self.assertEqual(response.data['contact_phone'], '+91-1332-285311')

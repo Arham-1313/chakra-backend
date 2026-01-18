@@ -11,3 +11,16 @@ LINK_TEXT_REGEX = '(?<=>).*?(?=</a>)'
 LINK_MD_TEXT_REGEX = '(?<=\[).*?(?=\])'
 LINK_URL_REGEX = '(?<=a\shref=\").*?(?=\">)'
 LINK_MD_URL_REGEX = '(?<=\().*?(?=\))'
+
+# Default footer contact values (fallback when no custom config)
+DEFAULT_FOOTER_CONFIG = {
+    'contact_name': None,
+    'contact_phone': '+91-1332-285311',
+    'contact_email': 'registrar@iitr.ac.in',
+}
+
+# Default footer response for API (includes is_custom flag)
+DEFAULT_FOOTER_RESPONSE = {
+    **DEFAULT_FOOTER_CONFIG,
+    'is_custom': False,
+}

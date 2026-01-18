@@ -164,7 +164,7 @@ def json_to_xml(data: dict, is_hindi=False):
     """
     label = data.get('label', None)
     if label is None:
-        raise ("Label none of an element!")
+        raise ValueError("Label none of an element!")
     if (label == 'Table' and data.get("src", "") != ""):
         data = parse_csv(data.get("src"))
 
