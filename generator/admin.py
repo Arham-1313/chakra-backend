@@ -6,7 +6,8 @@ from generator.models import (
     XMLPage,
     Template,
     Menu,
-    Header
+    Header,
+    Footer,
 )
 
 
@@ -38,3 +39,11 @@ class Menu(admin.ModelAdmin):
 @admin.register(Header)
 class HeaderAdmin(admin.ModelAdmin):
     autocomplete_fields = ['folder']
+
+
+@admin.register(Footer)
+class FooterAdmin(admin.ModelAdmin):
+    autocomplete_fields = ['folder']
+    list_display = ['id', 'folder', 'contact_name',
+                    'contact_email', 'contact_phone']
+    search_fields = ['folder__folder_name', 'contact_name', 'contact_email']

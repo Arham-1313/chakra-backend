@@ -8,3 +8,4 @@ from generator.views.valid_nodes import ValidNodesApiView
 from generator.views.node import NodeAPIView
 from generator.views.template import TemplateAPIView
 from generator.views.menu import MenuViewSet
+from generator.views.footer import FooterViewSet

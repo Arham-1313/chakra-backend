@@ -1,4 +1,5 @@
 import base64
+import json
 import requests
 import urllib.parse
 
@@ -11,18 +12,18 @@ from chakra_backend.settings import (
     TRANSPILER_COMPONENTS_PATH,
     SERVER_URL,
     SECRET_FLASK
-
 )
 
 from filemanager.models import Folder
 from filemanager.utils.file import get_file_from_path
 from filemanager.utils.folder import get_folder_from_path
+from generator.constants import DEFAULT_FOOTER_CONFIG
 from generator.utils.parse_xml import json_from_file
 from rest_framework import status
 
 
 def generate_html(input_path: str, output_path: str = None, write_stdout: bool = False):
-    from generator.models import XMLPage, Header
+    from generator.models import XMLPage, Header, Footer
 
     # TODO: Correct the path of the header, footer parameters
 
@@ -31,7 +32,10 @@ def generate_html(input_path: str, output_path: str = None, write_stdout: bool =
         xml_page = XMLPage.objects.get(Q(file=file) | Q(draft_file=file))
         base64_json = xml_page.get_menu_for_page.menu.encode()
     except XMLPage.DoesNotExist:
-        raise "Page not found"
+        raise ValueError("Page not found")
+
+    # Get footer config as base64 JSON (similar to menu)
+    footer_config = get_footer_config_json(xml_page.id)
 
     params = {
         'write_stdout': write_stdout,
@@ -41,13 +45,42 @@ def generate_html(input_path: str, output_path: str = None, write_stdout: bool =
         'transpiler_path': urllib.parse.quote_plus(TRANSPILER_PATH),
         'menu': base64.b64encode(base64_json),
         'header': Header.get_header(xml_page.id),
+        'footer': footer_config,
         'secret_token': SECRET_FLASK
     }
     res = requests.get(SERVER_URL, params=params)
     if res.status_code != status.HTTP_200_OK:
-        raise "Error in generating html"
+        error_msg = f"Error in generating html. Status: {res.status_code}"
+        if hasattr(res, 'text') and res.text:
+            error_msg += f", Response: {res.text[:500]}"
+        raise Exception(error_msg)
     if write_stdout:
         return res.content
+
+
+def get_footer_config_json(xml_page_id):
+    """
+    Get the footer config for a given XML page as base64 JSON.
+    Returns base64 encoded JSON with contact details.
+    Falls back to default values if no custom config exists.
+    """
+    from generator.models import Footer
+
+    footer_config = Footer.get_footer_config(xml_page_id)
+
+    # Merge with defaults - use custom values if provided, otherwise defaults
+    if footer_config:
+        final_config = {
+            'contact_name': footer_config.get('contact_name') if footer_config.get('contact_name') else DEFAULT_FOOTER_CONFIG['contact_name'],
+            'contact_phone': footer_config.get('contact_phone') if footer_config.get('contact_phone') else DEFAULT_FOOTER_CONFIG['contact_phone'],
+            'contact_email': footer_config.get('contact_email') if footer_config.get('contact_email') else DEFAULT_FOOTER_CONFIG['contact_email'],
+        }
+    else:
+        # No custom config, use defaults
+        final_config = DEFAULT_FOOTER_CONFIG.copy()
+
+    # Return base64 encoded JSON
+    return base64.b64encode(json.dumps(final_config).encode()).decode()
 
 
 def get_xml_path_from_html_path(html_path: str):
