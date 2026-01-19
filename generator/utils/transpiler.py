@@ -69,15 +69,17 @@ def get_footer_config_json(xml_page_id):
     footer_config = Footer.get_footer_config(xml_page_id)
 
     # Merge with defaults - use custom values if provided, otherwise defaults
-    if footer_config:
+    # Convert None to empty string to avoid JSON null values
+    if footer_config is not None:
         final_config = {
-            'contact_name': footer_config.get('contact_name') if footer_config.get('contact_name') else DEFAULT_FOOTER_CONFIG['contact_name'],
+            'contact_name': footer_config.get('contact_name') if footer_config.get('contact_name') is not None else '',
             'contact_phone': footer_config.get('contact_phone') if footer_config.get('contact_phone') else DEFAULT_FOOTER_CONFIG['contact_phone'],
             'contact_email': footer_config.get('contact_email') if footer_config.get('contact_email') else DEFAULT_FOOTER_CONFIG['contact_email'],
         }
     else:
-        # No custom config, use defaults
         final_config = DEFAULT_FOOTER_CONFIG.copy()
+        final_config = {k: (v if v is not None else '')
+                        for k, v in final_config.items()}
 
     # Return base64 encoded JSON
     return base64.b64encode(json.dumps(final_config).encode()).decode()
