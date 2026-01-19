@@ -5,11 +5,12 @@ import urllib.parse
 from hashlib import sha256
 from generator.permissions.publish import FacultyProfilePermission
 
+from django.conf import settings
 from lxml import etree as ET
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework import mixins
 
 from chakra_auth.models import (
@@ -70,7 +71,8 @@ class XMLPageViewset(mixins.CreateModelMixin,
     queryset = XMLPage.objects.all()
     http_method_names = ["get", "post", "put", "delete"]
     # Skip authentication in DEBUG mode for local development
-    permission_classes = (AllowAny,) if settings.DEBUG else (IsAuthenticated, XMLPagePermission)
+    permission_classes = (AllowAny,) if settings.DEBUG else (
+        IsAuthenticated, XMLPagePermission)
     serializer_class = XMLPageSerializer
     elastic_search = SearchClient()
 
@@ -141,7 +143,7 @@ class XMLPageViewset(mixins.CreateModelMixin,
             template_id = int(template_id)
         except ValueError:
             template_id = None
-        if(parent_node_pk is None or title is None):
+        if (parent_node_pk is None or title is None):
             return Response({"msg": "Missing parameter filename or parent_node_pk"}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
@@ -281,7 +283,7 @@ class XMLPageViewset(mixins.CreateModelMixin,
         xml_node_images = xml_node + "/assets/"
 
         for image in os.listdir(xml_node_images):
-            if(image.startswith(sha256(str(pk).encode('utf-8')).hexdigest())):
+            if (image.startswith(sha256(str(pk).encode('utf-8')).hexdigest())):
                 image_path = os.path.join(xml_node_images, image)
                 os.remove(image_path)
 
@@ -289,7 +291,7 @@ class XMLPageViewset(mixins.CreateModelMixin,
             html_node = xml_page_obj.page.file.folder.path
             html_node_images = html_node + "/assets/"
             for image in os.listdir(html_node_images):
-                if(image.startswith(sha256(f"{str(pk)}".encode('utf-8')).hexdigest())):
+                if (image.startswith(sha256(f"{str(pk)}".encode('utf-8')).hexdigest())):
                     image_path = os.path.join(html_node_images, image)
                     os.remove(image_path)
 
@@ -428,7 +430,7 @@ class XMLPageViewset(mixins.CreateModelMixin,
             menu.set('xml_page_id', str(duplicate_xmlpage.id))
 
         for meta in myroot.iter('Meta'):
-            if(meta.get("name") == "title"):
+            if (meta.get("name") == "title"):
                 meta.set("content", title)
 
         for image in myroot.iter('Image'):
@@ -566,7 +568,7 @@ class XMLPageViewset(mixins.CreateModelMixin,
             status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['get'], url_path='eng', url_name='eng', permission_classes=[IsNodeOrPageMaintainer])
-    def get_eng_json(self,request,pk):
+    def get_eng_json(self, request, pk):
         xmlpage = None
         try:
             xmlpage = XMLPage.objects.get(id=int(pk))
@@ -578,15 +580,15 @@ class XMLPageViewset(mixins.CreateModelMixin,
             return Response({"error": f"{ae}"}, status.HTTP_404_NOT_FOUND)
 
         folder = xmlpage.get_folder
-        eng_folder_name = folder.path.replace("/Hindi","")
+        eng_folder_name = folder.path.replace("/Hindi", "")
         if xmlpage.file:
             title = list(xmlpage.file.file_name.split(".xml"))[0]
         else:
             title = list(xmlpage.draft_file.file_name.split(".xml"))[0]
         if os.path.exists(f"{eng_folder_name}/{title}.xml"):
-            xml_path=f"{eng_folder_name}/{title}.xml"
+            xml_path = f"{eng_folder_name}/{title}.xml"
         elif os.path.exists(f"{eng_folder_name}/{title}.xml.draft"):
-            xml_path=f"{eng_folder_name}/{title}.xml.draft"
+            xml_path = f"{eng_folder_name}/{title}.xml.draft"
         else:
             xml_eng = XMLPage.objects.get(title=title)
             if xml_eng.file:
@@ -669,7 +671,7 @@ class XMLPageViewset(mixins.CreateModelMixin,
             if cache.get(str(pk)):
                 task = AsyncResult(cache.get(str(pk)))
                 data = task.result or task.state
-                if(data == "PENDING"):
+                if (data == "PENDING"):
                     return Response({"error": "Page Conversion is already in Progress"}, status=status.HTTP_200_OK)
 
             task = write_xml_hindi.delay(
@@ -691,49 +693,52 @@ class XMLPageViewset(mixins.CreateModelMixin,
             {"msg": "Page Conversion Initiated"},
             status=status.HTTP_200_OK
         )
+
+
 class KeyWordsFacultyProfileView(APIView):
-    
+
     permission_classes = [FacultyProfilePermission]
 
     def post(self, request):
         emp_id = request.data.get('employee_id', None)
         dept = request.data.get('dept', None)
-        (fac_prof_xml,_,error, response) = get_faculty_details(dept=dept,emp_id=emp_id) 
-        if error :
+        (fac_prof_xml, _, error, response) = get_faculty_details(
+            dept=dept, emp_id=emp_id)
+        if error:
             return response
 
         action = request.data.get('action', None)
-        file_path = fac_prof_xml.draft_file.path if fac_prof_xml.draft_file is not None else fac_prof_xml.file.path 
+        file_path = fac_prof_xml.draft_file.path if fac_prof_xml.draft_file is not None else fac_prof_xml.file.path
         tree = ET.parse(file_path)
         myroot = tree.getroot()
         for head in myroot.findall('Head'):
             for meta in head.findall('Meta'):
                 for attr, value in meta.items():
-                    if attr == "name" and value=="keywords":
+                    if attr == "name" and value == "keywords":
                         keys = meta.attrib['content']
                         search_keywords = keys.split()
 
         if action == "get":
             data = []
             keys = " ".join(list(search_keywords))
-            data.append({"keyword": keys, "id":1})
-            try :
+            data.append({"keyword": keys, "id": 1})
+            try:
                 return Response(data, status=status.HTTP_200_OK)
-            except Exception as e :
+            except Exception as e:
                 return Response(status=status.HTTP_400_BAD_REQUEST, data="Something went wrong. Try again")
-        
+
         if action == "put":
-            keys = request.data.get('keyword',None)
-             
-            if keys is None: 
+            keys = request.data.get('keyword', None)
+
+            if keys is None:
                 return Response({"msg": "Keyword not found"}, status=status.HTTP_400_BAD_REQUEST)
-            
+
             search_keywords = keys.split()
             keys = " ".join(list(search_keywords))
             for head in myroot.findall('Head'):
                 for meta in head.findall('Meta'):
                     for attr, value in meta.items():
-                        if attr == "name" and value=="keywords":
+                        if attr == "name" and value == "keywords":
                             meta.set("content", keys)
             try:
                 if not fac_prof_xml.draft_file:
@@ -744,14 +749,13 @@ class KeyWordsFacultyProfileView(APIView):
                     )
                     fac_prof_xml.draft_file = draft_file
                     fac_prof_xml.save()
-                
+
                 tree.write(fac_prof_xml.draft_file.path)
-                data ={}
+                data = {}
                 data["keyword"] = keys
                 data["id"] = 1
                 return Response(data, status=status.HTTP_201_CREATED)
-            except Exception as e :
+            except Exception as e:
                 return Response(status=status.HTTP_400_BAD_REQUEST, data="Something went wrong. Try again")
 
         return Response({"msg": "Action not supported"}, status=status.HTTP_400_BAD_REQUEST)
-        
