@@ -82,54 +82,51 @@ def generate_html(input_path: str, output_path: str = None, write_stdout: bool =
     elif not params['footer'] or len(params['footer']) == 0:
         logger.error(f"footer value is empty in params dict for xml_page_id {xml_page.id}")
     
-    # Log the full request details for debugging
-    try:
-        # Build the full URL to see what's being sent
-        from urllib.parse import urlencode
-        query_string = urlencode(params)
-        full_url = f"{SERVER_URL}?{query_string}"
-        
-        logger.info(f"=== Request to Scala Server ===")
-        logger.info(f"Server URL: {SERVER_URL}")
-        logger.info(f"Full URL length: {len(full_url)} characters")
-        logger.info(f"Parameters:")
-        for key, value in params.items():
-            if key == 'secret_token':
-                logger.info(f"  {key}: {'*' * min(len(str(value)), 20)} (hidden)")
-            elif key == 'menu':
-                logger.info(f"  {key}: {len(str(value))} bytes (base64 encoded)")
-            elif key == 'header':
-                logger.info(f"  {key}: {value if value else 'None/Empty'}")
-                if value:
-                    logger.info(f"  {key} (length): {len(str(value))} chars")
-            elif key == 'footer':
-                logger.info(f"  {key}: length={len(str(value))} chars")
-                # Try to decode footer to see what's being sent
-                try:
-                    decoded_footer = base64.b64decode(value).decode('utf-8')
-                    footer_dict = json.loads(decoded_footer)
-                    logger.info(f"  {key} (decoded): {footer_dict}")
-                except Exception as e:
-                    logger.warning(f"  {key} (decoded): Could not decode - {e}")
-                    logger.info(f"  {key} (raw first 100 chars): {str(value)[:100]}")
+    # Log the request details for debugging
+    logger.info(f"=== Request to Scala Server ===")
+    logger.info(f"Server URL: {SERVER_URL}")
+    logger.info(f"Using POST with JSON body (to avoid URL length limits)")
+    logger.info(f"Parameters:")
+    for key, value in params.items():
+        if key == 'secret_token':
+            logger.info(f"  {key}: {'*' * min(len(str(value)), 20)} (hidden)")
+        elif key == 'menu':
+            # Convert bytes to string for JSON serialization
+            menu_val = value.decode('utf-8') if isinstance(value, bytes) else str(value)
+            logger.info(f"  {key}: {len(menu_val)} chars (base64 encoded)")
+        elif key == 'header':
+            logger.info(f"  {key}: {value if value else 'None/Empty'}")
+            if value:
+                logger.info(f"  {key} (length): {len(str(value))} chars")
+        elif key == 'footer':
+            logger.info(f"  {key}: length={len(str(value))} chars")
+            # Try to decode footer to see what's being sent
+            try:
+                decoded_footer = base64.b64decode(value).decode('utf-8')
+                footer_dict = json.loads(decoded_footer)
+                logger.info(f"  {key} (decoded): {footer_dict}")
+            except Exception as e:
+                logger.warning(f"  {key} (decoded): Could not decode - {e}")
+                logger.info(f"  {key} (raw first 100 chars): {str(value)[:100]}")
+        else:
+            value_str = str(value)
+            if len(value_str) > 100:
+                logger.info(f"  {key}: {value_str[:100]}... (truncated, total length: {len(value_str)})")
             else:
-                value_str = str(value)
-                if len(value_str) > 100:
-                    logger.info(f"  {key}: {value_str[:100]}... (truncated, total length: {len(value_str)})")
-                else:
-                    logger.info(f"  {key}: {value_str}")
-        
-        # Log URL length warning if it's too long
-        if len(full_url) > 2048:
-            logger.warning(f"⚠️  WARNING: URL length ({len(full_url)}) exceeds 2048 characters! "
-                          f"This may cause truncation on some servers/proxies.")
-        
-        logger.info(f"Full URL (first 500 chars): {full_url[:500]}...")
-        logger.info(f"=== End Request Details ===")
-    except Exception as e:
-        logger.error(f"Error logging request details: {e}", exc_info=True)
+                logger.info(f"  {key}: {value_str}")
+    logger.info(f"=== End Request Details ===")
     
-    res = requests.get(SERVER_URL, params=params)
+    # Prepare params for JSON - convert bytes to string
+    json_params = {}
+    for key, value in params.items():
+        if isinstance(value, bytes):
+            json_params[key] = value.decode('utf-8')
+        else:
+            json_params[key] = value
+    
+    # Use POST with JSON body to avoid URL length truncation (was causing footer to be empty!)
+    # The Flask app.py now supports both GET and POST
+    res = requests.post(SERVER_URL, json=json_params)
     
     # Log response details
     logger.info(f"=== Response from Scala Server ===")
