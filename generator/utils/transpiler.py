@@ -24,6 +24,9 @@ from rest_framework import status
 
 def generate_html(input_path: str, output_path: str = None, write_stdout: bool = False):
     from generator.models import XMLPage, Header, Footer
+    import logging
+
+    logger = logging.getLogger(__name__)
 
     # TODO: Correct the path of the header, footer parameters
 
@@ -36,6 +39,13 @@ def generate_html(input_path: str, output_path: str = None, write_stdout: bool =
 
     # Get footer config as base64 JSON (similar to menu)
     footer_config = get_footer_config_json(xml_page.id)
+    
+    # Log footer config for debugging
+    if not footer_config or len(footer_config) == 0:
+        logger.error(f"footer_config is empty for xml_page_id {xml_page.id}, input_path: {input_path}")
+    else:
+        logger.info(f"footer_config length: {len(footer_config)} for xml_page_id {xml_page.id}")
+        logger.debug(f"footer_config (first 100 chars): {footer_config[:100]}")
 
     params = {
         'write_stdout': write_stdout,
@@ -48,6 +58,13 @@ def generate_html(input_path: str, output_path: str = None, write_stdout: bool =
         'footer': footer_config,
         'secret_token': SECRET_FLASK
     }
+    
+    # Verify footer is in params
+    if 'footer' not in params:
+        logger.error(f"footer key missing from params dict for xml_page_id {xml_page.id}")
+    elif not params['footer'] or len(params['footer']) == 0:
+        logger.error(f"footer value is empty in params dict for xml_page_id {xml_page.id}")
+    
     res = requests.get(SERVER_URL, params=params)
     if res.status_code != status.HTTP_200_OK:
         error_msg = f"Error in generating html. Status: {res.status_code}"
@@ -65,24 +82,79 @@ def get_footer_config_json(xml_page_id):
     Falls back to default values if no custom config exists.
     """
     from generator.models import Footer
+    import logging
 
-    footer_config = Footer.get_footer_config(xml_page_id)
+    logger = logging.getLogger(__name__)
+
+    try:
+        footer_config = Footer.get_footer_config(xml_page_id)
+    except Exception as e:
+        logger.error(f"Error getting footer config for xml_page_id {xml_page_id}: {e}", exc_info=True)
+        footer_config = None
+
+    # Ensure DEFAULT_FOOTER_CONFIG is available and valid
+    if not DEFAULT_FOOTER_CONFIG or not isinstance(DEFAULT_FOOTER_CONFIG, dict):
+        logger.error(f"DEFAULT_FOOTER_CONFIG is invalid: {DEFAULT_FOOTER_CONFIG}")
+        # Fallback hardcoded values if DEFAULT_FOOTER_CONFIG is broken
+        default_config = {
+            'contact_name': '',
+            'contact_phone': '+91-1332-285311',
+            'contact_email': 'registrar@iitr.ac.in',
+        }
+    else:
+        default_config = DEFAULT_FOOTER_CONFIG.copy()
 
     # Merge with defaults - use custom values if provided, otherwise defaults
     # Convert None to empty string to avoid JSON null values
-    if footer_config is not None:
+    if footer_config is not None and isinstance(footer_config, dict):
         final_config = {
             'contact_name': footer_config.get('contact_name') if footer_config.get('contact_name') is not None else '',
-            'contact_phone': footer_config.get('contact_phone') if footer_config.get('contact_phone') else DEFAULT_FOOTER_CONFIG['contact_phone'],
-            'contact_email': footer_config.get('contact_email') if footer_config.get('contact_email') else DEFAULT_FOOTER_CONFIG['contact_email'],
+            'contact_phone': footer_config.get('contact_phone') if footer_config.get('contact_phone') else default_config.get('contact_phone', ''),
+            'contact_email': footer_config.get('contact_email') if footer_config.get('contact_email') else default_config.get('contact_email', ''),
         }
     else:
-        final_config = DEFAULT_FOOTER_CONFIG.copy()
+        final_config = default_config.copy()
         final_config = {k: (v if v is not None else '')
                         for k, v in final_config.items()}
 
+    # Ensure final_config is not empty
+    if not final_config:
+        logger.error(f"final_config is empty for xml_page_id {xml_page_id}, using hardcoded fallback")
+        final_config = {
+            'contact_name': '',
+            'contact_phone': '+91-1332-285311',
+            'contact_email': 'registrar@iitr.ac.in',
+        }
+
     # Return base64 encoded JSON
-    return base64.b64encode(json.dumps(final_config).encode()).decode()
+    try:
+        json_str = json.dumps(final_config)
+        if not json_str or json_str == '{}':
+            logger.error(f"JSON serialization produced empty string for xml_page_id {xml_page_id}")
+            # Fallback to default JSON
+            json_str = json.dumps({
+                'contact_name': '',
+                'contact_phone': '+91-1332-285311',
+                'contact_email': 'registrar@iitr.ac.in',
+            })
+        encoded = base64.b64encode(json_str.encode()).decode()
+        if not encoded or len(encoded) == 0:
+            logger.error(f"Base64 encoding produced empty string for xml_page_id {xml_page_id}")
+            # Fallback encoding
+            encoded = base64.b64encode(json.dumps({
+                'contact_name': '',
+                'contact_phone': '+91-1332-285311',
+                'contact_email': 'registrar@iitr.ac.in',
+            }).encode()).decode()
+        return encoded
+    except Exception as e:
+        logger.error(f"Error encoding footer config for xml_page_id {xml_page_id}: {e}", exc_info=True)
+        # Return a safe fallback base64 encoded JSON
+        return base64.b64encode(json.dumps({
+            'contact_name': '',
+            'contact_phone': '+91-1332-285311',
+            'contact_email': 'registrar@iitr.ac.in',
+        }).encode()).decode()
 
 
 def get_xml_path_from_html_path(html_path: str):
