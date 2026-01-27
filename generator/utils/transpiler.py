@@ -37,6 +37,15 @@ def generate_html(input_path: str, output_path: str = None, write_stdout: bool =
     except XMLPage.DoesNotExist:
         raise ValueError("Page not found")
 
+    # Get header URL
+    header_url = Header.get_header(xml_page.id)
+    
+    # Log header for debugging
+    if not header_url or len(str(header_url)) == 0:
+        logger.warning(f"header_url is empty/None for xml_page_id {xml_page.id}, input_path: {input_path}")
+    else:
+        logger.info(f"header_url retrieved for xml_page_id {xml_page.id}: {header_url}")
+    
     # Get footer config as base64 JSON (similar to menu)
     footer_config = get_footer_config_json(xml_page.id)
     
@@ -54,10 +63,18 @@ def generate_html(input_path: str, output_path: str = None, write_stdout: bool =
         'transpiler_components_path': urllib.parse.quote_plus(TRANSPILER_COMPONENTS_PATH),
         'transpiler_path': urllib.parse.quote_plus(TRANSPILER_PATH),
         'menu': base64.b64encode(base64_json),
-        'header': Header.get_header(xml_page.id),
+        'header': header_url,
         'footer': footer_config,
         'secret_token': SECRET_FLASK
     }
+    
+    # Verify header is in params
+    if 'header' not in params:
+        logger.error(f"header key missing from params dict for xml_page_id {xml_page.id}")
+    elif not params['header'] or len(str(params['header'])) == 0:
+        logger.warning(f"header value is empty/None in params dict for xml_page_id {xml_page.id}")
+    else:
+        logger.info(f"header value in params: {params['header']}")
     
     # Verify footer is in params
     if 'footer' not in params:
@@ -65,11 +82,69 @@ def generate_html(input_path: str, output_path: str = None, write_stdout: bool =
     elif not params['footer'] or len(params['footer']) == 0:
         logger.error(f"footer value is empty in params dict for xml_page_id {xml_page.id}")
     
+    # Log the full request details for debugging
+    try:
+        # Build the full URL to see what's being sent
+        from urllib.parse import urlencode
+        query_string = urlencode(params)
+        full_url = f"{SERVER_URL}?{query_string}"
+        
+        logger.info(f"=== Request to Scala Server ===")
+        logger.info(f"Server URL: {SERVER_URL}")
+        logger.info(f"Full URL length: {len(full_url)} characters")
+        logger.info(f"Parameters:")
+        for key, value in params.items():
+            if key == 'secret_token':
+                logger.info(f"  {key}: {'*' * min(len(str(value)), 20)} (hidden)")
+            elif key == 'menu':
+                logger.info(f"  {key}: {len(str(value))} bytes (base64 encoded)")
+            elif key == 'header':
+                logger.info(f"  {key}: {value if value else 'None/Empty'}")
+                if value:
+                    logger.info(f"  {key} (length): {len(str(value))} chars")
+            elif key == 'footer':
+                logger.info(f"  {key}: length={len(str(value))} chars")
+                # Try to decode footer to see what's being sent
+                try:
+                    decoded_footer = base64.b64decode(value).decode('utf-8')
+                    footer_dict = json.loads(decoded_footer)
+                    logger.info(f"  {key} (decoded): {footer_dict}")
+                except Exception as e:
+                    logger.warning(f"  {key} (decoded): Could not decode - {e}")
+                    logger.info(f"  {key} (raw first 100 chars): {str(value)[:100]}")
+            else:
+                value_str = str(value)
+                if len(value_str) > 100:
+                    logger.info(f"  {key}: {value_str[:100]}... (truncated, total length: {len(value_str)})")
+                else:
+                    logger.info(f"  {key}: {value_str}")
+        
+        # Log URL length warning if it's too long
+        if len(full_url) > 2048:
+            logger.warning(f"⚠️  WARNING: URL length ({len(full_url)}) exceeds 2048 characters! "
+                          f"This may cause truncation on some servers/proxies.")
+        
+        logger.info(f"Full URL (first 500 chars): {full_url[:500]}...")
+        logger.info(f"=== End Request Details ===")
+    except Exception as e:
+        logger.error(f"Error logging request details: {e}", exc_info=True)
+    
     res = requests.get(SERVER_URL, params=params)
+    
+    # Log response details
+    logger.info(f"=== Response from Scala Server ===")
+    logger.info(f"Status Code: {res.status_code}")
+    logger.info(f"Response Headers: {dict(res.headers)}")
+    if hasattr(res, 'text') and res.text:
+        logger.debug(f"Response text (first 500 chars): {res.text[:500]}")
+    logger.info(f"Response content length: {len(res.content) if res.content else 0} bytes")
+    logger.info(f"=== End Response Details ===")
+    
     if res.status_code != status.HTTP_200_OK:
         error_msg = f"Error in generating html. Status: {res.status_code}"
         if hasattr(res, 'text') and res.text:
             error_msg += f", Response: {res.text[:500]}"
+        logger.error(error_msg)
         raise Exception(error_msg)
     if write_stdout:
         return res.content
