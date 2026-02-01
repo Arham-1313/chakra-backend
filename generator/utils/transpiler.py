@@ -34,7 +34,7 @@ def generate_html(input_path: str, output_path: str = None, write_stdout: bool =
     except XMLPage.DoesNotExist:
         raise ValueError("Page not found")
 
-    # Get footer config as base64 JSON (similar to menu)
+    header_url = Header.get_header(xml_page.id)
     footer_config = get_footer_config_json(xml_page.id)
 
     params = {
@@ -44,11 +44,21 @@ def generate_html(input_path: str, output_path: str = None, write_stdout: bool =
         'transpiler_components_path': urllib.parse.quote_plus(TRANSPILER_COMPONENTS_PATH),
         'transpiler_path': urllib.parse.quote_plus(TRANSPILER_PATH),
         'menu': base64.b64encode(base64_json),
-        'header': Header.get_header(xml_page.id),
+        'header': header_url,
         'footer': footer_config,
         'secret_token': SECRET_FLASK
     }
-    res = requests.get(SERVER_URL, params=params)
+
+    # Prepare params for JSON - convert bytes to string
+    json_params = {}
+    for key, value in params.items():
+        if isinstance(value, bytes):
+            json_params[key] = value.decode('utf-8')
+        else:
+            json_params[key] = value
+
+    res = requests.post(SERVER_URL, json=json_params)
+
     if res.status_code != status.HTTP_200_OK:
         error_msg = f"Error in generating html. Status: {res.status_code}"
         if hasattr(res, 'text') and res.text:
@@ -66,23 +76,60 @@ def get_footer_config_json(xml_page_id):
     """
     from generator.models import Footer
 
-    footer_config = Footer.get_footer_config(xml_page_id)
+    try:
+        footer_config = Footer.get_footer_config(xml_page_id)
+    except Exception:
+        footer_config = None
 
-    # Merge with defaults - use custom values if provided, otherwise defaults
-    # Convert None to empty string to avoid JSON null values
-    if footer_config is not None:
-        final_config = {
-            'contact_name': footer_config.get('contact_name') if footer_config.get('contact_name') is not None else '',
-            'contact_phone': footer_config.get('contact_phone') if footer_config.get('contact_phone') else DEFAULT_FOOTER_CONFIG['contact_phone'],
-            'contact_email': footer_config.get('contact_email') if footer_config.get('contact_email') else DEFAULT_FOOTER_CONFIG['contact_email'],
+    if not DEFAULT_FOOTER_CONFIG or not isinstance(DEFAULT_FOOTER_CONFIG, dict):
+        default_config = {
+            'contact_name': '',
+            'contact_phone': '+91-1332-285311',
+            'contact_email': 'registrar@iitr.ac.in',
         }
     else:
-        final_config = DEFAULT_FOOTER_CONFIG.copy()
+        default_config = DEFAULT_FOOTER_CONFIG.copy()
+
+    if footer_config is not None and isinstance(footer_config, dict):
+        final_config = {
+            'contact_name': footer_config.get('contact_name') if footer_config.get('contact_name') is not None else '',
+            'contact_phone': footer_config.get('contact_phone') if footer_config.get('contact_phone') else default_config.get('contact_phone', ''),
+            'contact_email': footer_config.get('contact_email') if footer_config.get('contact_email') else default_config.get('contact_email', ''),
+        }
+    else:
+        final_config = default_config.copy()
         final_config = {k: (v if v is not None else '')
                         for k, v in final_config.items()}
 
-    # Return base64 encoded JSON
-    return base64.b64encode(json.dumps(final_config).encode()).decode()
+    if not final_config:
+        final_config = {
+            'contact_name': '',
+            'contact_phone': '+91-1332-285311',
+            'contact_email': 'registrar@iitr.ac.in',
+        }
+
+    try:
+        json_str = json.dumps(final_config)
+        if not json_str or json_str == '{}':
+            json_str = json.dumps({
+                'contact_name': '',
+                'contact_phone': '+91-1332-285311',
+                'contact_email': 'registrar@iitr.ac.in',
+            })
+        encoded = base64.b64encode(json_str.encode()).decode()
+        if not encoded or len(encoded) == 0:
+            encoded = base64.b64encode(json.dumps({
+                'contact_name': '',
+                'contact_phone': '+91-1332-285311',
+                'contact_email': 'registrar@iitr.ac.in',
+            }).encode()).decode()
+        return encoded
+    except Exception:
+        return base64.b64encode(json.dumps({
+            'contact_name': '',
+            'contact_phone': '+91-1332-285311',
+            'contact_email': 'registrar@iitr.ac.in',
+        }).encode()).decode()
 
 
 def get_xml_path_from_html_path(html_path: str):

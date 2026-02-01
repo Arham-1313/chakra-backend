@@ -265,3 +265,95 @@ INTERNAL_IPS = [
     "127.0.0.1",
     # ...
 ]
+
+# Logging Configuration
+# Use web_server_logs if it exists (production Docker mount), otherwise use local logs directory
+if os.path.exists('/web_server_logs'):
+    LOGS_DIR = '/web_server_logs'
+elif os.path.exists('web_server_logs'):
+    LOGS_DIR = os.path.join(BASE_DIR, 'web_server_logs')
+else:
+    LOGS_DIR = os.path.join(BASE_DIR, 'logs')
+
+# Create logs directory if it doesn't exist
+if not os.path.exists(LOGS_DIR):
+    try:
+        os.makedirs(LOGS_DIR, exist_ok=True)
+    except (OSError, PermissionError) as e:
+        # If we can't create the directory, fall back to console-only logging
+        LOGS_DIR = None
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'verbose': {
+            'format': '{levelname} {asctime} {module} {process:d} {thread:d} {message}',
+            'style': '{',
+        },
+        'simple': {
+            'format': '{levelname} {asctime} {module} {message}',
+            'style': '{',
+        },
+    },
+    'filters': {
+        'require_debug_true': {
+            '()': 'django.utils.log.RequireDebugTrue',
+        },
+    },
+    'handlers': {
+        'console': {
+            'level': 'INFO',
+            'class': 'logging.StreamHandler',
+            'formatter': 'simple',
+            'stream': 'ext://sys.stdout',
+        },
+    },
+    'root': {
+        'handlers': ['console'],
+        'level': 'INFO',
+    },
+    'loggers': {
+        'django': {
+            'handlers': ['console'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+        'generator': {
+            'handlers': ['console'],
+            'level': 'DEBUG',
+            'propagate': False,
+        },
+        'generator.utils.transpiler': {
+            'handlers': ['console'],
+            'level': 'DEBUG',
+            'propagate': False,
+        },
+        'generator.models.footer': {
+            'handlers': ['console'],
+            'level': 'DEBUG',
+            'propagate': False,
+        },
+    },
+}
+
+# Add file handlers only if LOGS_DIR is available
+if LOGS_DIR:
+    LOGGING['handlers']['file'] = {
+        'level': 'INFO',
+        'class': 'logging.FileHandler',
+        'filename': os.path.join(LOGS_DIR, 'django.log'),
+        'formatter': 'verbose',
+    }
+    LOGGING['handlers']['generator_file'] = {
+        'level': 'DEBUG',
+        'class': 'logging.FileHandler',
+        'filename': os.path.join(LOGS_DIR, 'generator.log'),
+        'formatter': 'verbose',
+    }
+    
+    # Add file handlers to loggers
+    LOGGING['loggers']['django']['handlers'].append('file')
+    LOGGING['loggers']['generator']['handlers'].append('generator_file')
+    LOGGING['loggers']['generator.utils.transpiler']['handlers'].append('generator_file')
+    LOGGING['loggers']['generator.models.footer']['handlers'].append('generator_file')
