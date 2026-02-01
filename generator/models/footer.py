@@ -46,41 +46,22 @@ class Footer(models.Model):
         It walks up the folder hierarchy to find the nearest Footer config.
         Returns a dict with footer config or None if no custom config exists.
         """
-        import logging
-        logger = logging.getLogger(__name__)
-
         try:
             xml_page = XMLPage.objects.get(id=xml_page_id)
         except XMLPage.DoesNotExist:
-            logger.warning(f"XMLPage with id {xml_page_id} does not exist")
-            return None
-        except Exception as e:
-            logger.error(f"Error getting XMLPage with id {xml_page_id}: {e}", exc_info=True)
             return None
 
-        try:
-            folder = xml_page.get_folder
-            if folder is None:
-                logger.warning(f"XMLPage {xml_page_id} has no associated folder (both file and draft_file are None)")
-                return None
-
-            while folder is not None:
-                try:
-                    footer = Footer.objects.get(folder=folder)
-                    return {
-                        'contact_name': footer.contact_name,
-                        'contact_phone': footer.contact_phone,
-                        'contact_email': footer.contact_email,
-                    }
-                except Footer.DoesNotExist:
-                    folder = folder.parent
-                except Exception as e:
-                    logger.error(f"Error getting Footer for folder {folder.id if folder else None}: {e}", exc_info=True)
-                    folder = folder.parent if folder else None
-
-        except Exception as e:
-            logger.error(f"Error walking folder hierarchy for xml_page_id {xml_page_id}: {e}", exc_info=True)
-            return None
+        folder = xml_page.get_folder
+        while folder is not None:
+            try:
+                footer = Footer.objects.get(folder=folder)
+                return {
+                    'contact_name': footer.contact_name,
+                    'contact_phone': footer.contact_phone,
+                    'contact_email': footer.contact_email,
+                }
+            except Footer.DoesNotExist:
+                folder = folder.parent
 
         return None
 

@@ -24,9 +24,6 @@ from rest_framework import status
 
 def generate_html(input_path: str, output_path: str = None, write_stdout: bool = False):
     from generator.models import XMLPage, Header, Footer
-    import logging
-
-    logger = logging.getLogger(__name__)
 
     # TODO: Correct the path of the header, footer parameters
 
@@ -37,24 +34,8 @@ def generate_html(input_path: str, output_path: str = None, write_stdout: bool =
     except XMLPage.DoesNotExist:
         raise ValueError("Page not found")
 
-    # Get header URL
     header_url = Header.get_header(xml_page.id)
-    
-    # Log header for debugging
-    if not header_url or len(str(header_url)) == 0:
-        logger.warning(f"header_url is empty/None for xml_page_id {xml_page.id}, input_path: {input_path}")
-    else:
-        logger.info(f"header_url retrieved for xml_page_id {xml_page.id}: {header_url}")
-    
-    # Get footer config as base64 JSON (similar to menu)
     footer_config = get_footer_config_json(xml_page.id)
-    
-    # Log footer config for debugging
-    if not footer_config or len(footer_config) == 0:
-        logger.error(f"footer_config is empty for xml_page_id {xml_page.id}, input_path: {input_path}")
-    else:
-        logger.info(f"footer_config length: {len(footer_config)} for xml_page_id {xml_page.id}")
-        logger.debug(f"footer_config (first 100 chars): {footer_config[:100]}")
 
     params = {
         'write_stdout': write_stdout,
@@ -67,55 +48,7 @@ def generate_html(input_path: str, output_path: str = None, write_stdout: bool =
         'footer': footer_config,
         'secret_token': SECRET_FLASK
     }
-    
-    # Verify header is in params
-    if 'header' not in params:
-        logger.error(f"header key missing from params dict for xml_page_id {xml_page.id}")
-    elif not params['header'] or len(str(params['header'])) == 0:
-        logger.warning(f"header value is empty/None in params dict for xml_page_id {xml_page.id}")
-    else:
-        logger.info(f"header value in params: {params['header']}")
-    
-    # Verify footer is in params
-    if 'footer' not in params:
-        logger.error(f"footer key missing from params dict for xml_page_id {xml_page.id}")
-    elif not params['footer'] or len(params['footer']) == 0:
-        logger.error(f"footer value is empty in params dict for xml_page_id {xml_page.id}")
-    
-    # Log the request details for debugging
-    logger.info(f"=== Request to Scala Server ===")
-    logger.info(f"Server URL: {SERVER_URL}")
-    logger.info(f"Using POST with JSON body (to avoid URL length limits)")
-    logger.info(f"Parameters:")
-    for key, value in params.items():
-        if key == 'secret_token':
-            logger.info(f"  {key}: {'*' * min(len(str(value)), 20)} (hidden)")
-        elif key == 'menu':
-            # Convert bytes to string for JSON serialization
-            menu_val = value.decode('utf-8') if isinstance(value, bytes) else str(value)
-            logger.info(f"  {key}: {len(menu_val)} chars (base64 encoded)")
-        elif key == 'header':
-            logger.info(f"  {key}: {value if value else 'None/Empty'}")
-            if value:
-                logger.info(f"  {key} (length): {len(str(value))} chars")
-        elif key == 'footer':
-            logger.info(f"  {key}: length={len(str(value))} chars")
-            # Try to decode footer to see what's being sent
-            try:
-                decoded_footer = base64.b64decode(value).decode('utf-8')
-                footer_dict = json.loads(decoded_footer)
-                logger.info(f"  {key} (decoded): {footer_dict}")
-            except Exception as e:
-                logger.warning(f"  {key} (decoded): Could not decode - {e}")
-                logger.info(f"  {key} (raw first 100 chars): {str(value)[:100]}")
-        else:
-            value_str = str(value)
-            if len(value_str) > 100:
-                logger.info(f"  {key}: {value_str[:100]}... (truncated, total length: {len(value_str)})")
-            else:
-                logger.info(f"  {key}: {value_str}")
-    logger.info(f"=== End Request Details ===")
-    
+
     # Prepare params for JSON - convert bytes to string
     json_params = {}
     for key, value in params.items():
@@ -123,25 +56,13 @@ def generate_html(input_path: str, output_path: str = None, write_stdout: bool =
             json_params[key] = value.decode('utf-8')
         else:
             json_params[key] = value
-    
-    # Use POST with JSON body to avoid URL length truncation (was causing footer to be empty!)
-    # The Flask app.py now supports both GET and POST
+
     res = requests.post(SERVER_URL, json=json_params)
-    
-    # Log response details
-    logger.info(f"=== Response from Scala Server ===")
-    logger.info(f"Status Code: {res.status_code}")
-    logger.info(f"Response Headers: {dict(res.headers)}")
-    if hasattr(res, 'text') and res.text:
-        logger.debug(f"Response text (first 500 chars): {res.text[:500]}")
-    logger.info(f"Response content length: {len(res.content) if res.content else 0} bytes")
-    logger.info(f"=== End Response Details ===")
-    
+
     if res.status_code != status.HTTP_200_OK:
         error_msg = f"Error in generating html. Status: {res.status_code}"
         if hasattr(res, 'text') and res.text:
             error_msg += f", Response: {res.text[:500]}"
-        logger.error(error_msg)
         raise Exception(error_msg)
     if write_stdout:
         return res.content
@@ -154,20 +75,13 @@ def get_footer_config_json(xml_page_id):
     Falls back to default values if no custom config exists.
     """
     from generator.models import Footer
-    import logging
-
-    logger = logging.getLogger(__name__)
 
     try:
         footer_config = Footer.get_footer_config(xml_page_id)
-    except Exception as e:
-        logger.error(f"Error getting footer config for xml_page_id {xml_page_id}: {e}", exc_info=True)
+    except Exception:
         footer_config = None
 
-    # Ensure DEFAULT_FOOTER_CONFIG is available and valid
     if not DEFAULT_FOOTER_CONFIG or not isinstance(DEFAULT_FOOTER_CONFIG, dict):
-        logger.error(f"DEFAULT_FOOTER_CONFIG is invalid: {DEFAULT_FOOTER_CONFIG}")
-        # Fallback hardcoded values if DEFAULT_FOOTER_CONFIG is broken
         default_config = {
             'contact_name': '',
             'contact_phone': '+91-1332-285311',
@@ -176,8 +90,6 @@ def get_footer_config_json(xml_page_id):
     else:
         default_config = DEFAULT_FOOTER_CONFIG.copy()
 
-    # Merge with defaults - use custom values if provided, otherwise defaults
-    # Convert None to empty string to avoid JSON null values
     if footer_config is not None and isinstance(footer_config, dict):
         final_config = {
             'contact_name': footer_config.get('contact_name') if footer_config.get('contact_name') is not None else '',
@@ -189,21 +101,16 @@ def get_footer_config_json(xml_page_id):
         final_config = {k: (v if v is not None else '')
                         for k, v in final_config.items()}
 
-    # Ensure final_config is not empty
     if not final_config:
-        logger.error(f"final_config is empty for xml_page_id {xml_page_id}, using hardcoded fallback")
         final_config = {
             'contact_name': '',
             'contact_phone': '+91-1332-285311',
             'contact_email': 'registrar@iitr.ac.in',
         }
 
-    # Return base64 encoded JSON
     try:
         json_str = json.dumps(final_config)
         if not json_str or json_str == '{}':
-            logger.error(f"JSON serialization produced empty string for xml_page_id {xml_page_id}")
-            # Fallback to default JSON
             json_str = json.dumps({
                 'contact_name': '',
                 'contact_phone': '+91-1332-285311',
@@ -211,17 +118,13 @@ def get_footer_config_json(xml_page_id):
             })
         encoded = base64.b64encode(json_str.encode()).decode()
         if not encoded or len(encoded) == 0:
-            logger.error(f"Base64 encoding produced empty string for xml_page_id {xml_page_id}")
-            # Fallback encoding
             encoded = base64.b64encode(json.dumps({
                 'contact_name': '',
                 'contact_phone': '+91-1332-285311',
                 'contact_email': 'registrar@iitr.ac.in',
             }).encode()).decode()
         return encoded
-    except Exception as e:
-        logger.error(f"Error encoding footer config for xml_page_id {xml_page_id}: {e}", exc_info=True)
-        # Return a safe fallback base64 encoded JSON
+    except Exception:
         return base64.b64encode(json.dumps({
             'contact_name': '',
             'contact_phone': '+91-1332-285311',
