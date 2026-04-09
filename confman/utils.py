@@ -1,6 +1,6 @@
-from django.utils.html import strip_tags
-from django.core.mail import send_mail
 from celery import shared_task
+from django.core.mail import send_mail
+from django.utils.html import strip_tags
 
 from chakra_backend.settings import EMAIL_HOST_USER
 
@@ -15,5 +15,5 @@ def _send_mail(subject, template, recipients):
         message=text_content,
         from_email=from_email,
         recipient_list=recipients,
-        html_message=html_content
+        html_message=html_content,
     )

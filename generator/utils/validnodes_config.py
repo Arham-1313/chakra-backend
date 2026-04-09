@@ -1,24 +1,20 @@
 """
 Valid parent nodes within each of the special nodes
 """
+
 from generator.utils.specialnodes_config import *
 
-INSTITUTE_CHILDREN = (
-    'About the Institute',
-)
+INSTITUTE_CHILDREN = ('About the Institute',)
 
-ADMISSIONS_CHILDREN = (
-    'UG Admissions', 'PG Admissions', 'PHD Admissions'
-)
+ADMISSIONS_CHILDREN = ('UG Admissions', 'PG Admissions', 'PHD Admissions')
 
 ADMINISTRATION_CHILDREN = (
     'Overview',
     'Administrative Positions',
-    'Organization'
+    'Organization',
     'Job Openings',
     'Deans Structure',
     'Resources',
-
 )
 ACADEMICS_CHILDREN = (
     'About',
@@ -45,7 +41,6 @@ CAMPUS_LIFE_CHILDREN = (
     'Health and well being',
     'Freshers’ FAQ',
     'Map and Telephone Directory',
-
 )
 DEPARTMENTS_CHILDREN = (
     'About Us',
@@ -122,11 +117,10 @@ CENTRES = [
     'Institute Computer Centre',
     'Continuing Education Centre and QIP Centre',
 ]
-SCHOOLS = [
-]
+SCHOOLS = []
 
 WEBSITE_NODE_STRUCTURE = {
-    "Academics": {
+    'Academics': {
         'About': {},
         'Noticeboard': {},
         'Calendar': {},
@@ -137,7 +131,7 @@ WEBSITE_NODE_STRUCTURE = {
         'Centres': {},
         'Resources for all': {},
     },
-    "Administration": {
+    'Administration': {
         'Overview': {},
         'Administrative Positions': {},
         'Organization': {},
@@ -145,8 +139,10 @@ WEBSITE_NODE_STRUCTURE = {
         'Deans Structure': {},
         'Resources': {},
     },
-    "Admissions": {
-        'UG Admissions': {}, 'PG Admissions': {}, 'PHD Admissions': {},
+    'Admissions': {
+        'UG Admissions': {},
+        'PG Admissions': {},
+        'PHD Admissions': {},
     },
     'Campus Life': {
         'Overview': {},
@@ -925,19 +921,19 @@ WEBSITE_NODE_STRUCTURE = {
         'Services and Support': {},
         'Budding startups from IITR': {},
         'For alumni': {},
-    }
+    },
 }
 
 
 VALID_CHILDREN = {
-    ACADEMICS:   ACADEMICS_CHILDREN,
+    ACADEMICS: ACADEMICS_CHILDREN,
     ADMINISTRATION: ADMINISTRATION_CHILDREN,
     ADMISSIONS: ADMISSIONS_CHILDREN,
     CAMPUS_LIFE: CAMPUS_LIFE_CHILDREN,
-    CAREERS:     CAREERS_CHILDREN,
+    CAREERS: CAREERS_CHILDREN,
     DEPARTMENTS: DEPARTMENTS_CHILDREN,
     INSTITUTE: INSTITUTE_CHILDREN,
-    PLACEMENTS:  PLACEMENTS_CHILDREN,
-    RESEARCH:    RESEARCH_CHILDREN,
-    RESOURCES:   RESOURCES_CHILDREN
+    PLACEMENTS: PLACEMENTS_CHILDREN,
+    RESEARCH: RESEARCH_CHILDREN,
+    RESOURCES: RESOURCES_CHILDREN,
 }

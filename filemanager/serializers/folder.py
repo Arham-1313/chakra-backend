@@ -1,13 +1,11 @@
-import os
-
 from rest_framework import serializers
 
-from filemanager.models import Folder, File
+from filemanager.models import Folder
 from filemanager.serializers.file import FileSerializer
 from filemanager.utils.sanitize_filename import sanitize
 
-class SubFolderSerializer(serializers.ModelSerializer):
 
+class SubFolderSerializer(serializers.ModelSerializer):
     class Meta:
         model = Folder
         fields = '__all__'
@@ -18,10 +16,10 @@ class FolderSerializer(serializers.ModelSerializer):
     Serializer for Folder object
     """
 
-    files = FileSerializer(many=True,  read_only=True)
+    files = FileSerializer(many=True, read_only=True)
     folders = SubFolderSerializer(read_only=True, many=True)
 
-    def validate_folder_name(self,value):
+    def validate_folder_name(self, value):
         value = sanitize(value)
         return value
 
@@ -32,7 +30,6 @@ class FolderSerializer(serializers.ModelSerializer):
 
 
 class RootFolderSerializer(serializers.ModelSerializer):
-
     path = serializers.SerializerMethodField()
 
     class Meta:

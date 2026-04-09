@@ -1,11 +1,7 @@
 from chakra_backend.settings import IITR_BASE_WEBSITE
-from generator.models import (
-    XMLPage,
-    Template,
-    Header
-)
-from generator.utils.parse_xml import json_from_file
+from generator.models import Template, XMLPage
 from generator.utils.head_component import get_head_component
+from generator.utils.parse_xml import json_from_file
 
 
 def get_breadcrumb_children(xml_page: XMLPage):
@@ -16,31 +12,22 @@ def get_breadcrumb_children(xml_page: XMLPage):
     """
     breadcrumb_children = []
     # TODO: move this to env
-    root_url = f"{IITR_BASE_WEBSITE}/"
+    root_url = f'{IITR_BASE_WEBSITE}/'
     xml_file = xml_page.file if xml_page.file is not None else xml_page.draft_file
 
     filename = xml_file.file_name
 
     if 'index' not in filename.lower():
-        breadcrumb_children.append({
-            'label': 'TextLink',
-            'link': '#',
-            'innerText': xml_page.title
-        })
+        breadcrumb_children.append({'label': 'TextLink', 'link': '#', 'innerText': xml_page.title})
 
     folder = xml_file.folder
     while folder.parent is not None:
-        breadcrumb_children.insert(0, {
-            'label': 'Icon',
-            'data-icon': 'right_arrow_breadcrumb'
-        })
+        breadcrumb_children.insert(0, {'label': 'Icon', 'data-icon': 'right_arrow_breadcrumb'})
         relative_path = folder.relative_path
         relative_path = relative_path.replace('XML/', '')
-        breadcrumb_children.insert(0, {
-            'label': 'TextLink',
-            'innerText': folder.folder_name,
-            'link': f'{root_url}{relative_path}'
-        })
+        breadcrumb_children.insert(
+            0, {'label': 'TextLink', 'innerText': folder.folder_name, 'link': f'{root_url}{relative_path}'}
+        )
         folder = folder.parent
     return breadcrumb_children
 
@@ -57,66 +44,66 @@ def get_new_json(description: str, xml_page: XMLPage, template_id: None):
     draft_json = {
         'label': 'HTML',
         'children': [
-            get_head_component(xml_page.title, description, ""),
-            {'label': 'Body',
-             'children': [
-                 {'label': 'Header',
-                  'children': []},
-                 {'label': 'Menu'},
-                 {'label': 'FullWidthContainer',
-                  'background-color': 'gradient-blue',
-                  'children': [
-                      {'label': 'TitleBox',
-                       'children': [{
-                           'label': 'Breadcrumb',
-                           'children': get_breadcrumb_children(xml_page)
-                       },
-                           {
-                           'label': 'TypographyText',
-                           'type': 'section-heading',
-                           'innerText': xml_page.title,
-                       },
-                           {
-                           'label': 'TypographyText',
-                           'type': 'one-liner-captions',
-                           'innerText': description,
-                       }]}
-                  ]}
-             ]
-             }
-        ]
+            get_head_component(xml_page.title, description, ''),
+            {
+                'label': 'Body',
+                'children': [
+                    {'label': 'Header', 'children': []},
+                    {'label': 'Menu'},
+                    {
+                        'label': 'FullWidthContainer',
+                        'background-color': 'gradient-blue',
+                        'children': [
+                            {
+                                'label': 'TitleBox',
+                                'children': [
+                                    {'label': 'Breadcrumb', 'children': get_breadcrumb_children(xml_page)},
+                                    {
+                                        'label': 'TypographyText',
+                                        'type': 'section-heading',
+                                        'innerText': xml_page.title,
+                                    },
+                                    {
+                                        'label': 'TypographyText',
+                                        'type': 'one-liner-captions',
+                                        'innerText': description,
+                                    },
+                                ],
+                            }
+                        ],
+                    },
+                ],
+            },
+        ],
     }
 
-    faculty_draft_json= {
+    faculty_draft_json = {
         'label': 'HTML',
         'children': [
-            get_head_component(xml_page.title, description, ""),
-            {'label': 'Body',
-             'children': [
-                 {'label': 'Header',
-                  'children': []},
-                 {'label': 'Menu'},
-             ]
-             }
-        ]
+            get_head_component(xml_page.title, description, ''),
+            {
+                'label': 'Body',
+                'children': [
+                    {'label': 'Header', 'children': []},
+                    {'label': 'Menu'},
+                ],
+            },
+        ],
     }
 
     if template_id is not None:
-
         """
         Faculty Profile template id on production 
         """
         faculty_prof_template_id = 7
-        if template_id==faculty_prof_template_id :
+        if template_id == faculty_prof_template_id:
             try:
                 template = Template.objects.get(id=template_id)
                 template_json, _ = json_from_file(template.path)
                 faculty_draft_json['children'][1]['children'] += template_json['children']
             except:
                 pass
-            faculty_draft_json['children'][1]['children'].append({
-                'label': 'Footer'
-            })
+            faculty_draft_json['children'][1]['children'].append({'label': 'Footer'})
             return faculty_draft_json
 
         try:
@@ -125,7 +112,5 @@ def get_new_json(description: str, xml_page: XMLPage, template_id: None):
             draft_json['children'][1]['children'] += template_json['children']
         except Template.DoesNotExist:
             pass
-    draft_json['children'][1]['children'].append({
-        'label': 'Footer'
-    })
+    draft_json['children'][1]['children'].append({'label': 'Footer'})
     return draft_json

@@ -2,8 +2,8 @@ import json
 
 from rest_framework import serializers
 
-from generator.models import Menu
 from filemanager.utils.folder import folder_is_hindi
+from generator.models import Menu
 
 
 class MenuDetailSerializer(serializers.ModelSerializer):
@@ -21,8 +21,7 @@ class MenuDetailSerializer(serializers.ModelSerializer):
             new_keys.append(list(menu_item.keys())[0])
 
         if old_keys != new_keys:
-            raise serializers.ValidationError(
-                "Menu is not same as initial menu")
+            raise serializers.ValidationError('Menu is not same as initial menu')
         return new_menu
 
     class Meta:

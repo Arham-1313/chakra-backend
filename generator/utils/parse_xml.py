@@ -1,4 +1,5 @@
 from urllib.parse import unquote_plus
+
 from lxml import etree as ET
 
 id = 0
@@ -19,18 +20,18 @@ def xml_to_json(xml_element: ET._Element):
     component['innerText'] = xml_element.text
     if xml_element.text is None:
         component['innerText'] = ''
-    component['id'] = str(id+1)
+    component['id'] = str(id + 1)
     for key in xml_element.attrib:
         if key == 'link':
             component[key] = unquote_plus(xml_element.attrib.get(key))
         else:
             component[key] = xml_element.attrib.get(key)
     children = list()
-    if (xml_element.tag != 'Table'):
+    if xml_element.tag != 'Table':
         for child in xml_element:
             id += 1
             children.append(xml_to_json(child))
-    if(len(children) != 0):
+    if len(children) != 0:
         component['children'] = children
     return component
 
@@ -63,4 +64,4 @@ def json_from_file(path: str):
     id = 0
     xml_element = ET.parse(path).getroot()
     json_data = xml_to_json(xml_element)
-    return json_data, id+1
+    return json_data, id + 1

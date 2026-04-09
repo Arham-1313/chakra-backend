@@ -3,37 +3,37 @@ import re
 import shutil
 from hashlib import sha256
 
-from django.core.exceptions import ValidationError
-from django.db import models
 from django.contrib.contenttypes.fields import GenericRelation
 from django.contrib.contenttypes.models import ContentType
-from confman.models import Shorturl
+from django.core.exceptions import ValidationError
+from django.db import models
 
+from chakra_auth.constants import NODE_MAINTAINER, PAGE_MAINTAINER
+from chakra_auth.models import Permission
 from chakra_backend.settings import IITR_BASE_WEBSITE
+from confman.models import Shorturl
 from filemanager.models import File, Folder
 from filemanager.utils.file import create_file
-from generator.models import Menu
-from chakra_auth.models import Permission
-from chakra_auth.constants import NODE_MAINTAINER, PAGE_MAINTAINER
-from generator.utils.transpiler import generate_html, get_html_folder_from_xml_folder
+from generator.models.menu import Menu
 from generator.utils.search import SearchClient
+from generator.utils.transpiler import generate_html, get_html_folder_from_xml_folder
 
-XML_FILE_REGEX = "\.xml$"
-XML_DRAFT_REGEX = "\.draft$"
+XML_FILE_REGEX = r'\.xml$'
+XML_DRAFT_REGEX = r'\.draft$'
 elastic_search = SearchClient()
 
 
 class Page(models.Model):
     """
-    Pages abstracted into the Page model with the fields 
+    Pages abstracted into the Page model with the fields
     essential for regulating permissions on different pages.
     """
-    file = models.OneToOneField(
-        File, null=True, blank=True, on_delete=models.CASCADE)
+
+    file = models.OneToOneField(File, null=True, blank=True, on_delete=models.CASCADE)
     short_url = models.CharField(max_length=100, null=True, blank=True)
 
     class Meta:
-        app_label = "generator"
+        app_label = 'generator'
 
     def __str__(self):
         """
@@ -41,7 +41,7 @@ class Page(models.Model):
         :return: the string representation of the model
         """
 
-        return f"{self.pk}--{self.file.path} | {self.short_url}"
+        return f'{self.pk}--{self.file.path} | {self.short_url}'
 
     @property
     def get_folder(self):
@@ -59,17 +59,14 @@ class XMLPage(models.Model):
     """
 
     title = models.CharField(max_length=255, blank=True, null=True)
-    file = models.OneToOneField(
-        File, null=True, blank=True, on_delete=models.SET_NULL, related_name="xml_page")
+    file = models.OneToOneField(File, null=True, blank=True, on_delete=models.SET_NULL, related_name='xml_page')
     draft_file = models.OneToOneField(
-        File, null=True, blank=True, on_delete=models.SET_NULL, related_name="draft_xml_page")
-    page = models.OneToOneField(
-        Page, on_delete=models.SET_NULL, blank=True, null=True, related_name="xml_page")
-    page_maintainers = GenericRelation(
-        Permission, related_query_name='xml_pages')
+        File, null=True, blank=True, on_delete=models.SET_NULL, related_name='draft_xml_page'
+    )
+    page = models.OneToOneField(Page, on_delete=models.SET_NULL, blank=True, null=True, related_name='xml_page')
+    page_maintainers = GenericRelation(Permission, related_query_name='xml_pages')
 
-    shorturl = GenericRelation(
-        Shorturl, related_query_name="shorturl_pages")
+    shorturl = GenericRelation(Shorturl, related_query_name='shorturl_pages')
 
     def __str__(self):
         """
@@ -77,7 +74,7 @@ class XMLPage(models.Model):
         :return: the string representation of the model
         """
 
-        return f"{self.pk}: {self.title}"
+        return f'{self.pk}: {self.title}'
 
     @property
     def get_folder(self):
@@ -90,16 +87,16 @@ class XMLPage(models.Model):
     def link(self):
         if self.file:
             page_path = self.file.relative_path
-            page_path = page_path.replace(".xml", ".html")
+            page_path = page_path.replace('.xml', '.html')
             page_path = page_path.strip('XML')
-            link = f"{IITR_BASE_WEBSITE}{page_path}"
+            link = f'{IITR_BASE_WEBSITE}{page_path}'
         else:
-            link = "None (publish page to view link)"
+            link = 'None (publish page to view link)'
         return link
 
     def check_ancestor_folder(self, parent_folder):
         folder = self.get_folder
-        while folder != None:
+        while folder is not None:
             if folder == parent_folder:
                 return True
             folder = folder.parent
@@ -112,11 +109,11 @@ class XMLPage(models.Model):
         node_maintainers = Permission.objects.none()
         while folder.parent.parent is not None:
             node_maintainers |= Permission.objects.filter(
-                content_type=ct_folder, object_id=folder.pk, role=NODE_MAINTAINER)
+                content_type=ct_folder, object_id=folder.pk, role=NODE_MAINTAINER
+            )
             folder = folder.parent
 
-        node_maintainers |= Permission.objects.filter(
-            content_type=ct_folder, object_id=folder.pk, role=NODE_MAINTAINER)
+        node_maintainers |= Permission.objects.filter(content_type=ct_folder, object_id=folder.pk, role=NODE_MAINTAINER)
 
         return node_maintainers.distinct()
 
@@ -126,20 +123,13 @@ class XMLPage(models.Model):
         ct_folder = ContentType.objects.get(model='folder')
         maintainers = Permission.objects.none()
         while folder.parent.parent is not None:
-            maintainers |= Permission.objects.filter(
-                content_type=ct_folder, object_id=folder.pk, role=NODE_MAINTAINER)
+            maintainers |= Permission.objects.filter(content_type=ct_folder, object_id=folder.pk, role=NODE_MAINTAINER)
             folder = folder.parent
 
-        maintainers |= Permission.objects.filter(
-            content_type=ct_folder, object_id=folder.pk, role=NODE_MAINTAINER)
+        maintainers |= Permission.objects.filter(content_type=ct_folder, object_id=folder.pk, role=NODE_MAINTAINER)
 
-        ct_page = ContentType.objects.get(
-            model='xmlpage', app_label='generator')
-        maintainers |= Permission.objects.filter(
-            content_type=ct_page,
-            object_id=self.id,
-            role=PAGE_MAINTAINER
-        )
+        ct_page = ContentType.objects.get(model='xmlpage', app_label='generator')
+        maintainers |= Permission.objects.filter(content_type=ct_page, object_id=self.id, role=PAGE_MAINTAINER)
         return maintainers.distinct()
 
     @property
@@ -163,7 +153,7 @@ class XMLPage(models.Model):
     def clean(self) -> None:
         super().clean()
         if self.file is None and self.draft_file is None:
-            raise ValidationError("Both file and draft_file cannot be None!")
+            raise ValidationError('Both file and draft_file cannot be None!')
 
     def publish(self, republish=True):
         """
@@ -173,7 +163,7 @@ class XMLPage(models.Model):
         try:
             if republish is True:
                 if self.file is None:
-                    return (False, "Republish True but no XML file")
+                    return (False, 'Republish True but no XML file')
                 xml_file = self.file
 
             else:
@@ -184,10 +174,9 @@ class XMLPage(models.Model):
                     xml_file = self.file
                     shutil.copy(self.draft_file.path, self.file.path)
                 else:
-
                     xml_file = create_file(
                         parent_folder=self.get_folder,
-                        file_name=f"{re.sub(XML_DRAFT_REGEX, '', self.draft_file.file_name)}",
+                        file_name=f'{re.sub(XML_DRAFT_REGEX, "", self.draft_file.file_name)}',
                     )
                     self.file = xml_file
                     self.save()
@@ -218,22 +207,20 @@ class XMLPage(models.Model):
 
         try:
             if not self.page:
-                page_obj = Page.objects.create(
-                    file=html_file
-                )
+                page_obj = Page.objects.create(file=html_file)
                 self.page = page_obj
                 self.save()
             else:
                 page_obj = self.page
 
-        except Exception as e:
-            return (False, "Error creating Page")
+        except Exception:
+            return (False, 'Error creating Page')
 
         # Transfer Images for that page
         html_node = page_obj.get_folder.path
         xml_node = self.get_folder.path
-        html_node_images = html_node + "/assets/"
-        xml_node_images = xml_node + "/assets/"
+        html_node_images = html_node + '/assets/'
+        xml_node_images = xml_node + '/assets/'
 
         # Delete existing images in HTML folder for that page
         if os.path.exists(html_node_images):
@@ -243,14 +230,14 @@ class XMLPage(models.Model):
                     os.remove(source)
 
         for image in os.listdir(xml_node_images):
-            if(image.startswith(sha256(str(self.pk).encode('utf-8')).hexdigest())):
+            if image.startswith(sha256(str(self.pk).encode('utf-8')).hexdigest()):
                 source = os.path.join(xml_node_images, image)
                 destination = os.path.join(html_node_images, image)
                 if os.path.isfile(source):
                     shutil.copyfile(source, destination)
         elastic_search.add(self)
 
-        return (True, "Page published successfully")
+        return (True, 'Page published successfully')
 
     class Meta:
-        app_label = "generator"
+        app_label = 'generator'

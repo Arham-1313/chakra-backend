@@ -1,7 +1,8 @@
 from rest_framework.generics import RetrieveAPIView
+
 from filemanager.models import Folder
-from generator.serializers import NodeSerializer
 from generator.permissions.node import HasNodePermission
+from generator.serializers import NodeSerializer
 
 
 class NodeAPIView(RetrieveAPIView):

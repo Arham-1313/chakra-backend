@@ -1,13 +1,10 @@
-from chakra_backend.settings import CONFMAN_BASE_URL
-
 URL_TYPES = [('fosu', 'Folder Short URL'), ('fsu', 'Faculty Short URL')]
 FOLDER_SHORT_URL = 'fosu'
 FACULTY_SHORT_URL = 'fsu'
 PENDING_STATUS = 'pen'
 APPROVED_STATUS = 'app'
 DECLINED_STATUS = 'dec'
-APPROVAL_STATUS_TYPES = [
-    (PENDING_STATUS, "Pending"), (APPROVED_STATUS, 'Approved'), (DECLINED_STATUS, 'Declined')]
+APPROVAL_STATUS_TYPES = [(PENDING_STATUS, 'Pending'), (APPROVED_STATUS, 'Approved'), (DECLINED_STATUS, 'Declined')]
 IITR_SHORTNAME = 'iitr'
 
 # Email Subjects for Subdomain Request, Rejection and Approval Request
@@ -19,4 +16,3 @@ SUBDOMAIN_REQUEST_SUBJECT = '[no-reply] Subdomain Request for {folder_name}'
 SHORTURL_APPROVAL_SUBJECT = '[no-reply] Shorturl Request Approved for {page_link}'
 SHORTURL_REJECT_SUBJECT = '[no-reply] Shorturl Request Rejected for {page_link}'
 SHORTURL_REQUEST_SUBJECT = '[no-reply] Shorturl Request for {page_link}'
-

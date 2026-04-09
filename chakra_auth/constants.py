@@ -1,7 +1,4 @@
-from django.conf import settings
-
-USER_ROLES = [('jos', 'Josh User'), ('nod', 'Node Maintainer'),
-              ('pag', 'Page Maintainer')]
+USER_ROLES = [('jos', 'Josh User'), ('nod', 'Node Maintainer'), ('pag', 'Page Maintainer')]
 JOSH_USER = 'jos'
 NODE_MAINTAINER = 'nod'
 PAGE_MAINTAINER = 'pag'

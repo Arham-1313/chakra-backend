@@ -1,8 +1,7 @@
-from django.db.models import fields
-from django.template import context
 from rest_framework import serializers
-from generator.models import XMLPage
+
 from chakra_backend.settings import IITR_BASE_WEBSITE
+from generator.models import XMLPage
 
 
 class XMLPageSerializer(serializers.ModelSerializer):
@@ -22,8 +21,7 @@ class XMLPageSerializer(serializers.ModelSerializer):
             user = request.user
             if user.is_chakra_admin is True:
                 return True
-            node_maintainers = obj.get_node_maintainers_permissions.values_list(
-                'user', flat=True)
+            node_maintainers = obj.get_node_maintainers_permissions.values_list('user', flat=True)
             if user.id in node_maintainers:
                 return True
         return False
@@ -31,9 +29,9 @@ class XMLPageSerializer(serializers.ModelSerializer):
     def get_link(self, obj):
         if obj.file:
             page_path = obj.file.relative_path
-            page_path = page_path.replace(".xml", ".html")
+            page_path = page_path.replace('.xml', '.html')
             page_path = page_path.strip('XML')
-            link = f"{IITR_BASE_WEBSITE}{page_path}"
+            link = f'{IITR_BASE_WEBSITE}{page_path}'
             return link
 
         return None
@@ -46,6 +44,6 @@ class XMLPageSerializer(serializers.ModelSerializer):
         """
         Meta class to specify what fields of the specified model needs to be sent in serialized data
         """
+
         model = XMLPage
-        fields = ['id', 'title', 'status',
-                  'can_duplicate', 'link', 'parent_folder_id']
+        fields = ['id', 'title', 'status', 'can_duplicate', 'link', 'parent_folder_id']

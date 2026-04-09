@@ -1,19 +1,18 @@
 from django.db import models
 
 from filemanager.models import Folder
-from generator.models import XMLPage
+from generator.models.page import XMLPage
 
 
 class Header(models.Model):
-
     folder = models.OneToOneField(Folder, on_delete=models.CASCADE)
     header_url = models.URLField(null=False)
 
     class Meta:
-        app_label = "generator"
+        app_label = 'generator'
 
     def __str__(self):
-        return f"Header: {self.folder.folder_name}: {self.header_url}"
+        return f'Header: {self.folder.folder_name}: {self.header_url}'
 
     @staticmethod
     def get_header(xml_page_id):

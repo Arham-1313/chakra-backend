@@ -1,27 +1,34 @@
 from django.core.exceptions import ValidationError
-from rest_framework.serializers import ModelSerializer
 from rest_framework import serializers
+from rest_framework.serializers import ModelSerializer
 
-from confman.models import Subdomain
 from confman.constants import APPROVED_STATUS, PENDING_STATUS
+from confman.models import Subdomain
 
 
 class SubdomainRetrieveSerializer(ModelSerializer):
     """
     Serializer for the Subdomain model
     """
+
     id = serializers.IntegerField(read_only=True)
     user_name = serializers.CharField(source='requesting_person.full_name')
-    user_email = serializers.EmailField(
-        source='requesting_person.email')
+    user_email = serializers.EmailField(source='requesting_person.email')
     sub_domain = serializers.SerializerMethodField()
-    approval_status = serializers.CharField(
-        source='get_approval_status_display')
+    approval_status = serializers.CharField(source='get_approval_status_display')
 
     class Meta:
         model = Subdomain
-        fields = ['id', 'user_name', 'user_email',
-                  'sub_domain', 'approval_status', 'folder', 'prev_shortname','rejection_reason']
+        fields = [
+            'id',
+            'user_name',
+            'user_email',
+            'sub_domain',
+            'approval_status',
+            'folder',
+            'prev_shortname',
+            'rejection_reason',
+        ]
         read_only_fields = ['approval_status', 'folder']
 
     def get_sub_domain(self, obj):
@@ -32,15 +39,22 @@ class SubdomainCreateOrUpdateSerializer(ModelSerializer):
     """
     Serializer for the Subdomain model
     """
+
     approval_status = serializers.HiddenField(default=PENDING_STATUS)
-    requesting_person = serializers.HiddenField(
-        default=serializers.CurrentUserDefault())
+    requesting_person = serializers.HiddenField(default=serializers.CurrentUserDefault())
     prev_shortname = serializers.HiddenField(default=None)
 
     class Meta:
         model = Subdomain
-        fields = ['shortname',  'folder', 'homepage',
-                  'approval_status', 'requesting_person', 'prev_shortname','rejection_reason']
+        fields = [
+            'shortname',
+            'folder',
+            'homepage',
+            'approval_status',
+            'requesting_person',
+            'prev_shortname',
+            'rejection_reason',
+        ]
 
     def get_sub_domain(self, obj):
         return obj.subdomain
@@ -51,8 +65,12 @@ class SubdomainCreateOrUpdateSerializer(ModelSerializer):
         folder = data.get('folder', None)
 
         if subdomainInstance and not (folder is None or folder == subdomainInstance.folder):
-            raise ValidationError({"error": "Folder for this subdomain can't be re-requested. \
-                Create a new subdomain request instead"})
+            raise ValidationError(
+                {
+                    'error': "Folder for this subdomain can't be re-requested. \
+                Create a new subdomain request instead"
+                }
+            )
 
         old_shortname = subdomainInstance and subdomainInstance.shortname
         prev_shortname = subdomainInstance and subdomainInstance.prev_shortname

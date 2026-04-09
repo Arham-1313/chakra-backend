@@ -1,8 +1,8 @@
-import imp
 from rest_framework import serializers
+
+from chakra_auth.constants import JOSH_USER
 from chakra_auth.models import ChakraUser
 from chakra_auth.models.permission import Permission
-from chakra_auth.constants import JOSH_USER
 
 
 class ChakraUserSerializer(serializers.ModelSerializer):
@@ -11,8 +11,18 @@ class ChakraUserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ChakraUser
-        fields = ['id', 'is_active', 'is_staff',
-                  'is_chakra_admin', 'is_conf_admin', 'username', 'display_picture', 'email', 'full_name', 'is_josh_user']
+        fields = [
+            'id',
+            'is_active',
+            'is_staff',
+            'is_chakra_admin',
+            'is_conf_admin',
+            'username',
+            'display_picture',
+            'email',
+            'full_name',
+            'is_josh_user',
+        ]
 
     def get_is_josh_user(self, obj):
         return Permission.objects.filter(user=obj, role=JOSH_USER).exists()

@@ -34,6 +34,40 @@
             - assets
                 - img
 
+## Development & Quality Checks
+
+We enforce code quality standards on all pull requests. Before pushing your code, please run the following checks.
+
+First, ensure you have the required tools installed:
+```bash
+cd codebase/chakra-backend
+pip install -r requirements.txt
+pip install ruff
+```
+
+We provide a `Makefile` to make running checks easy:
+
+- `make format` - Auto-formats your code and fixes common lint issues.
+- `make lint` - Checks for linting errors without modifying files.
+- `make check` - Runs Django system compilation/configuration checks.
+- `make test` - Runs backend unit tests.
+- `make full-check` - Runs all of the above sequentially (recommended before opening a PR).
+
+If you are not using `make`, you can run the raw commands:
+- Lint: `ruff check .`
+- Format: `ruff format .`
+- Check: `python manage.py check`
+- Test: `python manage.py test`
+
+## CI/CD Workflow
+
+This repository uses GitHub Actions (`Backend Quality Gate`) to automatically run linting, composition checks, and unit tests on every pull request.
+
+If you are running this workflow in your own fork, you can optionally configure **GitHub Secrets** (`Settings > Secrets and variables > Actions`) to provide production-parity environment variables:
+- `DB_PASS`, `SECRET_FLASK`, `SECRET_TOKEN`, `RABBITMQ_DEFAULT_PASS`, `EMAIL_HOST_PASSWORD`, `ELASTIC_PASS`
+
+These secrets are used to validate that the application compiles and connects correctly with secure configurations. If not provided, the workflow uses safe fallback defaults for CI testing.
+
 # Note
 
 - Menu and Footer change seperate option. On updation all pages will be updated.

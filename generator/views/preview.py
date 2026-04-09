@@ -1,17 +1,16 @@
-import json
 import os
 import shutil
 from hashlib import sha256
+
 from django.http import HttpResponse
-from rest_framework.permissions import IsAuthenticated
-from rest_framework.views import APIView
 from rest_framework import status
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.views import APIView
+
 from chakra_backend.settings import PREVIEW_IMAGE_PATH
-
-from generator.permissions.page import IsNodeOrPageMaintainer
-
 from generator.models import XMLPage
+from generator.permissions.page import IsNodeOrPageMaintainer
 from generator.utils.transpiler import (
     generate_html,
 )
@@ -23,7 +22,9 @@ class PreviewDraftPageView(APIView):
 
     """
 
-    http_method_names = ["get", ]
+    http_method_names = [
+        'get',
+    ]
     permission_classes = (IsAuthenticated, IsNodeOrPageMaintainer)
 
     def get(self, request, format=None):
@@ -41,14 +42,14 @@ class PreviewDraftPageView(APIView):
         try:
             xml_page_obj = XMLPage.objects.get(pk=int(xml_page_pk))
         except XMLPage.DoesNotExist:
-            return Response({"msg": "XMLPage does not exist"}, status=status.HTTP_404_NOT_FOUND)
+            return Response({'msg': 'XMLPage does not exist'}, status=status.HTTP_404_NOT_FOUND)
         except ValueError as ve:
-            return Response({"error": f"{ve}"}, status.HTTP_404_NOT_FOUND)
+            return Response({'error': f'{ve}'}, status.HTTP_404_NOT_FOUND)
         except AttributeError as ae:
-            return Response({"error": f"{ae}"}, status.HTTP_404_NOT_FOUND)
+            return Response({'error': f'{ae}'}, status.HTTP_404_NOT_FOUND)
 
         self.check_object_permissions(request, xml_page_obj)
-        html_content = ""
+        html_content = ''
 
         input_xml_path = ''
         if xml_page_obj.draft_file is not None:
@@ -57,17 +58,16 @@ class PreviewDraftPageView(APIView):
             input_xml_path = xml_page_obj.file.path
 
         if input_xml_path == '':
-            return Response({"msg": "The page hasnt been edited yet!"}, status=status.HTTP_204_NO_CONTENT)
+            return Response({'msg': 'The page hasnt been edited yet!'}, status=status.HTTP_204_NO_CONTENT)
 
         try:
-            html_content = generate_html(
-                input_xml_path, write_stdout=True)
+            html_content = generate_html(input_xml_path, write_stdout=True)
         except Exception as e:
-            return Response({"msg": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'msg': str(e)}, status=status.HTTP_400_BAD_REQUEST)
         xml_node = xml_page_obj.get_folder.path
-        xml_node_images = os.path.join(xml_node,"assets")
+        xml_node_images = os.path.join(xml_node, 'assets')
         for image in os.listdir(xml_node_images):
-            if(image.startswith(sha256(str(xml_page_pk).encode('utf-8')).hexdigest())):
+            if image.startswith(sha256(str(xml_page_pk).encode('utf-8')).hexdigest()):
                 source = os.path.join(xml_node_images, image)
                 destination = os.path.join(PREVIEW_IMAGE_PATH, image)
                 if os.path.isfile(source):

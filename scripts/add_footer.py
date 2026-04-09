@@ -1,5 +1,5 @@
-from tabnanny import check
-from filemanager.models import File,Folder
+from filemanager.models import File, Folder
+
 
 def add_footer():
     """
@@ -22,13 +22,13 @@ def add_footer():
             footer = '\t\t<Footer></Footer>\n'
             footer1 = '<Footer></Footer>'
             footer2 = '<Footer/>'
-            check = contents[len(contents)-3].replace(" ","")
-            check = check.replace("\t","")
-            check = check.replace("\n","")
+            check = contents[len(contents) - 3].replace(' ', '')
+            check = check.replace('\t', '')
+            check = check.replace('\n', '')
             print(check)
-            if check!=footer1 and check!=footer2:
-                contents.insert(len(contents)-2,footer)
-                f = open(filepath,'w')
-                contents="".join(contents)
+            if check != footer1 and check != footer2:
+                contents.insert(len(contents) - 2, footer)
+                f = open(filepath, 'w')
+                contents = ''.join(contents)
                 f.write(contents)
                 f.close()

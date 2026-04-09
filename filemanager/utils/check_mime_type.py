@@ -1,21 +1,21 @@
 import csv
-import pandas
 import subprocess
+
+import pandas
 
 from filemanager.models.file import File
 
 
 def has_mime_type(fileObj, mime_type: str):
     try:
-        if(isinstance(fileObj, File)):
+        if isinstance(fileObj, File):
             file = fileObj.upload
             file_path = fileObj.path
         else:
             file = fileObj.get('upload')
             file_path = file.temporary_file_path()
-        process = subprocess.run(
-            f'file --mime-type -b "{file_path}"', shell=True, capture_output=True, text=True)
-        if(process.returncode != 0):
+        process = subprocess.run(f'file --mime-type -b "{file_path}"', shell=True, capture_output=True, text=True)
+        if process.returncode != 0:
             return False
         return process.stdout.strip('\n') == mime_type
     except Exception as e:
@@ -25,21 +25,21 @@ def has_mime_type(fileObj, mime_type: str):
 
 def is_csv_file(fileObj):
     try:
-        if(isinstance(fileObj, File)):
+        if isinstance(fileObj, File):
             file = fileObj.upload
             file_path = fileObj.path
         else:
             file = fileObj.get('upload')
             file_path = file.temporary_file_path()
-        pandas.read_csv(file_path, encoding="ISO-8859-1")
+        pandas.read_csv(file_path, encoding='ISO-8859-1')
         return True
-    except (csv.Error, UnicodeDecodeError, TypeError) as e:
+    except (csv.Error, UnicodeDecodeError, TypeError):
         return False
 
 
 def is_xlsx_file(fileObj):
     try:
-        if(isinstance(fileObj, File)):
+        if isinstance(fileObj, File):
             file = fileObj.upload
             file_path = fileObj.path
         else:

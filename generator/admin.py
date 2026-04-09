@@ -2,12 +2,12 @@ from django.contrib import admin
 
 from generator.models import (
     EditLog,
-    Page,
-    XMLPage,
-    Template,
-    Menu,
-    Header,
     Footer,
+    Header,
+    Menu,
+    Page,
+    Template,
+    XMLPage,
 )
 
 
@@ -44,6 +44,5 @@ class HeaderAdmin(admin.ModelAdmin):
 @admin.register(Footer)
 class FooterAdmin(admin.ModelAdmin):
     autocomplete_fields = ['folder']
-    list_display = ['id', 'folder', 'contact_name',
-                    'contact_email', 'contact_phone']
+    list_display = ['id', 'folder', 'contact_name', 'contact_email', 'contact_phone']
     search_fields = ['folder__folder_name', 'contact_name', 'contact_email']

@@ -1,12 +1,10 @@
-from django.contrib.auth import login
-from chakra_auth.utils.oauth import exchange_code
+from django.contrib.auth import login, logout
+from rest_framework import permissions, status
 from rest_framework.views import APIView, Response
-from chakra_auth.authentications import CheckUser
-from django.middleware.csrf import get_token
-from chakra_auth.serializers import ChakraUserSerializer
-from django.contrib.auth import logout
 
-from rest_framework import status, generics, permissions
+from chakra_auth.authentications import CheckUser
+from chakra_auth.serializers import ChakraUserSerializer
+from chakra_auth.utils.oauth import exchange_code
 
 
 class LoginAPIView(APIView):
@@ -27,10 +25,10 @@ class LoginAPIView(APIView):
         if user is not None:
             user_ = CheckUser().authenticate(request=request, user_json=user)
             login(request, user_, backend='django.contrib.auth.backends.ModelBackend')
-            return Response({"user": ChakraUserSerializer(user_).data, "msg": msg}, status=status.HTTP_202_ACCEPTED)
+            return Response({'user': ChakraUserSerializer(user_).data, 'msg': msg}, status=status.HTTP_202_ACCEPTED)
 
         else:
-            return Response({"msg": msg, "user": None}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'msg': msg, 'user': None}, status=status.HTTP_400_BAD_REQUEST)
 
 
 class LogoutAPIView(APIView):
@@ -38,7 +36,4 @@ class LogoutAPIView(APIView):
 
     def get(self, request):
         logout(request)
-        return Response(
-            "Successfully logged out",
-            status=status.HTTP_200_OK
-        )
+        return Response('Successfully logged out', status=status.HTTP_200_OK)

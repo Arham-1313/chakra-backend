@@ -1,0 +1,136 @@
+name: Backend Quality Gate
+
+on:
+  pull_request:
+    branches: [ main, master, develop ]
+  workflow_dispatch:
+
+env:
+  DJANGO_SETTINGS_MODULE: chakra_backend.settings
+  DEBUG: 'True'
+  ALLOWED_HOSTS: '*'
+  DB_NAME: 'test_db'
+  DB_USER: 'postgres'
+  DB_PASS: ${{ secrets.DB_PASS || 'postgres' }}
+  DB_HOST: 'localhost'
+  DB_PORT: '5432'
+  PERSONAL_ROOT: '/tmp/'
+  BASE_PROTECTED_URL: 'http://localhost'
+  XML_ROOT_URL: 'http://localhost'
+  HTML_ROOT_URL: 'http://localhost'
+  PREVIEW_IMAGE_PATH: '/tmp/'
+  TRANSPILER_PATH: '/tmp/'
+  TRANSPILER_COMPONENTS_PATH: '/tmp/'
+  SERVER_URL: 'http://localhost'
+  SECRET_FLASK: ${{ secrets.SECRET_FLASK || 'secret' }}
+  CLIENT_ID: 'client_id'
+  SECRET_TOKEN: ${{ secrets.SECRET_TOKEN || 'secret_token' }}
+  OAUTH_REDIRECT_URI: 'http://localhost'
+  CMSREDESIGN_BASE_URL: 'http://localhost'
+  TRUSTED_ORIGIN: 'http://localhost'
+  TEMPLATES_PATH: '/tmp/'
+  IITR_BASE_WEBSITE: 'http://localhost'
+  CONFMAN_BASE_URL: 'http://localhost'
+  AUTH_TOKEN_URL: 'http://localhost'
+  AUTH_USER_DATA_URL: 'http://localhost'
+  CACHE_LOCATION: 'localhost:11211'
+  RABBITMQ_DEFAULT_USER: 'guest'
+  RABBITMQ_DEFAULT_PASS: ${{ secrets.RABBITMQ_DEFAULT_PASS || 'guest' }}
+  EMAIL_HOST: 'localhost'
+  EMAIL_PORT: '1025'
+  EMAIL_HOST_USER: 'dummy_user'
+  EMAIL_HOST_PASSWORD: ${{ secrets.EMAIL_HOST_PASSWORD || 'dummy_password' }}
+  ELASTIC_USER: 'dummy_user'
+  ELASTIC_PASS: ${{ secrets.ELASTIC_PASS || 'dummy_password' }}
+  ELASTIC_SEARCH_URL: 'http://localhost:9200'
+
+# Jobs definition
+jobs:
+  backend-compile:
+    name: backend/compile
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_DB: ${{ env.DB_NAME }}
+          POSTGRES_USER: ${{ env.DB_USER }}
+          POSTGRES_PASSWORD: ${{ env.DB_PASS }}
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d test_db"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python 3.10
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Run database migrations
+        run: python manage.py migrate --noinput
+      - name: Django Compile / System Check
+        run: python manage.py check
+      - name: Django Production Readiness Check
+        env:
+          DEBUG: 'False'
+          ALLOWED_HOSTS: 'localhost,127.0.0.1,chakra.iitr.ac.in'
+          SECRET_KEY: 'ci-secure-secret-key-for-django-deploy-check-2026-04-09'
+          SECURE_HSTS_SECONDS: '31536000'
+          SECURE_HSTS_INCLUDE_SUBDOMAINS: 'True'
+          SECURE_HSTS_PRELOAD: 'True'
+          SECURE_SSL_REDIRECT: 'True'
+          SESSION_COOKIE_SECURE: 'True'
+          CSRF_COOKIE_SECURE: 'True'
+        run: python manage.py check --deploy --fail-level WARNING
+
+  backend-lint:
+    name: backend/lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python 3.10
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Install Ruff
+        run: pip install ruff==0.3.3
+      - name: Run Ruff Linter
+        run: ruff check .
+      - name: Run Ruff Formatter validation
+        run: ruff format --check .
+  backend-unit-tests:
+    name: backend/unit-tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_DB: ${{ env.DB_NAME }}
+          POSTGRES_USER: ${{ env.DB_USER }}
+          POSTGRES_PASSWORD: ${{ env.DB_PASS }}
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d test_db"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python 3.10
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Run database migrations
+        run: python manage.py migrate --noinput
+      - name: Run Unit Tests
+        run: python manage.py test --verbosity=2

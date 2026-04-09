@@ -1,23 +1,16 @@
-import pandas
-import re
-import requests
 import io
+import re
+
+import pandas
+import requests
 
 
 def markdown_url(markdown: str):
-    regexp = '^\[([^\]]+)\]\(([^\)]+)\)$'
+    regexp = r'^\[([^\]]+)\]\(([^\)]+)\)$'
     match = re.search(regexp, markdown)
     if match:
-        return {
-            'children': [{
-                'label': 'TextLink',
-                'innerText': match.group(1),
-                'link': match.group(2)
-            }]
-        }
-    return {
-        'innerText': markdown
-    }
+        return {'children': [{'label': 'TextLink', 'innerText': match.group(1), 'link': match.group(2)}]}
+    return {'innerText': markdown}
 
 
 def parse_csv(url):
@@ -27,7 +20,7 @@ def parse_csv(url):
     df = pandas.read_csv(io.StringIO(s.decode('ISO-8859-1')))
     df = df.convert_dtypes()
     df = df.astype(str)
-    df = df.replace("<NA>",'')
+    df = df.replace('<NA>', '')
     columns = df.columns
     table_json = dict()
     table_json['label'] = 'Table'
@@ -41,10 +34,7 @@ def parse_csv(url):
 
     for column in columns:
         table_column_json['children'].append(
-            {
-                'label': 'TableHeadCell',
-                'innerText': str(column) if 'unnamed' not in str(column).lower() else ''
-            }
+            {'label': 'TableHeadCell', 'innerText': str(column) if 'unnamed' not in str(column).lower() else ''}
         )
     table_json['children'].append(table_column_json)
 
@@ -54,12 +44,9 @@ def parse_csv(url):
         table_row_json['children'] = []
 
         for column in columns:
-            text = str(row[column]*1)
+            text = str(row[column] * 1)
             addtional_fields = markdown_url(text)
-            table_row_json['children'].append({
-                'label': 'TableValueCell',
-                **addtional_fields
-            })
+            table_row_json['children'].append({'label': 'TableValueCell', **addtional_fields})
 
         table_json['children'].append(table_row_json)
 

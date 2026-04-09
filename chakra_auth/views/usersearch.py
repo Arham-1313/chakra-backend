@@ -1,8 +1,9 @@
-from rest_framework import filters
-from chakra_auth.models.user import ChakraUser
-from rest_framework import generics
-from chakra_auth.serializers.users import ChakraUserSerializer
+from rest_framework import filters, generics
 from rest_framework.permissions import IsAuthenticated
+
+from chakra_auth.models.user import ChakraUser
+from chakra_auth.serializers.users import ChakraUserSerializer
+
 
 class UserListView(generics.ListAPIView):
     """
@@ -25,7 +26,7 @@ class UserListView(generics.ListAPIView):
         ...
     ]
     """
-    
+
     queryset = ChakraUser.objects.all()
     serializer_class = ChakraUserSerializer
     filter_backends = [filters.SearchFilter]

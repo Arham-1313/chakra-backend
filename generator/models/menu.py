@@ -1,25 +1,19 @@
-import ast
-import json
-from filemanager.models import Folder
 from django.db import models
-from django.db.models.signals import post_save
-from filemanager.utils.folder import get_folder_from_path
-from generator.utils.transpiler import get_html_path_from_xml_path, generate_html
-from generator.utils.write_xml import to_hindi, get_hindi_link
-from chakra_backend import settings
+
+from filemanager.models import Folder
+from generator.utils.transpiler import generate_html, get_html_path_from_xml_path
+from generator.utils.write_xml import get_hindi_link, to_hindi
 
 
 class Menu(models.Model):
     menu = models.TextField(null=True)
-    folder = models.OneToOneField(
-        Folder, on_delete=models.CASCADE, related_name='menu'
-    )
+    folder = models.OneToOneField(Folder, on_delete=models.CASCADE, related_name='menu')
 
     class Meta:
-        app_label = "generator"
+        app_label = 'generator'
 
     def __str__(self):
-        return f"Menu: {self.folder.folder_name}"
+        return f'Menu: {self.folder.folder_name}'
 
 
 def publish_xml_subfolders(folder):
@@ -55,17 +49,13 @@ def build_hindi_menu(menuList: list) -> list:
         for key in menuItem.keys():
             hindiKey = to_hindi(key)
             currMenuDict[hindiKey] = {}
-            currMenuDict[hindiKey]['link'] = get_hindi_link(
-                menuItem[key]['link']
-            )
+            currMenuDict[hindiKey]['link'] = get_hindi_link(menuItem[key]['link'])
 
             if menuItem[key].get('hidden', None) is not None:
                 currMenuDict[hindiKey]['hidden'] = menuItem[key]['hidden']
 
             if menuItem[key].get('sub_menu', None) is not None:
-                currMenuDict[hindiKey]['sub_menu'] = build_hindi_menu(
-                    menuItem[key]['sub_menu']
-                )
+                currMenuDict[hindiKey]['sub_menu'] = build_hindi_menu(menuItem[key]['sub_menu'])
 
         hindiMenu.append(currMenuDict)
     return hindiMenu

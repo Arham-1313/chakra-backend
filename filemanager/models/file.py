@@ -1,23 +1,18 @@
 import os
-import uuid
-import shutil
 
-
-from django.db.models.signals import pre_delete, post_save
-from django.db import models
-from django.core.files.storage import FileSystemStorage
 from django.conf import settings
-from django.db.models import Model
 from django.contrib.contenttypes.fields import GenericRelation
 from django.core.exceptions import ValidationError
+from django.core.files.storage import FileSystemStorage
+from django.db import models
+from django.db.models import Model
+from django.db.models.signals import post_save, pre_delete
 from django.utils.translation import gettext_lazy as _
-
-from filemanager.models.folder import Folder
-from filemanager.utils.upload_to import UploadTo
 
 from chakra_auth.models import Permission
 from chakra_backend.settings import BASE_PROTECTED_URL
-
+from filemanager.models.folder import Folder
+from filemanager.utils.upload_to import UploadTo
 
 network_storage = FileSystemStorage(
     location=settings.PERSONAL_ROOT,
@@ -34,11 +29,7 @@ class File(Model):
         max_length=500,
         default='undefined file',
     )
-    upload = models.FileField(
-        upload_to=UploadTo('', ''),
-        storage=network_storage,
-        max_length=1000000
-    )
+    upload = models.FileField(upload_to=UploadTo('', ''), storage=network_storage, max_length=1000000)
     folder = models.ForeignKey(
         to=Folder,
         related_name='files',
@@ -46,6 +37,7 @@ class File(Model):
     )
 
     permissions = GenericRelation(Permission, related_query_name='files')
+
     class Meta:
         unique_together = ('file_name', 'folder')
 

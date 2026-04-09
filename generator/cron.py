@@ -1,14 +1,13 @@
-import subprocess
 import os
-from chakra_backend.settings import BASE_DIR
+import subprocess
 import xml.etree.ElementTree as ET
-from generator.models import XMLPage
-from generator.utils.transpiler import (
-    generate_html,
-    get_html_path_from_xml_path
-)
-from rest_framework.response import Response
+
 from rest_framework import status
+from rest_framework.response import Response
+
+from chakra_backend.settings import BASE_DIR
+from generator.models import XMLPage
+from generator.utils.transpiler import generate_html, get_html_path_from_xml_path
 
 
 def my_scheduled_job():
@@ -23,18 +22,17 @@ def notice_list_publish_cron():
     """
 
     for xml_page_obj in XMLPage.objects.all():
-
         if xml_page_obj.file is None:
             continue
 
         tree = ET.parse(xml_page_obj.file.path)
         root = tree.getroot()
 
-        if root.find(".//NoticeList") is not None :
+        if root.find('.//NoticeList') is not None:
             html_path = get_html_path_from_xml_path(
                 xml_page_obj.file.path,
             )
             try:
                 generate_html(xml_page_obj.file.path, html_path, False)
             except Exception as e:
-                return Response({"msg": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+                return Response({'msg': str(e)}, status=status.HTTP_400_BAD_REQUEST)

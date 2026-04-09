@@ -1,9 +1,10 @@
 import os
+
 from django.conf import settings
 
 from filemanager.models import File
-from filemanager.utils.sanitize_filename import sanitize
 from filemanager.utils.folder import get_folder_from_path
+from filemanager.utils.sanitize_filename import sanitize
 
 
 def create_file(parent_folder, file_name, override=True):
@@ -19,7 +20,7 @@ def create_file(parent_folder, file_name, override=True):
 
 
 def get_file_from_path(path):
-    path = path.replace(settings.PERSONAL_ROOT,"")
+    path = path.replace(settings.PERSONAL_ROOT, '')
     folder_path = os.path.dirname(path)
     folder = get_folder_from_path(folder_path)
     file_name = os.path.basename(path)

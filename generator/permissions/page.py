@@ -1,10 +1,10 @@
-from pathlib import Path
-from django.db.models import Q
 from django.contrib.contenttypes.models import ContentType
-from filemanager.models.folder import Folder
+from django.db.models import Q
 from rest_framework.permissions import IsAuthenticated
+
 from chakra_auth.constants import NODE_MAINTAINER, PAGE_MAINTAINER
 from chakra_auth.models import Permission
+from filemanager.models.folder import Folder
 
 
 class XMLPagePermission(IsAuthenticated):
@@ -15,9 +15,9 @@ class XMLPagePermission(IsAuthenticated):
     valid_roles = [NODE_MAINTAINER, PAGE_MAINTAINER]
 
     def has_permission(self, request, view):
-        if request.method in ["PUT", "DELETE", "GET"]:
+        if request.method in ['PUT', 'DELETE', 'GET']:
             return True
-        elif request.method == "POST":
+        elif request.method == 'POST':
             user = request.user
             if user.is_chakra_admin is True:
                 return True
@@ -32,14 +32,12 @@ class XMLPagePermission(IsAuthenticated):
 
             while folder.parent.parent is not None:
                 if Permission.objects.filter(
-                    Q(user=user) & Q(content_type=ct) & Q(
-                        object_id=folder.id) & Q(role=NODE_MAINTAINER)
+                    Q(user=user) & Q(content_type=ct) & Q(object_id=folder.id) & Q(role=NODE_MAINTAINER)
                 ).exists():
                     return True
                 folder = folder.parent
             if Permission.objects.filter(
-                Q(user=user) & Q(content_type=ct) & Q(
-                    object_id=folder.id) & Q(role=NODE_MAINTAINER)
+                Q(user=user) & Q(content_type=ct) & Q(object_id=folder.id) & Q(role=NODE_MAINTAINER)
             ).exists():
                 return True
             else:
@@ -48,21 +46,19 @@ class XMLPagePermission(IsAuthenticated):
     def has_object_permission(self, request, view, obj):
         if request.user.is_chakra_admin is True:
             return True
-        ct_page = ContentType.objects.get(
-            app_label='generator', model='xmlpage')
-        if request.method == "DELETE":
+        ct_page = ContentType.objects.get(app_label='generator', model='xmlpage')
+        if request.method == 'DELETE':
             return obj.get_node_maintainers_permissions.filter(user=request.user).exists()
 
-        elif request.method in ["PUT", "GET"]:
-            node_maintainer = obj.get_node_maintainers_permissions.filter(
-                user=request.user).exists()
+        elif request.method in ['PUT', 'GET']:
+            node_maintainer = obj.get_node_maintainers_permissions.filter(user=request.user).exists()
             page_maintainer = Permission.objects.filter(
-                Q(user=request.user) & Q(role=PAGE_MAINTAINER) & (Q(content_type=ct_page) & Q(object_id=obj.pk))).exists()
+                Q(user=request.user) & Q(role=PAGE_MAINTAINER) & (Q(content_type=ct_page) & Q(object_id=obj.pk))
+            ).exists()
             return node_maintainer | page_maintainer
 
 
 class IsNodeOrPageMaintainer(IsAuthenticated):
-
     valid_roles = [NODE_MAINTAINER, PAGE_MAINTAINER]
 
     def has_permission(self, request, view):
@@ -73,14 +69,13 @@ class IsNodeOrPageMaintainer(IsAuthenticated):
     def has_object_permission(self, request, view, obj):
         if request.user.is_chakra_admin:
             return True
-        ct_folder = ContentType.objects.get(model='folder')
-        ct_page = ContentType.objects.get(
-            app_label='generator', model='xmlpage')
+        ContentType.objects.get(model='folder')
+        ct_page = ContentType.objects.get(app_label='generator', model='xmlpage')
 
-        node_maintainer = obj.get_node_maintainers_permissions.filter(
-            user=request.user).exists()
+        node_maintainer = obj.get_node_maintainers_permissions.filter(user=request.user).exists()
         page_maintainer = Permission.objects.filter(
-            Q(user=request.user) & Q(role=PAGE_MAINTAINER) & (Q(content_type=ct_page) & Q(object_id=obj.pk))).exists()
+            Q(user=request.user) & Q(role=PAGE_MAINTAINER) & (Q(content_type=ct_page) & Q(object_id=obj.pk))
+        ).exists()
         return node_maintainer | page_maintainer
 
 

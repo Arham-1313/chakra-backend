@@ -1,17 +1,53 @@
+import logging
 import os
 import shutil
 from string import Template
+
 from django.apps import apps
-from confman.config import BASE_WEBSITE_PATH, JOSH_BASE_WEBSITE_PATH, SHORT_URL_DIR, SUBDOMAIN_DIR, JOSH_SUBDOMAIN_DIR, JOSH_SUBDOMAIN_TEMPLATE, SUBDOMAIN_TEMPLATE, CERTIFICATE_FILE, CERTIFICATE_KEY, CERTIFICATE_CHAIN, CONFIG_DIR
+
+try:
+    from confman.config import (
+        BASE_WEBSITE_PATH,
+        CERTIFICATE_CHAIN,
+        CERTIFICATE_FILE,
+        CERTIFICATE_KEY,
+        JOSH_BASE_WEBSITE_PATH,
+        JOSH_SUBDOMAIN_DIR,
+        JOSH_SUBDOMAIN_TEMPLATE,
+        SHORT_URL_DIR,
+        SUBDOMAIN_DIR,
+        SUBDOMAIN_TEMPLATE,
+    )
+except ModuleNotFoundError:
+    from confman.config_defaults import (
+        BASE_WEBSITE_PATH,
+        CERTIFICATE_CHAIN,
+        CERTIFICATE_FILE,
+        CERTIFICATE_KEY,
+        JOSH_BASE_WEBSITE_PATH,
+        JOSH_SUBDOMAIN_DIR,
+        JOSH_SUBDOMAIN_TEMPLATE,
+        SHORT_URL_DIR,
+        SUBDOMAIN_DIR,
+        SUBDOMAIN_TEMPLATE,
+    )
 from confman.constants import APPROVED_STATUS
 from generator.constants import JOSH_USER_FOLDER
+
 # iitr.conf already has its short urls included, so that is not considered seperately in the template
+
+logger = logging.getLogger(__name__)
 
 
 def is_josh(folder):
     Folder = apps.get_model('filemanager.Folder')
-    josh_folder = Folder.objects.get(parent=None, folder_name=JOSH_USER_FOLDER)
-    return (folder.parent == josh_folder)
+    josh_folder = Folder.objects.filter(
+        parent=None,
+        folder_name=JOSH_USER_FOLDER,
+    ).first()
+    if not josh_folder:
+        return False
+    return folder.parent == josh_folder
 
 
 def delete_configuration_util(instance, is_prev=False):
@@ -20,9 +56,9 @@ def delete_configuration_util(instance, is_prev=False):
     sddir = SUBDOMAIN_DIR
     if is_josh(folder):
         sddir = JOSH_SUBDOMAIN_DIR
-    sdconf = f"{sddir}/{shortname}.conf"
+    sdconf = f'{sddir}/{shortname}.conf'
     if not is_josh(folder):
-        sd_shorturl_related_conf = f"{SHORT_URL_DIR}/{shortname}.conf"
+        sd_shorturl_related_conf = f'{SHORT_URL_DIR}/{shortname}.conf'
         if os.path.exists(sd_shorturl_related_conf):
             os.remove(sd_shorturl_related_conf)
 
@@ -30,8 +66,8 @@ def delete_configuration_util(instance, is_prev=False):
         os.remove(sdconf)
 
 
-def create_subdomain_configuration(sender, instance, created,  **kwargs):
-    if instance.approval_status is not APPROVED_STATUS or instance.folder.parent == None:
+def create_subdomain_configuration(sender, instance, created, **kwargs):
+    if instance.approval_status is not APPROVED_STATUS or instance.folder.parent is None:
         return
     folder = instance.folder
     shortname = instance.shortname
@@ -39,39 +75,43 @@ def create_subdomain_configuration(sender, instance, created,  **kwargs):
     sddir = SUBDOMAIN_DIR
     if is_josh(folder):
         sddir = JOSH_SUBDOMAIN_DIR
-    sdconf = f"{sddir}/{shortname}.conf"
+    sdconf = f'{sddir}/{shortname}.conf'
     if prev_shortname:
         if not is_josh(folder):
-            src = f"{SHORT_URL_DIR}/{prev_shortname}.conf"
-            dest = f"{SHORT_URL_DIR}/{shortname}.conf"
+            src = f'{SHORT_URL_DIR}/{prev_shortname}.conf'
+            dest = f'{SHORT_URL_DIR}/{shortname}.conf'
             if os.path.exists(src):
                 shutil.copy(src, dest)
         delete_configuration_util(instance, is_prev=True)
 
     if not os.path.exists(sddir):
-        os.makedirs(sddir)
-    f = open(sdconf, "w")
-
-    configuration = ""
-    domain_template = SUBDOMAIN_TEMPLATE if not is_josh(
-        folder) else JOSH_SUBDOMAIN_TEMPLATE
+        try:
+            os.makedirs(sddir)
+        except OSError:
+            logger.exception('Unable to create subdomain config directory: %s', sddir)
+            return
+    configuration = ''
+    domain_template = SUBDOMAIN_TEMPLATE if not is_josh(folder) else JOSH_SUBDOMAIN_TEMPLATE
     # Generate configuration
-    template_handle = open(domain_template, "r")
-    template = template_handle.read()
+    try:
+        with open(domain_template, 'r') as template_handle:
+            template = template_handle.read()
+    except OSError:
+        logger.exception('Unable to read subdomain template: %s', domain_template)
+        return
     t = Template(template=template)
 
     path = folder.relative_path
-    pathArr = path.split("/")
+    pathArr = path.split('/')
     base_path = BASE_WEBSITE_PATH
 
     if is_josh(folder):
         base_path = JOSH_BASE_WEBSITE_PATH
 
-    path = base_path + "/".join(pathArr[1:])
+    path = base_path + '/'.join(pathArr[1:])
 
     try:
-        homepage = instance.homepage.page.file.file_name if not is_josh(
-            folder) else None
+        homepage = instance.homepage.page.file.file_name if not is_josh(folder) else None
     except:
         homepage = 'index.html'
 
@@ -81,10 +121,13 @@ def create_subdomain_configuration(sender, instance, created,  **kwargs):
         certificate_file=CERTIFICATE_FILE,
         certificate_key=CERTIFICATE_KEY,
         certificate_chain=CERTIFICATE_CHAIN,
-        home_page=homepage
+        home_page=homepage,
     )
-    f.write(configuration)
-    f.close()
+    try:
+        with open(sdconf, 'w') as file_handle:
+            file_handle.write(configuration)
+    except OSError:
+        logger.exception('Unable to write subdomain config: %s', sdconf)
 
 
 def delete_subdomain_configuration(sender, instance, **kwargs):

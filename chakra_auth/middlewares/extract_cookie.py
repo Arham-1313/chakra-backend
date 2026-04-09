@@ -1,5 +1,3 @@
-import json
-
 from django.utils.deprecation import MiddlewareMixin
 
 from chakra_backend.settings import CSRF_COOKIE_NAME

@@ -1,6 +1,7 @@
 """A permissive filename sanitizer."""
-import unicodedata
+
 import re
+import unicodedata
 
 
 def sanitize(filename):
@@ -11,40 +12,59 @@ def sanitize(filename):
     and make sure we do not exceed Windows filename length limits.
     Hence a less safe blacklist, rather than a whitelist.
     """
-    blacklist = ["\\", "/", "\'", ":", "*", "?", "\"", "<", ">", "|", "\0"]
+    blacklist = ['\\', '/', "'", ':', '*', '?', '"', '<', '>', '|', '\0']
     reserved = [
-        "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5",
-        "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5",
-        "LPT6", "LPT7", "LPT8", "LPT9",
+        'CON',
+        'PRN',
+        'AUX',
+        'NUL',
+        'COM1',
+        'COM2',
+        'COM3',
+        'COM4',
+        'COM5',
+        'COM6',
+        'COM7',
+        'COM8',
+        'COM9',
+        'LPT1',
+        'LPT2',
+        'LPT3',
+        'LPT4',
+        'LPT5',
+        'LPT6',
+        'LPT7',
+        'LPT8',
+        'LPT9',
     ]  # Reserved words on Windows
-    filename = "".join(c for c in filename if c not in blacklist)
+    filename = ''.join(c for c in filename if c not in blacklist)
     # Remove all charcters below code point 32
-    filename = "".join(c for c in filename if 31 < ord(c))
-    filename = unicodedata.normalize("NFKD", filename)
-    filename = filename.rstrip(". ")  # Windows does not allow these at end
+    filename = ''.join(c for c in filename if 31 < ord(c))
+    filename = unicodedata.normalize('NFKD', filename)
+    filename = filename.rstrip('. ')  # Windows does not allow these at end
     filename = filename.strip()
-    if all([x == "." for x in filename]):
-        filename = "__" + filename
+    if all([x == '.' for x in filename]):
+        filename = '__' + filename
     if filename in reserved:
-        filename = "__" + filename
+        filename = '__' + filename
     if len(filename) == 0:
-        filename = "__"
+        filename = '__'
     if len(filename) > 255:
-        parts = re.split(r"/|\\", filename)[-1].split(".")
+        parts = re.split(r'/|\\', filename)[-1].split('.')
         if len(parts) > 1:
-            ext = "." + parts.pop()
-            filename = filename[:-len(ext)]
+            ext = '.' + parts.pop()
+            filename = filename[: -len(ext)]
         else:
-            ext = ""
-        if filename == "":
-            filename = "__"
+            ext = ''
+        if filename == '':
+            filename = '__'
         if len(ext) > 254:
             ext = ext[254:]
         maxl = 255 - len(ext)
         filename = filename[:maxl]
         filename = filename + ext
         # Re-check last character (if there was no extension)
-        filename = filename.rstrip(". ")
+        filename = filename.rstrip('. ')
         if len(filename) == 0:
-            filename = "__"
+            filename = '__'
     return filename

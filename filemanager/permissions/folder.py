@@ -1,12 +1,13 @@
-from filemanager.models.folder import Folder
 from rest_framework import permissions
-from chakra_auth.constants import JOSH_USER, USER_ROLES
+
+from chakra_auth.constants import JOSH_USER
+from filemanager.models.folder import Folder
 
 
 class HasFolderOwnerPermission(permissions.IsAuthenticated):
     def has_object_permission(self, request, view, obj):
         """
-          Checks if the user is the owner of the folder
+        Checks if the user is the owner of the folder
         """
 
         user = request.user
@@ -16,8 +17,7 @@ class HasFolderOwnerPermission(permissions.IsAuthenticated):
             return True
         folder = obj
         while folder:
-            persons = folder.permissions.filter(
-                role=JOSH_USER).values_list('user', flat=True).distinct()
+            persons = folder.permissions.filter(role=JOSH_USER).values_list('user', flat=True).distinct()
             if user.id in persons:
                 return True
             folder = folder.parent
@@ -26,7 +26,6 @@ class HasFolderOwnerPermission(permissions.IsAuthenticated):
 
 class HasFolderMoveCopyPermission(permissions.IsAuthenticated):
     def has_object_permission(self, request, view, source: Folder, destination: Folder):
-
         # normal folder should not be copied or moved into static folder
         if not destination.is_website_uploadable and source.is_website_uploadable:
             return False

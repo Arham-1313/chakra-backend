@@ -1,4 +1,5 @@
-from filemanager.models import File,Folder
+from filemanager.models import File, Folder
+
 
 def delete_title_faculty():
     """
@@ -18,14 +19,14 @@ def delete_title_faculty():
             filepath = file.path
             f = open(filepath, 'r')
             contents = f.readlines()
-            if(len(contents)>21):
-                start = contents[len(contents)-21]
-                start = start.replace(" ","")
-                start = start.replace("\t","")
-                start = start.replace("\n","")
-                if(start=='<FullWidthContainerbackground-color="gradient-blue">'):
-                    del contents[len(contents)-21:len(contents)-4]
-                    f = open(filepath,'w')
-                    contents="".join(contents)
+            if len(contents) > 21:
+                start = contents[len(contents) - 21]
+                start = start.replace(' ', '')
+                start = start.replace('\t', '')
+                start = start.replace('\n', '')
+                if start == '<FullWidthContainerbackground-color="gradient-blue">':
+                    del contents[len(contents) - 21 : len(contents) - 4]
+                    f = open(filepath, 'w')
+                    contents = ''.join(contents)
                     f.write(contents)
                     f.close()

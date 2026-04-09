@@ -1,13 +1,10 @@
-from chakra_auth.constants import NODE_MAINTAINER
-from rest_framework.views import APIView
-from rest_framework.response import Response
+from django.contrib.contenttypes.models import ContentType
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
-from generator.utils.validnodes_config import VALID_CHILDREN
-from generator.models import XMLPage
-from filemanager.models import Folder
-from django.contrib.contenttypes.models import ContentType
-import json
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from chakra_auth.constants import NODE_MAINTAINER
 
 
 class ValidNodesApiView(APIView):
@@ -40,7 +37,6 @@ class ValidNodesApiView(APIView):
         node_dict = {}
         ctype = ContentType.objects.get(model='folder')
         for perm in usr_prms:
-
             if perm.content_type != ctype:
                 continue
 
@@ -57,7 +53,7 @@ class ValidNodesApiView(APIView):
         for key in node_dict.keys():
             lt = []
             for item in node_dict[key]:
-                parent_node_dict = {"id": item[1], "name": item[0]}
+                parent_node_dict = {'id': item[1], 'name': item[0]}
                 lt.append(parent_node_dict)
             node_dict[key] = lt
 

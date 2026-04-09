@@ -1,32 +1,33 @@
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
-from generator.utils.validnodes_config import VALID_CHILDREN
-from chakra_auth.constants import NODE_MAINTAINER, PAGE_MAINTAINER
-from django.db.models import Q
-from generator.models import Page, XMLPage
-from chakra_auth.models import Permission
-from rest_framework import status
-from django.db.models import Q
-from django.contrib.contenttypes.models import ContentType
 from collections import namedtuple
 
-class HomePageView(APIView):
+from django.contrib.contenttypes.models import ContentType
+from django.db.models import Q
+from rest_framework import status
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
+from chakra_auth.constants import NODE_MAINTAINER, PAGE_MAINTAINER
+from chakra_auth.models import Permission
+from generator.utils.validnodes_config import VALID_CHILDREN
+
+
+class HomePageView(APIView):
     permission_classes = [IsAuthenticated]
     valid_roles = [NODE_MAINTAINER, PAGE_MAINTAINER]
     MAX_FOLDER_DEPTH = 10
 
     # We create a named tuple to store the (xml_page, can_duplicate) tuple. We do this
     # because the tuple is unique when the xml page is unique
-    
+
     BaseXMLPageTuple = namedtuple('BaseXMLPageTuple', ['xml_page', 'can_duplicate'])
 
     class XMLPageTuple(BaseXMLPageTuple):
         def __hash__(self):
             return hash(self.xml_page)
+
         def __eq__(self, other):
-            return (self.xml_page == other.xml_page)
+            return self.xml_page == other.xml_page
 
     def add_key(self, elements: list, value: list):
         """
@@ -51,7 +52,6 @@ class HomePageView(APIView):
         if len(dt.keys()) == 0:
             return False
         while isinstance(mydt, dict):
-
             if mydt.get('folder_name') is not None:
                 if mydt['folder_name'] != val[cnt]:
                     return False
@@ -67,12 +67,11 @@ class HomePageView(APIView):
 
     def searchChildNode(self, lt: list, val: list, file):
         for mydict in lt:
-            if self.search(mydict, val[:: -1], file):
+            if self.search(mydict, val[::-1], file):
                 return True
         return False
 
     def get_files(self, parent, files: set):
-
         for item in parent.files.all():
             if self.xml_from_file(item) is not None:
                 files.add(self.XMLPageTuple(self.xml_from_file(item), True))
@@ -81,11 +80,10 @@ class HomePageView(APIView):
             self.get_files(folder, files)
 
     def xml_from_file(self, file):
-
-        if getattr(file, "draft_xml_page", None) is not None:
+        if getattr(file, 'draft_xml_page', None) is not None:
             return file.draft_xml_page
 
-        elif getattr(file, "xml_page", None) is not None:
+        elif getattr(file, 'xml_page', None) is not None:
             return file.xml_page
 
         else:
@@ -131,20 +129,21 @@ class HomePageView(APIView):
         user_special_nodes = set()
 
         for key in VALID_CHILDREN.keys():
-
             resp_dict[key]['special_leaf_nodes'] = list()
             resp_dict[key]['nodes'] = list()
 
-        ct_xml_page = ContentType.objects.get(model='xmlpage', app_label="generator")
+        ct_xml_page = ContentType.objects.get(model='xmlpage', app_label='generator')
         ct_folder = ContentType.objects.get(model='folder')
 
-        xml_page_perms = Permission.objects.filter(Q(user=request.user) & Q(
-            role=PAGE_MAINTAINER) & Q(content_type=ct_xml_page))
-        folder_perms = Permission.objects.filter(Q(user=request.user) & Q(
-            role=NODE_MAINTAINER) & Q(content_type=ct_folder))
+        xml_page_perms = Permission.objects.filter(
+            Q(user=request.user) & Q(role=PAGE_MAINTAINER) & Q(content_type=ct_xml_page)
+        )
+        folder_perms = Permission.objects.filter(
+            Q(user=request.user) & Q(role=NODE_MAINTAINER) & Q(content_type=ct_folder)
+        )
 
         # Add the XML pages on which we have NODE MAINTAINER first
-        # as it is higher permission. 
+        # as it is higher permission.
         for perm in folder_perms.all():
             folder = perm.folders.get()
             self.get_files(folder, user_xml_pages)
@@ -156,10 +155,10 @@ class HomePageView(APIView):
             f = xmlpage.draft_file if xmlpage.draft_file is not None else xmlpage.file
             folder = f.folder
             file_dict = {
-                "page": xmlpage.title,
-                "status": "draft" if xmlpage.page is None else "publish",
-                "id": xmlpage.id,
-                "can_duplicate": can_duplicate
+                'page': xmlpage.title,
+                'status': 'draft' if xmlpage.page is None else 'publish',
+                'id': xmlpage.id,
+                'can_duplicate': can_duplicate,
             }
             cnt = 0
             val = []
@@ -178,10 +177,8 @@ class HomePageView(APIView):
                     exists = True
 
                 if not exists:
-                    resp_dict[sp_name]['nodes'].append(self.add_key(
-                        ['parent_node' for x in range(cnt)], val[::-1]))
-                    self.searchChildNode(
-                        resp_dict[sp_name]['nodes'], val, file_dict)
+                    resp_dict[sp_name]['nodes'].append(self.add_key(['parent_node' for x in range(cnt)], val[::-1]))
+                    self.searchChildNode(resp_dict[sp_name]['nodes'], val, file_dict)
 
         final_dict = {}
 

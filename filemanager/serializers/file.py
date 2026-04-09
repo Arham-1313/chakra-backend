@@ -2,6 +2,8 @@ from rest_framework import serializers
 
 from chakra_backend.settings import IITR_BASE_WEBSITE
 from filemanager.models import File
+
+
 class FileSerializer(serializers.ModelSerializer):
     """
     Serializer for File object
@@ -10,10 +12,10 @@ class FileSerializer(serializers.ModelSerializer):
     link = serializers.SerializerMethodField()
 
     def get_link(self, obj):
-        if(not obj.folder.is_website_uploadable):
+        if not obj.folder.is_website_uploadable:
             path = obj.relative_path
             path = path.strip('HTML')
-            return f"{IITR_BASE_WEBSITE}{path}"
+            return f'{IITR_BASE_WEBSITE}{path}'
         return None
 
     class Meta:

@@ -1,11 +1,9 @@
 from django.db.models import Q
-
 from rest_framework import serializers
 
 from filemanager.models import Folder
-from generator.models import XMLPage
-
-from generator.serializers import XMLPageSerializer
+from generator.models.page import XMLPage
+from generator.serializers.xmlpage import XMLPageSerializer
 
 
 class SubNodeFolderSerializer(serializers.ModelSerializer):
@@ -15,8 +13,8 @@ class SubNodeFolderSerializer(serializers.ModelSerializer):
 
 
 class NodeSerializer(serializers.ModelSerializer):
-    """
-    """
+    """ """
+
     pages = serializers.SerializerMethodField()
     folders = serializers.SerializerMethodField()
 
@@ -30,15 +28,13 @@ class NodeSerializer(serializers.ModelSerializer):
                     permitted_nodes.add(node)
         else:
             permitted_nodes = children
-        serializers = SubNodeFolderSerializer(
-            permitted_nodes, many=True, context=self.context)
+        serializers = SubNodeFolderSerializer(permitted_nodes, many=True, context=self.context)
         return serializers.data
 
     def get_pages(self, obj):
         request = self.context.get('request', None)
         files = obj.files.all()
-        pages = XMLPage.objects.filter(
-            Q(file__in=files) | Q(draft_file__in=files))
+        pages = XMLPage.objects.filter(Q(file__in=files) | Q(draft_file__in=files))
         if request.user.is_chakra_admin is not True:
             permitted_pages = set()
             for page in pages:
@@ -46,8 +42,7 @@ class NodeSerializer(serializers.ModelSerializer):
                     permitted_pages.add(page)
         else:
             permitted_pages = pages
-        serializers = XMLPageSerializer(
-            permitted_pages, many=True, context=self.context)
+        serializers = XMLPageSerializer(permitted_pages, many=True, context=self.context)
 
         return serializers.data
 

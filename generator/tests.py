@@ -1,9 +1,14 @@
-from django.test import TestCase
-from rest_framework.test import APITestCase
-from rest_framework import status
+import os
+import shutil
 
-from generator.models import Footer
+from django.conf import settings
+from django.test import TestCase
+from rest_framework import status
+from rest_framework.test import APITestCase
+
+from chakra_auth.models import ChakraUser
 from filemanager.models import Folder
+from generator.models import Footer
 
 
 class FooterModelTestCase(TestCase):
@@ -12,18 +17,17 @@ class FooterModelTestCase(TestCase):
     def setUp(self):
         """Set up test fixtures"""
         # Create folder hierarchy: root -> department -> subdepartment
-        self.root_folder = Folder.objects.create(
-            folder_name='XML',
-            parent=None
-        )
-        self.dept_folder = Folder.objects.create(
-            folder_name='CSE',
-            parent=self.root_folder
-        )
-        self.sub_folder = Folder.objects.create(
-            folder_name='research',
-            parent=self.dept_folder
-        )
+        self.root_folder = Folder.objects.create(folder_name='XML', parent=None)
+        self.dept_folder = Folder.objects.create(folder_name='CSE', parent=self.root_folder)
+        self.sub_folder = Folder.objects.create(folder_name='research', parent=self.dept_folder)
+
+    def tearDown(self):
+        """Clean up filesystem after tests"""
+        if hasattr(settings, 'PERSONAL_ROOT') and '/tmp/' in settings.PERSONAL_ROOT:
+            for item in os.listdir(settings.PERSONAL_ROOT):
+                item_path = os.path.join(settings.PERSONAL_ROOT, item)
+                if os.path.isdir(item_path):
+                    shutil.rmtree(item_path)
 
     def test_footer_creation(self):
         """Test creating a footer config"""
@@ -31,24 +35,17 @@ class FooterModelTestCase(TestCase):
             folder=self.dept_folder,
             contact_name='Dr. John Doe',
             contact_phone='+91-1234-567890',
-            contact_email='john@iitr.ac.in'
+            contact_email='john@iitr.ac.in',
         )
         self.assertEqual(footer.folder, self.dept_folder)
         self.assertEqual(footer.contact_name, 'Dr. John Doe')
-        self.assertEqual(
-            str(footer), f'Footer: {self.dept_folder.folder_name}')
+        self.assertEqual(str(footer), f'Footer: {self.dept_folder.folder_name}')
 
     def test_footer_one_to_one_constraint(self):
         """Test that only one footer can exist per folder"""
-        Footer.objects.create(
-            folder=self.dept_folder,
-            contact_name='Test Contact'
-        )
+        Footer.objects.create(folder=self.dept_folder, contact_name='Test Contact')
         with self.assertRaises(Exception):
-            Footer.objects.create(
-                folder=self.dept_folder,
-                contact_name='Another Contact'
-            )
+            Footer.objects.create(folder=self.dept_folder, contact_name='Another Contact')
 
     def test_get_footer_config_by_folder_direct(self):
         """Test getting footer config for folder that has config"""
@@ -56,7 +53,7 @@ class FooterModelTestCase(TestCase):
             folder=self.dept_folder,
             contact_name='Department Contact',
             contact_phone='+91-9999-999999',
-            contact_email='dept@iitr.ac.in'
+            contact_email='dept@iitr.ac.in',
         )
         config = Footer.get_footer_config_by_folder(self.dept_folder.id)
         self.assertIsNotNone(config)
@@ -66,9 +63,7 @@ class FooterModelTestCase(TestCase):
     def test_get_footer_config_by_folder_inheritance(self):
         """Test that subfolder inherits parent folder's footer config"""
         Footer.objects.create(
-            folder=self.dept_folder,
-            contact_name='Department Contact',
-            contact_phone='+91-9999-999999'
+            folder=self.dept_folder, contact_name='Department Contact', contact_phone='+91-9999-999999'
         )
         # Get config for subfolder (should inherit from parent)
         config = Footer.get_footer_config_by_folder(self.sub_folder.id)
@@ -86,14 +81,17 @@ class FooterAPITestCase(APITestCase):
 
     def setUp(self):
         """Set up test fixtures"""
-        self.root_folder = Folder.objects.create(
-            folder_name='XML',
-            parent=None
-        )
-        self.dept_folder = Folder.objects.create(
-            folder_name='CSE',
-            parent=self.root_folder
-        )
+        self.user = ChakraUser.objects.create_user(username='testadmin', password='password', is_staff=True)
+        self.root_folder = Folder.objects.create(folder_name='XML', parent=None)
+        self.dept_folder = Folder.objects.create(folder_name='CSE', parent=self.root_folder)
+
+    def tearDown(self):
+        """Clean up filesystem after tests"""
+        if hasattr(settings, 'PERSONAL_ROOT') and '/tmp/' in settings.PERSONAL_ROOT:
+            for item in os.listdir(settings.PERSONAL_ROOT):
+                item_path = os.path.join(settings.PERSONAL_ROOT, item)
+                if os.path.isdir(item_path):
+                    shutil.rmtree(item_path)
 
     def test_list_footers_unauthenticated(self):
         """Test that unauthenticated users cannot list footers"""
@@ -106,18 +104,18 @@ class FooterAPITestCase(APITestCase):
             folder=self.dept_folder,
             contact_name='Test Contact',
             contact_phone='+91-1111-111111',
-            contact_email='test@iitr.ac.in'
+            contact_email='test@iitr.ac.in',
         )
-        response = self.client.get(
-            f'/generator/footer/by-folder/{self.dept_folder.id}/')
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(f'/generator/footer/by-folder/{self.dept_folder.id}/')
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data['contact_name'], 'Test Contact')
         self.assertTrue(response.data['is_custom'])
 
     def test_by_folder_endpoint_no_config(self):
         """Test that by-folder returns defaults when no config exists"""
-        response = self.client.get(
-            f'/generator/footer/by-folder/{self.root_folder.id}/')
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(f'/generator/footer/by-folder/{self.root_folder.id}/')
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertFalse(response.data['is_custom'])
         # Should return default values

@@ -1,19 +1,16 @@
-import mimetypes
 import os
-import uuid
 
-from django.conf import settings
 from django.utils.deconstruct import deconstructible
 
 
 @deconstructible
 class UploadTo:
     """
-    This utility provides a generalised way for storing files 
+    This utility provides a generalised way for storing files
     based on the dynamic folder allocated path
     """
 
-    def __init__(self, app_name, folder_name,base_location=''):
+    def __init__(self, app_name, folder_name, base_location=''):
         """
         Initialise a callable instance of the class with the given parameters
         :param app_name: the name of the app using this utility
@@ -35,7 +32,7 @@ class UploadTo:
 
         # Path upto the file
         folder_path = str(instance.folder.get_path())
-        path = os.path.join(
+        os.path.join(
             self.app_name,
             folder_path,
         )

@@ -9,9 +9,12 @@ https://docs.djangoproject.com/en/4.0/topics/settings/
 For the full list of settings and their values, see
 https://docs.djangoproject.com/en/4.0/ref/settings/
 """
+
 import os
-import environ
+import sys
 from pathlib import Path
+
+import environ
 
 from chakra_backend.sentry import initialize_sentry
 
@@ -24,19 +27,18 @@ AUTH_USER_MODEL = 'chakra_auth.ChakraUser'
 # See https://docs.djangoproject.com/en/4.0/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = '***REMOVED***'
+SECRET_KEY = env(
+    'SECRET_KEY',
+    default='***REMOVED***',
+)
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env('DEBUG') == 'True'
 
-AUTHENTICATION_BACKENDS = [
-    'django.contrib.auth.backends.ModelBackend',
-    'chakra_auth.authentications.CheckUser'
-]
+AUTHENTICATION_BACKENDS = ['django.contrib.auth.backends.ModelBackend', 'chakra_auth.authentications.CheckUser']
 
 
-ALLOWED_HOSTS = [env('ALLOWED_HOSTS')
-                 ]
+ALLOWED_HOSTS = [host.strip() for host in env('ALLOWED_HOSTS', default='').split(',') if host.strip()]
 # Application definition
 
 INSTALLED_APPS = [
@@ -54,7 +56,7 @@ INSTALLED_APPS = [
     'corsheaders',
     'django_crontab',
     'django_celery_results',
-    "debug_toolbar",
+    'debug_toolbar',
 ]
 
 MIDDLEWARE = [
@@ -67,7 +69,7 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'chakra_auth.middlewares.extract_cookie.ExtractCookieMiddleware',
-    "debug_toolbar.middleware.DebugToolbarMiddleware",
+    'debug_toolbar.middleware.DebugToolbarMiddleware',
 ]
 
 
@@ -98,29 +100,17 @@ WSGI_APPLICATION = 'chakra_backend.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql_psycopg2',
-
         'NAME': env('DB_NAME'),
-
         'USER': env('DB_USER'),
-
         'PASSWORD': env('DB_PASS'),
-
         'HOST': env('DB_HOST'),
-
         'PORT': env('DB_PORT'),
-
     }
 }
 
-CELERY_RESULT_BACKEND = "django-cache"
-CELERY_TASK_TIME_LIMIT = 60 * 60       # in seconds
-CELERY_BROKER_URL = (
-    f'amqp://'
-    f"{env('RABBITMQ_DEFAULT_USER')}"
-    f":{env('RABBITMQ_DEFAULT_PASS')}"
-    f'@localhost'
-    f':5672'
-)
+CELERY_RESULT_BACKEND = 'django-cache'
+CELERY_TASK_TIME_LIMIT = 60 * 60  # in seconds
+CELERY_BROKER_URL = f'amqp://{env("RABBITMQ_DEFAULT_USER")}:{env("RABBITMQ_DEFAULT_PASS")}@localhost:5672'
 
 # Email Support
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
@@ -179,14 +169,21 @@ REST_FRAMEWORK = {
         'rest_framework.authentication.SessionAuthentication',
         'rest_framework.authentication.BasicAuthentication',
     ],
-    "DATE_FORMAT": '%d-%m-%Y',
+    'DATE_FORMAT': '%d-%m-%Y',
 }
 
 SESSION_ENGINE = 'django.contrib.sessions.backends.signed_cookies'
 
 SESSION_COOKIE_NAME = 'chakra_session'
+SESSION_COOKIE_SECURE = env.bool('SESSION_COOKIE_SECURE', default=False)
 
 CSRF_COOKIE_NAME = 'chakra_csrftoken'
+CSRF_COOKIE_SECURE = env.bool('CSRF_COOKIE_SECURE', default=False)
+
+SECURE_SSL_REDIRECT = env.bool('SECURE_SSL_REDIRECT', default=False)
+SECURE_HSTS_SECONDS = env.int('SECURE_HSTS_SECONDS', default=0)
+SECURE_HSTS_INCLUDE_SUBDOMAINS = env.bool('SECURE_HSTS_INCLUDE_SUBDOMAINS', default=False)
+SECURE_HSTS_PRELOAD = env.bool('SECURE_HSTS_PRELOAD', default=False)
 
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/4.0/howto/static-files/
@@ -202,18 +199,18 @@ MEDIA_ROOT = os.path.join('/media_files/')
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 CORS_ALLOW_METHODS = [
-    "DELETE",
-    "GET",
-    "OPTIONS",
-    "PATCH",
-    "POST",
-    "PUT",
+    'DELETE',
+    'GET',
+    'OPTIONS',
+    'PATCH',
+    'POST',
+    'PUT',
 ]
 
 
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = True
-CORS_EXPOSE_HEADERS = ["Content-Type", "X-CSRFToken"]
+CORS_EXPOSE_HEADERS = ['Content-Type', 'X-CSRFToken']
 CORS_ALLOW_CREDENTIALS = True
 
 # Filemanager global variables
@@ -235,23 +232,20 @@ SENTRY_DSN = env('SENTRY_DSN', default=None)
 
 # Channeli Faculty Profile integration settings.
 FACULTY_PROFILE_TOKEN = env('FACULTY_PROFILE_TOKEN', default=None)
-HINDI_SUPPORT_API_URL = env('HINDI_SUPPORT_API_URL',
-                            default="http://localhost:5000/translate")
+HINDI_SUPPORT_API_URL = env('HINDI_SUPPORT_API_URL', default='http://localhost:5000/translate')
 AUTH_TOKEN_URL = env('AUTH_TOKEN_URL')
 AUTH_USER_DATA_URL = env('AUTH_USER_DATA_URL')
 
 initialize_sentry(SENTRY_DSN)
 
-CSRF_TRUSTED_ORIGINS = [
-    env('TRUSTED_ORIGIN')
-]
+CSRF_TRUSTED_ORIGINS = [env('TRUSTED_ORIGIN')]
 
 CORS_ALLOWED_ORIGINS = CSRF_TRUSTED_ORIGINS
 
 # CronJobs
 CRONJOBS = [
     ('*/60 * * * *', 'generator.cron.my_scheduled_job'),
-    ('*/720 * * * *', 'generator.cron.notice_list_publish_cron')
+    ('*/720 * * * *', 'generator.cron.notice_list_publish_cron'),
 ]
 TEMPLATES_PATH = env('TEMPLATES_PATH')
 FILE_UPLOAD_HANDLERS = [
@@ -262,7 +256,7 @@ CONFMAN_BASE_URL = env('CONFMAN_BASE_URL')
 
 INTERNAL_IPS = [
     # ...
-    "127.0.0.1",
+    '127.0.0.1',
     # ...
 ]
 
@@ -279,7 +273,7 @@ else:
 if not os.path.exists(LOGS_DIR):
     try:
         os.makedirs(LOGS_DIR, exist_ok=True)
-    except (OSError, PermissionError) as e:
+    except (OSError, PermissionError):
         # If we can't create the directory, fall back to console-only logging
         LOGS_DIR = None
 
@@ -351,9 +345,19 @@ if LOGS_DIR:
         'filename': os.path.join(LOGS_DIR, 'generator.log'),
         'formatter': 'verbose',
     }
-    
+
     # Add file handlers to loggers
     LOGGING['loggers']['django']['handlers'].append('file')
     LOGGING['loggers']['generator']['handlers'].append('generator_file')
     LOGGING['loggers']['generator.utils.transpiler']['handlers'].append('generator_file')
     LOGGING['loggers']['generator.models.footer']['handlers'].append('generator_file')
+
+# --- Test Isolation ---
+# If running unit tests, use a temporary directory for PERSONAL_ROOT
+# to avoid collisions with seeded development data on the filesystem.
+if 'test' in sys.argv:
+    import tempfile
+
+    PERSONAL_ROOT = tempfile.mkdtemp()
+    # Ensure media/static settings point to the sandbox if they use PERSONAL_ROOT
+    MEDIA_ROOT = os.path.join(PERSONAL_ROOT, 'media')

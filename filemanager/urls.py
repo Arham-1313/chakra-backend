@@ -1,8 +1,6 @@
-from django.urls import path
-
 from rest_framework import routers
 
-from filemanager.views import FolderViewSet, FileView
+from filemanager.views import FileView, FolderViewSet
 
 router = routers.SimpleRouter()
 router.register(r'folder', FolderViewSet, 'Folder')

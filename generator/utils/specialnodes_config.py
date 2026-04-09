@@ -1,6 +1,7 @@
 """
 All valid special nodes for any page on chakra-generator
 """
+
 INSTITUTE = 'Institute'
 ADMISSIONS = 'Admissions'
 ADMINISTRATION = 'Administration'

@@ -1,2 +1,2 @@
-from chakra_auth.serializers.users import ChakraUserSerializer
 from chakra_auth.serializers.permissions import PermissionSerializer
+from chakra_auth.serializers.users import ChakraUserSerializer
