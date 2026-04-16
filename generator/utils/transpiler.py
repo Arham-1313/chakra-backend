@@ -14,8 +14,9 @@ from chakra_backend.settings import (
     TRANSPILER_PATH,
     XML_ROOT_URL,
 )
+from filemanager.models import Folder
 from filemanager.utils.file import get_file_from_path
-from filemanager.utils.folder import get_folder_from_path
+from filemanager.utils.folder import create_folder, get_folder_from_path
 from generator.constants import DEFAULT_FOOTER_CONFIG
 
 
@@ -155,8 +156,30 @@ def get_html_path_from_xml_path(html_path: str):
 
 
 def get_html_folder_from_xml_folder(xml_folder):
-    # TODO: Think of a way to get corresponding html folder
     path = xml_folder.relative_path
     _replaced_path = path.replace('XML/', 'HTML/')
-    html_folder = get_folder_from_path(_replaced_path)
+    try:
+        html_folder = get_folder_from_path(_replaced_path)
+    except Folder.DoesNotExist:
+        html_folder = _create_html_folder_from_path(_replaced_path)
     return html_folder
+
+
+def _create_html_folder_from_path(path):
+    """
+    Create missing HTML folder(s) by walking the path segments,
+    reusing existing folders and creating any that are missing.
+    """
+    from django.conf import settings
+
+    path = path.replace(settings.PERSONAL_ROOT, '')
+    parts = [p for p in path.split('/') if p]
+    parent = None
+    folder = None
+    for folder_name in parts:
+        parent = folder
+        try:
+            folder = Folder.objects.get(parent=parent, folder_name=folder_name)
+        except Folder.DoesNotExist:
+            folder = create_folder(parent, folder_name)
+    return folder

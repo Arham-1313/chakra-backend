@@ -9,6 +9,7 @@ from rest_framework.test import APITestCase
 from chakra_auth.models import ChakraUser
 from filemanager.models import Folder
 from generator.models import Footer
+from generator.utils.transpiler import get_html_folder_from_xml_folder
 
 
 class FooterModelTestCase(TestCase):
@@ -120,3 +121,52 @@ class FooterAPITestCase(APITestCase):
         self.assertFalse(response.data['is_custom'])
         # Should return default values
         self.assertEqual(response.data['contact_phone'], '+91-1332-285311')
+
+
+class GetHtmlFolderFromXmlFolderTestCase(TestCase):
+    """Test cases for get_html_folder_from_xml_folder auto-creation"""
+
+    def setUp(self):
+        self.xml_root = Folder.objects.create(folder_name='XML', parent=None)
+        self.html_root = Folder.objects.create(folder_name='HTML', parent=None)
+        self.xml_dept = Folder.objects.create(folder_name='Departments', parent=self.xml_root)
+
+    def tearDown(self):
+        if hasattr(settings, 'PERSONAL_ROOT') and '/tmp/' in settings.PERSONAL_ROOT:
+            for item in os.listdir(settings.PERSONAL_ROOT):
+                item_path = os.path.join(settings.PERSONAL_ROOT, item)
+                if os.path.isdir(item_path):
+                    shutil.rmtree(item_path)
+
+    def test_returns_existing_html_folder(self):
+        """When the HTML folder already exists, return it directly"""
+        html_dept = Folder.objects.create(folder_name='Departments', parent=self.html_root)
+        result = get_html_folder_from_xml_folder(self.xml_dept)
+        self.assertEqual(result.pk, html_dept.pk)
+
+    def test_creates_missing_html_folder(self):
+        """When the HTML folder is missing, create it automatically"""
+        result = get_html_folder_from_xml_folder(self.xml_dept)
+        self.assertEqual(result.folder_name, 'Departments')
+        self.assertEqual(result.parent, self.html_root)
+        # Verify it was persisted
+        self.assertTrue(Folder.objects.filter(parent=self.html_root, folder_name='Departments').exists())
+
+    def test_creates_nested_missing_folders(self):
+        """When multiple levels of HTML folders are missing, create them all"""
+        xml_sub = Folder.objects.create(folder_name='Mathematics Department', parent=self.xml_dept)
+        result = get_html_folder_from_xml_folder(xml_sub)
+        self.assertEqual(result.folder_name, 'Mathematics Department')
+        # Verify intermediate folder was also created
+        html_dept = Folder.objects.get(parent=self.html_root, folder_name='Departments')
+        self.assertEqual(result.parent, html_dept)
+
+    def test_reuses_partial_existing_path(self):
+        """When some folders exist and deeper ones don't, only create the missing ones"""
+        html_dept = Folder.objects.create(folder_name='Departments', parent=self.html_root)
+        xml_sub = Folder.objects.create(folder_name='Physics', parent=self.xml_dept)
+        result = get_html_folder_from_xml_folder(xml_sub)
+        self.assertEqual(result.folder_name, 'Physics')
+        self.assertEqual(result.parent, html_dept)
+        # Should not have created a duplicate Departments folder
+        self.assertEqual(Folder.objects.filter(parent=self.html_root, folder_name='Departments').count(), 1)
