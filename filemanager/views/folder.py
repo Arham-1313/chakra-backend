@@ -1,9 +1,8 @@
-import mimetypes
 import os
 import shutil
 import tempfile
 
-from django.http import HttpResponse
+from django.http import FileResponse, HttpResponse
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
@@ -297,11 +296,36 @@ class FolderViewSet(
         except Folder.DoesNotExist:
             return HttpResponse('folder not found', status=status.HTTP_400_BAD_REQUEST)
         self.check_object_permissions(request, folder)
-        dirpath = tempfile.mkdtemp()
-        filepath = os.path.join(dirpath, folder.folder_name)
-        filepath = shutil.make_archive(filepath, 'zip', folder.path)
-        path = open(filepath, 'rb')
-        mime_type, _ = mimetypes.guess_type(filepath)
-        response = HttpResponse(path, content_type=mime_type)
-        response['Content-Disposition'] = 'attachment; filename=%s' % folder.folder_name + '.zip'
+
+        temp_dir = tempfile.TemporaryDirectory(prefix='chakra_download_')
+        try:
+            filepath = shutil.make_archive(os.path.join(temp_dir.name, folder.folder_name), 'zip', folder.path)
+            file_handle = open(filepath, 'rb')
+        except Exception:
+            temp_dir.cleanup()
+            raise
+
+        def cleanup():
+            try:
+                file_handle.close()
+            finally:
+                temp_dir.cleanup()
+
+        class _CleanupOnClose:
+            def __init__(self, wrapped_file, close_callback):
+                self._wrapped_file = wrapped_file
+                self._close_callback = close_callback
+
+            def close(self):
+                self._close_callback()
+
+            def __getattr__(self, item):
+                return getattr(self._wrapped_file, item)
+
+        response = FileResponse(
+            _CleanupOnClose(file_handle, cleanup),
+            content_type='application/zip',
+        )
+        response['Content-Disposition'] = f'attachment; filename={folder.folder_name}.zip'
+
         return response

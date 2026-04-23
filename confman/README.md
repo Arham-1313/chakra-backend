@@ -18,6 +18,4 @@ This directory houses code for the reverse proxy configuration manager of CMS3.0
         - Apache2
 
 ### Note
-- `confman/config.py` is still supported for local or deployment-specific overrides, but it is intentionally not tracked in git.
-- If `confman/config.py` is absent, the app now falls back to `confman/config_defaults.py`, which provides project-local defaults and supports `CONFMAN_*` environment variable overrides.
-- The legacy setup stencil lives at `config_stencil.py`.
+- Copy `config-stencil.py` to `config.py` during setup

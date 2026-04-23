@@ -6,8 +6,7 @@ venv/*
 # Configurations
 __pycache__/
 pyvenv.cfg
-site-packages/*
-chakra_auth/utils/auth_creds.py
+site-packages/
 
 # Editor configurations
 .vscode/

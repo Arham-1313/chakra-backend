@@ -2,6 +2,7 @@ import mimetypes
 import os
 import shutil
 import zipfile
+from pathlib import PurePosixPath
 
 from django.http import HttpResponse
 from rest_framework import mixins, status, viewsets
@@ -22,6 +23,62 @@ from filemanager.utils.check_permission import check_permission
 from filemanager.utils.copy_folder import shift_single_folder
 from filemanager.utils.file import create_file
 from filemanager.utils.sanitize_filename import sanitize
+
+
+def _get_safe_zip_top_level_entries(zip_ref):
+    top_level_entries = set()
+
+    for member_name in zip_ref.namelist():
+        parts = []
+        for part in PurePosixPath(member_name).parts:
+            if part in ('', '.', '..'):
+                continue
+            parts.append(part)
+
+        if parts:
+            top_level_entries.add(parts[0])
+
+    return list(top_level_entries)
+
+
+def _get_safe_zip_member_path(directory_path, member_name):
+    member_path = PurePosixPath(member_name)
+    if member_path.is_absolute():
+        return None
+
+    normalized_parts = []
+    for part in member_path.parts:
+        if part in ('', '.'):
+            continue
+        if part == '..':
+            return None
+        if part.endswith(':'):
+            return None
+        normalized_parts.append(part)
+
+    if not normalized_parts:
+        return None
+
+    path = os.path.normpath(os.path.join(directory_path, *normalized_parts))
+    if os.path.commonpath([directory_path, path]) != directory_path:
+        return None
+
+    return path
+
+
+def _extract_safe_zip_member(zip_ref, member, directory_path):
+    path = _get_safe_zip_member_path(directory_path, member.filename)
+    if path is None:
+        return None
+
+    if member.is_dir():
+        os.makedirs(path, exist_ok=True)
+    else:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with zip_ref.open(member, 'r') as source, open(path, 'wb') as target:
+            shutil.copyfileobj(source, target)
+
+    return path
 
 
 class FileView(
@@ -87,6 +144,8 @@ class FileView(
 
     @action(methods=['post'], detail=False, url_name='zip', url_path='zip')
     def zip(self, request):
+        from filemanager.utils.temp_manager import chakra_temp_directory
+
         data = request.data
         try:
             folder = Folder.objects.get(pk=int(data.get('folder')))
@@ -99,22 +158,30 @@ class FileView(
             return HttpResponse('only Zip files allowed', status=status.HTTP_400_BAD_REQUEST)
         file = data.get('upload')
         file_path = file.temporary_file_path()
-        directory_path = os.path.dirname(file_path)
-        contents = []
-        with zipfile.ZipFile(file_path, 'r') as zip_ref:
-            for p in zip_ref.namelist():
-                contents.append(p.split('/')[0])
-            zip_ref.extractall(directory_path)
-        contents = list(set(contents))
-        for content in contents:
-            path = os.path.join(directory_path, content)
-            content = sanitize(content)
-            final_destination = os.path.join(parent_folder.path, content)
-            if os.path.isdir(path) and not os.path.exists(final_destination):
-                shift_single_folder(path, parent_folder.relative_path, True)
-            elif os.path.isfile(path) and not os.path.exists(final_destination):
-                create_file(parent_folder, content)
-                shutil.copy(path, os.path.join(parent_folder.path, content))
+        with chakra_temp_directory() as directory_path:
+            with zipfile.ZipFile(file_path, 'r') as zip_ref:
+                contents = _get_safe_zip_top_level_entries(zip_ref)
+                safe_roots = set(contents)
+                for member in zip_ref.infolist():
+                    path = _get_safe_zip_member_path(directory_path, member.filename)
+                    if path is None:
+                        return HttpResponse('unsafe zip entry detected', status=status.HTTP_400_BAD_REQUEST)
+
+                    normalized_parts = PurePosixPath(member.filename).parts
+                    if not normalized_parts or normalized_parts[0] not in safe_roots:
+                        continue
+                    _extract_safe_zip_member(zip_ref, member, directory_path)
+            for content in contents:
+                path = os.path.normpath(os.path.join(directory_path, content))
+                if os.path.commonpath([directory_path, path]) != directory_path:
+                    continue
+                content = sanitize(content)
+                final_destination = os.path.join(parent_folder.path, content)
+                if os.path.isdir(path) and not os.path.exists(final_destination):
+                    shift_single_folder(path, parent_folder.relative_path, True)
+                elif os.path.isfile(path) and not os.path.exists(final_destination):
+                    create_file(parent_folder, content)
+                    shutil.copy(path, os.path.join(parent_folder.path, content))
         return HttpResponse('Created', status=status.HTTP_200_OK)
 
     @action(methods=['post'], detail=True, url_name='copy_file', url_path='copy_file')
