@@ -19,13 +19,18 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
+from chakra_backend.views import health_check, readiness_check
+
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('chakra_auth/', include('chakra_auth.urls')),
     path('generator/', include('generator.urls')),
     path('filemanager/', include('filemanager.urls')),
-    path('__debug__/', include('debug_toolbar.urls')),
     path('confman/', include('confman.urls')),
+    path('health/', health_check, name='health-check'),
+    path('ready/', readiness_check, name='readiness-check'),
 ]
+
 if settings.DEBUG:
+    urlpatterns.append(path('__debug__/', include('debug_toolbar.urls')))
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

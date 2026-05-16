@@ -59,6 +59,14 @@ If you are not using `make`, you can run the raw commands:
 - Check: `python manage.py check`
 - Test: `python manage.py test`
 
+## Production Hardening Notes
+
+- `SECRET_KEY` must be provided via environment variable and is required at startup.
+- `debug_toolbar` is enabled only when `DEBUG=True`.
+- Probe endpoints are available:
+  - `GET /health/` for liveness (`200` when process is up).
+  - `GET /ready/` for readiness (`200` when DB is reachable, `503` otherwise).
+
 ## CI/CD Workflow
 
 This repository uses GitHub Actions (`Backend Quality Gate`) to automatically run linting, composition checks, and unit tests on every pull request.
@@ -81,4 +89,3 @@ These secrets are used to validate that the application compiles and connects co
 # Later Goals
  - Search on iitr website
  - Add logging
-

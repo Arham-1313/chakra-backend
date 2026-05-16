@@ -12,6 +12,7 @@ env:
   DB_NAME: 'test_db'
   DB_USER: 'postgres'
   DB_PASS: ${{ secrets.DB_PASS || 'postgres' }}
+  SECRET_KEY: ${{ secrets.SECRET_KEY || 'ci-only-insecure-key-do-not-use-in-production-xkq9z2m' }}
   DB_HOST: 'localhost'
   DB_PORT: '5432'
   PERSONAL_ROOT: '/tmp/'
@@ -80,7 +81,7 @@ jobs:
         env:
           DEBUG: 'False'
           ALLOWED_HOSTS: 'localhost,127.0.0.1,chakra.iitr.ac.in'
-          SECRET_KEY: 'ci-secure-secret-key-for-django-deploy-check-2026-04-09'
+          SECRET_KEY: ${{ secrets.SECRET_KEY }}
           SECURE_HSTS_SECONDS: '31536000'
           SECURE_HSTS_INCLUDE_SUBDOMAINS: 'True'
           SECURE_HSTS_PRELOAD: 'True'
@@ -108,6 +109,19 @@ jobs:
     name: backend/unit-tests
     runs-on: ubuntu-latest
     services:
+      elasticsearch:
+        image: elasticsearch:8.13.0
+        env:
+          discovery.type: single-node
+          xpack.security.enabled: 'false'
+          ES_JAVA_OPTS: '-Xms512m -Xmx512m'
+        ports:
+          - 9200:9200
+        options: >-
+          --health-cmd="curl -f http://localhost:9200/_cluster/health"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
       postgres:
         image: postgres:15
         env:

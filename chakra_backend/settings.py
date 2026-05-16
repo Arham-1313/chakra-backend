@@ -19,21 +19,20 @@ import environ
 from chakra_backend.sentry import initialize_sentry
 
 env = environ.Env()
-environ.Env.read_env()
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+if (BASE_DIR / 'chakra_backend' / '.env').exists():
+    env.read_env(str(BASE_DIR / 'chakra_backend' / '.env'), overwrite=False)
 AUTH_USER_MODEL = 'chakra_auth.ChakraUser'
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/4.0/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = env(
-    'SECRET_KEY',
-    default='***REMOVED***',
-)
+SECRET_KEY = env('SECRET_KEY')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = env('DEBUG') == 'True'
+DEBUG = os.environ.get('DEBUG', env('DEBUG', default='False')) == 'True'
 
 AUTHENTICATION_BACKENDS = ['django.contrib.auth.backends.ModelBackend', 'chakra_auth.authentications.CheckUser']
 
@@ -56,8 +55,10 @@ INSTALLED_APPS = [
     'corsheaders',
     'django_crontab',
     'django_celery_results',
-    'debug_toolbar',
 ]
+
+if DEBUG:
+    INSTALLED_APPS.append('debug_toolbar')
 
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
@@ -69,8 +70,10 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'chakra_auth.middlewares.extract_cookie.ExtractCookieMiddleware',
-    'debug_toolbar.middleware.DebugToolbarMiddleware',
 ]
+
+if DEBUG:
+    MIDDLEWARE.append('debug_toolbar.middleware.DebugToolbarMiddleware')
 
 
 ROOT_URLCONF = 'chakra_backend.urls'
