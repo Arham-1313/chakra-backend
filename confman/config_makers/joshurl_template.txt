@@ -1,4 +1,4 @@
-location /$folder_name {
+location "/$folder_name" {
     alias '/home/root2/new_website/Josh Users/$folder_name/';
     add_header Cache-Control "public, max-age=3600, immutable";
 }
