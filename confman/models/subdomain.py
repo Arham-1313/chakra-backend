@@ -1,4 +1,5 @@
 from django.core.exceptions import ValidationError
+from django.core.validators import RegexValidator
 from django.db import models
 from django.db.models.signals import post_save, pre_delete
 
@@ -21,7 +22,15 @@ class Subdomain(models.Model):
         on_delete=models.CASCADE,
     )
     # unique + editable
-    shortname = models.CharField(max_length=100, blank=False, null=False, unique=True)
+    shortname = models.CharField(
+        max_length=100,
+        blank=False,
+        null=False,
+        unique=True,
+        validators=[
+            RegexValidator(r'^[a-zA-Z0-9][a-zA-Z0-9-]*$', 'Only alphanumeric characters and hyphens are allowed.')
+        ],
+    )
 
     homepage = models.ForeignKey(
         to='generator.XMLPage', related_name='subdomains', on_delete=models.SET_NULL, null=True

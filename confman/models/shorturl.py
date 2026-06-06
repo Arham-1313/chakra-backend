@@ -2,6 +2,7 @@ from urllib.parse import urlparse
 
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
+from django.core.validators import RegexValidator
 from django.db import models
 from django.db.models.signals import post_delete, post_save
 
@@ -26,7 +27,18 @@ class Shorturl(models.Model):
         to='chakra_auth.ChakraUser', related_name='shortUrls', on_delete=models.SET_NULL, null=True, blank=True
     )
 
-    shorturl = models.CharField(max_length=100, blank=False, null=False, unique=True)
+    shorturl = models.CharField(
+        max_length=100,
+        blank=False,
+        null=False,
+        unique=True,
+        validators=[
+            RegexValidator(
+                r'^[a-zA-Z0-9][a-zA-Z0-9/_-]*$',
+                'Only alphanumeric characters, hyphens, underscores, and forward slashes are allowed.',
+            )
+        ],
+    )
     approval_status = models.CharField(max_length=3, choices=APPROVAL_STATUS_TYPES)
     subdomains = models.ManyToManyField(to='confman.Subdomain', related_name='subdomain_shorturls', blank=True)
     rejection_reason = models.CharField(max_length=500, null=True, blank=True)

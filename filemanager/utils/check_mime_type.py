@@ -14,7 +14,7 @@ def has_mime_type(fileObj, mime_type: str):
         else:
             file = fileObj.get('upload')
             file_path = file.temporary_file_path()
-        process = subprocess.run(f'file --mime-type -b "{file_path}"', shell=True, capture_output=True, text=True)
+        process = subprocess.run(['file', '--mime-type', '-b', file_path], capture_output=True, text=True)
         if process.returncode != 0:
             return False
         return process.stdout.strip('\n') == mime_type
