@@ -67,7 +67,7 @@ def delete_configuration_util(instance, is_prev=False):
 
 
 def create_subdomain_configuration(sender, instance, created, **kwargs):
-    if instance.approval_status is not APPROVED_STATUS or instance.folder.parent is None:
+    if instance.approval_status != APPROVED_STATUS or instance.folder.parent is None:
         return
     folder = instance.folder
     shortname = instance.shortname
