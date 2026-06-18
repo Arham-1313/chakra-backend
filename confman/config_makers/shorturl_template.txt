@@ -1,0 +1,8 @@
+location = "/$short_url/" {
+    return 301 /$short_url;
+}
+location = "/$short_url" {
+    default_type "text/html";
+    alias '$path';
+    add_header Cache-Control "public, max-age=3600, immutable";
+}
