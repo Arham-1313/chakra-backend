@@ -10,7 +10,7 @@ from django.db import models
 
 from chakra_auth.constants import NODE_MAINTAINER, PAGE_MAINTAINER
 from chakra_auth.models import Permission
-from chakra_backend.settings import IITR_BASE_WEBSITE
+from chakra_backend.settings import IITR_BASE_WEBSITE, PERSONAL_ROOT
 from confman.models import Shorturl
 from filemanager.models import File, Folder
 from filemanager.utils.file import create_file
@@ -222,20 +222,44 @@ class XMLPage(models.Model):
         html_node_images = html_node + '/assets/'
         xml_node_images = xml_node + '/assets/'
 
-        # Delete existing images in HTML folder for that page
-        if os.path.exists(html_node_images):
-            for image in os.listdir(html_node_images):
-                if image.startswith(sha256(str(self.pk).encode('utf-8')).hexdigest()):
-                    source = os.path.join(html_node_images, image)
-                    os.remove(source)
+        os.makedirs(html_node_images, exist_ok=True)
 
-        for image in os.listdir(xml_node_images):
+        # Delete existing images in HTML folder for that page
+        for image in os.listdir(html_node_images):
             if image.startswith(sha256(str(self.pk).encode('utf-8')).hexdigest()):
-                source = os.path.join(xml_node_images, image)
-                destination = os.path.join(html_node_images, image)
-                if os.path.isfile(source):
-                    shutil.copyfile(source, destination)
+                os.remove(os.path.join(html_node_images, image))
+
+        if os.path.exists(xml_node_images):
+            for image in os.listdir(xml_node_images):
+                if image.startswith(sha256(str(self.pk).encode('utf-8')).hexdigest()):
+                    source = os.path.join(xml_node_images, image)
+                    destination = os.path.join(html_node_images, image)
+                    if os.path.isfile(source):
+                        shutil.copyfile(source, destination)
         elastic_search.add(self)
+
+        # Inject Hindi URL meta tag for non-Hindi pages so the language toggle
+        # works on short-url subdomains (e.g. ece.iitr.ac.in) where window.location
+        # can't be path-manipulated to derive the Hindi URL.
+        if 'Hindi' not in xml_node:
+            html_file_path = page_obj.file.path
+            personal_root = PERSONAL_ROOT.rstrip('/')
+            rel_path = html_file_path.replace(personal_root, '')
+            hindi_url = rel_path.replace('/HTML/', '/Hindi/', 1)
+            hindi_html_path = html_file_path.replace('/HTML/', '/HTML/Hindi/', 1)
+            if os.path.exists(html_file_path) and os.path.exists(hindi_html_path):
+                try:
+                    with open(html_file_path, 'r', encoding='utf-8') as f:
+                        content = f.read()
+                    meta_tag = f'<meta name="hindi-url" content="{hindi_url}">'
+                    if 'name="hindi-url"' in content:
+                        content = re.sub(r'<meta name="hindi-url"[^>]*>', meta_tag, content)
+                    else:
+                        content = content.replace('<head>', f'<head>\n    {meta_tag}', 1)
+                    with open(html_file_path, 'w', encoding='utf-8') as f:
+                        f.write(content)
+                except Exception:
+                    pass
 
         return (True, 'Page published successfully')
 
