@@ -145,15 +145,20 @@ class HomePageView(APIView):
         # Add the XML pages on which we have NODE MAINTAINER first
         # as it is higher permission.
         for perm in folder_perms.all():
-            folder = perm.folders.get()
-            self.get_files(folder, user_xml_pages)
+            # Permissions are generic FKs, so nothing cascades: the target may already be deleted.
+            folder = perm.folders.first()
+            if folder is not None:
+                self.get_files(folder, user_xml_pages)
 
         for perm in xml_page_perms.all():
-            user_xml_pages.add(self.XMLPageTuple(perm.xml_pages.get(), False))
+            page = perm.xml_pages.first()
+            if page is not None:
+                user_xml_pages.add(self.XMLPageTuple(page, False))
 
         for xmlpage, can_duplicate in iter(user_xml_pages):
-            f = xmlpage.draft_file if xmlpage.draft_file is not None else xmlpage.file
-            folder = f.folder
+            folder = xmlpage.get_folder
+            if folder is None:
+                continue
             file_dict = {
                 'page': xmlpage.title,
                 'status': 'draft' if xmlpage.page is None else 'publish',

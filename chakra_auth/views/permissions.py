@@ -194,9 +194,12 @@ class UserPermissionsViewset(viewsets.ViewSet):
             ct = ContentType.objects.get(model='xmlpage', app_label='generator')
             permissions = Permission.objects.filter(user=user, content_type=ct, role=PAGE_MAINTAINER)
             for permission in permissions:
-                page = permission.xml_pages.get()
-                folder = page.draft_file.folder if page.draft_file else page.file.folder
-                folders |= Folder.objects.filter(id=folder.id)
+                # Permissions are generic FKs, so nothing cascades: the page may be gone, and a
+                # page whose folder was deleted survives with file and draft_file both NULL.
+                page = permission.xml_pages.first()
+                folder = page.get_folder if page else None
+                if folder is not None:
+                    folders |= Folder.objects.filter(id=folder.id)
         folders.distinct()
         serializer = RootFolderSerializer(folders, many=True)
         return Response(serializer.data)

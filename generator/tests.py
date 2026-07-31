@@ -1,14 +1,18 @@
 import os
 import shutil
+from unittest.mock import patch
 
 from django.conf import settings
+from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from chakra_auth.models import ChakraUser
+from chakra_auth.constants import PAGE_MAINTAINER
+from chakra_auth.models import ChakraUser, Permission
 from filemanager.models import Folder
-from generator.models import Footer
+from filemanager.utils.file import create_file
+from generator.models import Footer, Page, XMLPage
 from generator.utils.transpiler import get_html_folder_from_xml_folder
 
 
@@ -170,3 +174,57 @@ class GetHtmlFolderFromXmlFolderTestCase(TestCase):
         self.assertEqual(result.parent, html_dept)
         # Should not have created a duplicate Departments folder
         self.assertEqual(Folder.objects.filter(parent=self.html_root, folder_name='Departments').count(), 1)
+
+
+class DeleteXMLPageTestCase(APITestCase):
+    """
+    Deleting the html file cascades to Page, but XMLPage.page is SET_NULL, so the XMLPage row
+    survives its Page. Left behind it has no files at all, and every maintainer permission on it
+    still resolves, which breaks folder listing for those maintainers.
+    """
+
+    def setUp(self):
+        """Set up a published page with a maintainer, plus the asset dirs destroy() walks"""
+        self.user = ChakraUser.objects.create_user(username='testadmin', password='password', is_chakra_admin=True)
+        self.xml_folder = Folder.objects.create(folder_name='CSE', parent=Folder.objects.create(folder_name='XML'))
+        self.html_folder = Folder.objects.create(folder_name='CSE', parent=Folder.objects.create(folder_name='HTML'))
+        for folder in (self.xml_folder, self.html_folder):
+            os.makedirs(os.path.join(folder.path, 'assets'), exist_ok=True)
+        self.ct = ContentType.objects.get_for_model(XMLPage)
+        self.client.force_authenticate(user=self.user)
+
+    def tearDown(self):
+        """Clean up filesystem after tests"""
+        if hasattr(settings, 'PERSONAL_ROOT') and '/tmp/' in settings.PERSONAL_ROOT:
+            for item in os.listdir(settings.PERSONAL_ROOT):
+                item_path = os.path.join(settings.PERSONAL_ROOT, item)
+                if os.path.isdir(item_path):
+                    shutil.rmtree(item_path)
+
+    def create_page(self, published):
+        xml_page = XMLPage.objects.create(
+            title='External User Booking',
+            file=create_file(parent_folder=self.xml_folder, file_name='booking.xml'),
+            page=Page.objects.create(file=create_file(parent_folder=self.html_folder, file_name='booking.html'))
+            if published
+            else None,
+        )
+        Permission.objects.create(user=self.user, role=PAGE_MAINTAINER, content_type=self.ct, object_id=xml_page.pk)
+        return xml_page
+
+    def assert_delete_leaves_nothing_behind(self, published):
+        xml_page = self.create_page(published)
+        # Keep the real Elasticsearch index out of the test run
+        with patch('generator.views.xmlpage.XMLPageViewset.elastic_search'):
+            response = self.client.delete(f'/generator/xml_pages/{xml_page.pk}/')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertFalse(XMLPage.objects.filter(pk=xml_page.pk).exists())
+        self.assertFalse(Permission.objects.filter(content_type=self.ct, object_id=xml_page.pk).exists())
+
+    def test_delete_published_page(self):
+        """A published page must not outlive its Page record as a file-less row"""
+        self.assert_delete_leaves_nothing_behind(published=True)
+
+    def test_delete_unpublished_page(self):
+        """An unpublished page must be removed too, not just stripped of its file"""
+        self.assert_delete_leaves_nothing_behind(published=False)

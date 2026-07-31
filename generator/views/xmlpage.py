@@ -240,9 +240,8 @@ class XMLPageViewset(
                     image_path = os.path.join(html_node_images, image)
                     os.remove(image_path)
 
-            # Deleting the html file model
-            # will delete yhe page model which
-            # will delete the XMLpage model
+            # Deleting the html file cascades to Page, but XMLPage.page is SET_NULL, so the
+            # XMLPage row outlives its Page and has to be deleted explicitly below.
             if xml_page_obj.draft_file:
                 draft_file = xml_page_obj.draft_file
                 draft_file.delete()
@@ -260,8 +259,10 @@ class XMLPageViewset(
                 file = xml_page_obj.file
                 self.elastic_search.remove(xml_page_obj)
                 file.delete()
-            else:
-                xml_page_obj.delete()
+
+        # Leaving the row behind strands every maintainer permission on it; the GenericRelation
+        # on XMLPage reaps those permissions along with the row.
+        xml_page_obj.delete()
 
         return Response(
             {
