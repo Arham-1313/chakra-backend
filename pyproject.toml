@@ -9,6 +9,10 @@ select = ["E", "F", "W", "I"]
 # You can ignore specific rules here if they are too noisy initially
 ignore = ["E722", "F403", "F405", "W291"]
 
+[tool.ruff.lint.isort]
+# Repo packages ruff cannot infer as first-party from the layout alone
+known-first-party = ["scripts"]
+
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401"]
 
