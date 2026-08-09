@@ -30,6 +30,8 @@ class ShorturlViewSet(ModelViewSet):
         'retrieve': [IsConfAdmin],
         'create': [IsNodeOrPageMaintainer],
         'update': [IsNodeOrPageMaintainer],
+        'partial_update': [IsNodeOrPageMaintainer],
+        'destroy': [IsConfAdmin],
     }
     recipients = ChakraUser.objects.filter(is_conf_admin=True)
 

@@ -171,6 +171,10 @@ REST_FRAMEWORK = {
         'rest_framework.authentication.SessionAuthentication',
         'rest_framework.authentication.BasicAuthentication',
     ],
+    # Views that fall through their permission_classes_by_action map land on
+    # APIView.permission_classes, which is this setting. Without it DRF defaults
+    # to AllowAny, making any unmapped action anonymous.
+    'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAuthenticated'],
     'DATE_FORMAT': '%d-%m-%Y',
 }
 

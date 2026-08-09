@@ -25,3 +25,9 @@ supervisor.d/*
 history_dir/*
 web_server_logs/*
 confman/generated_configurations/*
+
+# Secrets: match any .env anywhere. The negation guards the committed stencil
+# templates if this pattern is ever widened to *.env.
+.env
+.env.*
+!*stencil*

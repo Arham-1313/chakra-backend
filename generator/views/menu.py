@@ -34,6 +34,8 @@ class MenuViewSet(ModelViewSet):
         except Menu.DoesNotExist:
             return Response('Menu does not exist', status=status.HTTP_404_NOT_FOUND)
 
+        self.check_object_permissions(request, menu)
+
         data = MenuDetailSerializer(menu).data
         data['menu'] = ast.literal_eval(data['menu'])
 
@@ -45,7 +47,13 @@ class MenuViewSet(ModelViewSet):
             return Response('Menu not given', status=status.HTTP_400_BAD_REQUEST)
 
         menu = json.dumps(menu)
-        instance = Menu.objects.get(id=pk)
+        try:
+            instance = Menu.objects.get(id=pk)
+        except Menu.DoesNotExist:
+            return Response('Menu does not exist', status=status.HTTP_404_NOT_FOUND)
+
+        self.check_object_permissions(request, instance)
+
         is_hindi_folder = folder_is_hindi(instance.folder)
 
         serializer = MenuDetailSerializer(data={'menu': menu}, instance=instance)

@@ -47,6 +47,9 @@ class FolderViewSet(
         'create_node': [IsChakraAdmin],
         'create_static': [IsChakraAdmin],
         'download': [HasFolderOwnerPermission],
+        'update': [HasFolderOwnerPermission],
+        'partial_update': [HasFolderOwnerPermission],
+        'destroy': [HasFolderOwnerPermission],
     }
 
     def get_permissions(self):

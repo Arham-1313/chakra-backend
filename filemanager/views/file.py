@@ -106,6 +106,9 @@ class FileView(
         'download': [HasFileOwnerPermission],
         'update_content': [HasFileOwnerPermission],
         'get_root_files': [IsAuthenticated],
+        'zip': [HasFolderOwnerPermission],
+        'update': [HasFileOwnerPermission],
+        'partial_update': [HasFileOwnerPermission],
     }
 
     def get_permissions(self):

@@ -12,6 +12,10 @@ class LoginAPIView(APIView):
     Class view for authentication with omniport
     """
 
+    # The OAuth callback is the one endpoint that must stay reachable by an
+    # unauthenticated caller, so it opts out of DEFAULT_PERMISSION_CLASSES.
+    permission_classes = [permissions.AllowAny]
+
     def get(self, request):
         """VIEW to serve GET requests for authentication
 

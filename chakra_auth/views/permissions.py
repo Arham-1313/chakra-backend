@@ -26,7 +26,7 @@ class UserPermissionsViewset(viewsets.ViewSet):
     permission_classes_by_action = {
         'create': [IsChakraAdmin],
         'list': [IsChakraAdmin],
-        'delete': [IsChakraAdmin],
+        'destroy': [IsChakraAdmin],
         'get_pages': [IsChakraAdmin],
         'get_nodes': [IsChakraAdmin],
         'get_special_nodes': [IsChakraAdmin],

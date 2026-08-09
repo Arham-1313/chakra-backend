@@ -26,9 +26,11 @@ class SubdomainViewset(ModelViewSet):
     permission_classes_by_action = {
         'default': [IsAuthenticated],
         'list': [IsConfAdmin],
-        'retreive': [IsConfAdmin],
+        'retrieve': [IsConfAdmin],
         'create': [HasFolderOwnerPermission],
         'update': [HasFolderOwnerPermission],
+        'partial_update': [HasFolderOwnerPermission],
+        'destroy': [IsConfAdmin],
     }
 
     recipients = ChakraUser.objects.filter(is_conf_admin=True)
