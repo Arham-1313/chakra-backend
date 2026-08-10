@@ -9,6 +9,7 @@ from rest_framework.views import APIView
 
 from generator.models import XMLPage
 from generator.permissions.page import IsNodeOrPageMaintainer
+from generator.utils.images import is_convertible, to_webp
 
 
 class ImageView(APIView):
@@ -89,24 +90,43 @@ class ImageView(APIView):
         try:
             img = Image.open(image)
             img.verify()
-        except:
+        except Exception:
             return Response({'msg': 'Invalid Image'}, status=status.HTTP_400_BAD_REQUEST)
 
-        filename = f'{sha256(xml_page_pk.encode("utf-8")).hexdigest()}_{image.name}'
+        # verify() consumes the file object; to_webp reopens it.
+        payload = None
+        stored_name = image.name
+        if is_convertible(image.name):
+            try:
+                payload = to_webp(image)
+            except Exception:
+                payload = None
+            if payload is not None:
+                stored_name = os.path.splitext(image.name)[0] + '.webp'
+
+        filename = f'{sha256(xml_page_pk.encode("utf-8")).hexdigest()}_{stored_name}'
         image_path = f'{xml_page_obj.get_folder.path}/assets/{filename}'
 
         if os.path.exists(image_path):
             return Response({'msg': 'Image with this name already exists'}, status=status.HTTP_400_BAD_REQUEST)
 
-        # TODO: Make a asynchrous call to save image
         with open(image_path, 'wb') as f:
-            for chunk in image.chunks():
-                f.write(chunk)
+            if payload is not None:
+                f.write(payload)
+            else:
+                image.seek(0)
+                for chunk in image.chunks():
+                    f.write(chunk)
 
+        # value must carry the hash prefix, matching the stored filename.
         return Response(
             {
                 'msg': 'Image uploaded successfully',
-                'image': {'value': os.path.join('./assets/', image.name), 'key': image.name, 'label': image.name},
+                'image': {
+                    'value': os.path.join('./assets/', filename),
+                    'key': stored_name,
+                    'label': stored_name,
+                },
             },
             status=status.HTTP_201_CREATED,
         )
