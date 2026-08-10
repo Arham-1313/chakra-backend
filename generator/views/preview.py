@@ -2,6 +2,7 @@ import os
 import shutil
 from hashlib import sha256
 
+from django.core.cache import cache
 from django.http import HttpResponse
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -9,11 +10,21 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from chakra_backend.settings import PREVIEW_IMAGE_PATH
+from generator.constants import CACHE_PREVIEW_TIMEOUT
 from generator.models import XMLPage
 from generator.permissions.page import IsNodeOrPageMaintainer
 from generator.utils.transpiler import (
     generate_html,
 )
+
+
+def _already_copied(source, destination):
+    """True when destination matches source in size and is no older."""
+    try:
+        src, dst = os.stat(source), os.stat(destination)
+    except OSError:
+        return False
+    return src.st_size == dst.st_size and dst.st_mtime_ns >= src.st_mtime_ns
 
 
 class PreviewDraftPageView(APIView):
@@ -60,17 +71,24 @@ class PreviewDraftPageView(APIView):
         if input_xml_path == '':
             return Response({'msg': 'The page hasnt been edited yet!'}, status=status.HTTP_204_NO_CONTENT)
 
-        try:
-            html_content = generate_html(input_xml_path, write_stdout=True)
-        except Exception as e:
-            return Response({'msg': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        cache_key = f'preview:{xml_page_obj.pk}:{os.stat(input_xml_path).st_mtime_ns}'
+        html_content = cache.get(cache_key)
+
+        if html_content is None:
+            try:
+                html_content = generate_html(input_xml_path, write_stdout=True)
+            except Exception as e:
+                return Response({'msg': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+            cache.set(cache_key, html_content, CACHE_PREVIEW_TIMEOUT)
+
         xml_node = xml_page_obj.get_folder.path
         xml_node_images = os.path.join(xml_node, 'assets')
+        prefix = sha256(str(xml_page_pk).encode('utf-8')).hexdigest()
         for image in os.listdir(xml_node_images):
-            if image.startswith(sha256(str(xml_page_pk).encode('utf-8')).hexdigest()):
+            if image.startswith(prefix):
                 source = os.path.join(xml_node_images, image)
                 destination = os.path.join(PREVIEW_IMAGE_PATH, image)
-                if os.path.isfile(source):
+                if os.path.isfile(source) and not _already_copied(source, destination):
                     shutil.copyfile(source, destination)
 
         return HttpResponse(html_content, content_type='text/html')
