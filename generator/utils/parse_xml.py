@@ -2,25 +2,25 @@ from urllib.parse import unquote_plus
 
 from lxml import etree as ET
 
-id = 0
 
-
-def xml_to_json(xml_element: ET._Element):
+def xml_to_json(xml_element: ET._Element, counter: list = None):
     """Converts an xml element to corresponding JSON dict
 
     Args:
         xml_element (ET._Element): XML element to parse
+        counter (list): single-element list holding the id counter for this parse
 
     Returns:
         dict: JSON object parsed
     """
-    global id
+    if counter is None:
+        counter = [0]
     component = {}
     component['label'] = xml_element.tag
     component['innerText'] = xml_element.text
     if xml_element.text is None:
         component['innerText'] = ''
-    component['id'] = str(id + 1)
+    component['id'] = str(counter[0] + 1)
     for key in xml_element.attrib:
         if key == 'link':
             component[key] = unquote_plus(xml_element.attrib.get(key))
@@ -29,8 +29,8 @@ def xml_to_json(xml_element: ET._Element):
     children = list()
     if xml_element.tag != 'Table':
         for child in xml_element:
-            id += 1
-            children.append(xml_to_json(child))
+            counter[0] += 1
+            children.append(xml_to_json(child, counter))
     if len(children) != 0:
         component['children'] = children
     return component
@@ -60,8 +60,7 @@ def json_from_file(path: str):
     Returns:
         dict: JSON object conversion
     """
-    global id
-    id = 0
+    counter = [0]
     xml_element = ET.parse(path).getroot()
-    json_data = xml_to_json(xml_element)
-    return json_data, id + 1
+    json_data = xml_to_json(xml_element, counter)
+    return json_data, counter[0] + 1
