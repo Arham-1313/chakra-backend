@@ -12,7 +12,7 @@ SIDECAR_SUFFIX = '.webp'
 def find_images(root):
     """Yield every convertible image under any assets/ directory below root."""
     for dirpath, _, filenames in os.walk(root):
-        if os.path.basename(dirpath) != ASSETS_DIR:
+        if ASSETS_DIR not in dirpath.split(os.sep):
             continue
         for name in filenames:
             if is_convertible(name):

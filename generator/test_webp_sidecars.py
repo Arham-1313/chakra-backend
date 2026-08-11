@@ -76,6 +76,18 @@ class GenerateWebpSidecarsTests(SimpleTestCase):
         self.run_command()
         self.assertFalse(Path(str(stray) + '.webp').exists())
 
+    def test_covers_images_nested_below_assets(self):
+        gallery = self.assets / 'gallery'
+        self.write('deep.png', directory=gallery)
+        self.run_command()
+        self.assertTrue((gallery / 'deep.png.webp').exists())
+
+    def test_covers_images_several_levels_below_assets(self):
+        deep = self.assets / 'gallery' / '2019' / 'convocation'
+        self.write('x.png', directory=deep)
+        self.run_command()
+        self.assertTrue((deep / 'x.png.webp').exists())
+
     def test_walks_every_assets_directory(self):
         other = self.root / 'Departments' / 'ECE' / 'assets'
         self.write('x.png', directory=other)
