@@ -96,9 +96,6 @@ TEMPLATES = [
 WSGI_APPLICATION = 'chakra_backend.wsgi.application'
 
 
-# Database
-# https://docs.djangoproject.com/en/4.0/ref/settings/#databases
-
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql_psycopg2',
@@ -135,9 +132,6 @@ CACHES = {
     }
 }
 
-# Password validation
-# https://docs.djangoproject.com/en/4.0/ref/settings/#auth-password-validators
-
 AUTH_PASSWORD_VALIDATORS = [
     {
         'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
@@ -154,9 +148,6 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 
-# Internationalization
-# https://docs.djangoproject.com/en/4.0/topics/i18n/
-
 LANGUAGE_CODE = 'en-us'
 
 TIME_ZONE = 'UTC'
@@ -171,9 +162,7 @@ REST_FRAMEWORK = {
         'rest_framework.authentication.SessionAuthentication',
         'rest_framework.authentication.BasicAuthentication',
     ],
-    # Views that fall through their permission_classes_by_action map land on
-    # APIView.permission_classes, which is this setting. Without it DRF defaults
-    # to AllowAny, making any unmapped action anonymous.
+    # Fallback for views whose permission_classes_by_action does not map the action.
     'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAuthenticated'],
     'DATE_FORMAT': '%d-%m-%Y',
 }
@@ -191,17 +180,11 @@ SECURE_HSTS_SECONDS = env.int('SECURE_HSTS_SECONDS', default=0)
 SECURE_HSTS_INCLUDE_SUBDOMAINS = env.bool('SECURE_HSTS_INCLUDE_SUBDOMAINS', default=False)
 SECURE_HSTS_PRELOAD = env.bool('SECURE_HSTS_PRELOAD', default=False)
 
-# Static files (CSS, JavaScript, Images)
-# https://docs.djangoproject.com/en/4.0/howto/static-files/
-
 STATIC_URL = 'static_backend/'
 STATIC_ROOT = os.path.join('/static_backend/')
 
 MEDIA_URL = 'media/'
 MEDIA_ROOT = os.path.join('/media_files/')
-# Default primary key field type
-# https://docs.djangoproject.com/en/4.0/ref/settings/#default-auto-field
-
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 CORS_ALLOW_METHODS = [
@@ -358,9 +341,7 @@ if LOGS_DIR:
     LOGGING['loggers']['generator.utils.transpiler']['handlers'].append('generator_file')
     LOGGING['loggers']['generator.models.footer']['handlers'].append('generator_file')
 
-# --- Test Isolation ---
-# If running unit tests, use a temporary directory for PERSONAL_ROOT
-# to avoid collisions with seeded development data on the filesystem.
+# Unit tests get a throwaway PERSONAL_ROOT so they never touch seeded dev data.
 if 'test' in sys.argv:
     import tempfile
 

@@ -2,7 +2,6 @@ name: Backend Quality Gate
 
 on:
   pull_request:
-    branches: [ main, master, develop ]
   workflow_dispatch:
 
 env:
@@ -106,23 +105,21 @@ jobs:
         run: ruff check .
       - name: Run Ruff Formatter validation
         run: ruff format --check .
+
+  backend-comments:
+    name: backend/comments
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Comment Style Linter
+        run: git ls-files '*.py' '*.sh' | xargs python3 .github/scripts/comment_lint.py
+
   backend-unit-tests:
     name: backend/unit-tests
     runs-on: ubuntu-latest
+    env:
+      DEBUG: 'False'
     services:
-      elasticsearch:
-        image: elasticsearch:8.13.0
-        env:
-          discovery.type: single-node
-          xpack.security.enabled: 'false'
-          ES_JAVA_OPTS: '-Xms512m -Xmx512m'
-        ports:
-          - 9200:9200
-        options: >-
-          --health-cmd="curl -f http://localhost:9200/_cluster/health"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=10
       postgres:
         image: postgres:15
         env:
@@ -138,14 +135,47 @@ jobs:
           --health-retries=5
     steps:
       - uses: actions/checkout@v4
+        with:
+          # diff-cover compares against the PR base branch, which needs full history
+          fetch-depth: 0
       - name: Set up Python 3.10
         uses: actions/setup-python@v5
         with:
           python-version: '3.10'
           cache: 'pip'
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        # Coverage tooling stays out of requirements.txt, which ships to production
+        run: |
+          pip install -r requirements.txt
+          pip install 'coverage[toml]~=7.0' 'diff_cover~=10.0'
       - name: Run database migrations
         run: python manage.py migrate --noinput
       - name: Run Unit Tests
-        run: python manage.py test --verbosity=2
+        run: coverage run manage.py test --verbosity=2
+      - name: Report Coverage
+        run: |
+          coverage report
+          coverage xml
+      # Gates the lines this PR adds or changes, not the project total.
+      - name: Enforce Diff Coverage
+        if: github.event_name == 'pull_request'
+        run: diff-cover coverage.xml --compare-branch=origin/${{ github.base_ref }} --fail-under=90
+
+  duplication:
+    name: duplication
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      # Ratchet: the threshold sits just above today's level, so duplication
+      # cannot grow. Lower it as clones are removed.
+      - name: Copy-paste detection
+        run: >
+          npx --yes jscpd@4 .
+          --pattern "**/*.py"
+          --ignore "**/migrations/**,**/venv/**,**/static_files/**,**/media_files/**"
+          --min-lines 10 --min-tokens 70
+          --threshold 8
+          --reporters console

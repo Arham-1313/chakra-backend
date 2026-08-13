@@ -36,7 +36,7 @@ class MaintainerFolderListingTests(TestCase):
 
     def tearDown(self):
         """Clean up filesystem after tests"""
-        if hasattr(settings, 'PERSONAL_ROOT') and '/tmp/' in settings.PERSONAL_ROOT:
+        if '/tmp/' in settings.PERSONAL_ROOT or settings.PERSONAL_ROOT.startswith('/var/folders'):
             for item in os.listdir(settings.PERSONAL_ROOT):
                 item_path = os.path.join(settings.PERSONAL_ROOT, item)
                 if os.path.isdir(item_path):

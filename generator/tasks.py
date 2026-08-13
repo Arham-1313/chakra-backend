@@ -54,13 +54,6 @@ def help_publish_folder(folder_pk, level, all_pages=True, include_draft=False, *
         elif page.file:
             success, message = page.publish(republish=True)
 
-        # if page.file is not None:
-        #     success, message = page.publish(republish=True)
-        # elif include_draft:
-        #     if page.draft_file is not None:
-        #         success, message = page.publish(republish=False)
-        #     else:
-        #         continue
         if success:
             print('Published ', page)
         else:

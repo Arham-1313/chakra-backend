@@ -78,9 +78,7 @@ class XMLPageViewset(
 
         self.check_object_permissions(request, xml_page_obj)
 
-        # If the draft file exists, return the draft file
-        # If it does noit exist, then check for published page xml
-        # If it also does not exist, then return empty json
+        # Prefer the draft file, then the published xml, else an empty json.
 
         if xml_page_obj.draft_file:
             xml_path = xml_page_obj.draft_file.path

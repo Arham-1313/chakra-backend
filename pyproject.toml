@@ -19,3 +19,24 @@ known-first-party = ["scripts"]
 [tool.ruff.format]
 quote-style = "single"
 docstring-code-format = true
+# Standalone tooling, kept byte-for-byte as copied in
+exclude = [".github/scripts/*"]
+
+[tool.coverage.run]
+source = ["."]
+# diff-cover matches coverage paths against git, which reports repo-relative paths
+relative_files = true
+omit = [
+    "*/migrations/*",
+    "*/tests.py",
+    "*/tests/*",
+    "*/test_*.py",
+    "venv/*",
+    "static_files/*",
+    "media_files/*",
+    "scripts/*",
+    "manage.py",
+]
+
+[tool.coverage.report]
+show_missing = true

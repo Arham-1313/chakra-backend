@@ -12,7 +12,11 @@ site-packages/
 .vscode/
 .idea/
 
-*.pyc 
+*.pyc
+
+# Coverage artefacts
+.coverage
+coverage.xml
 
 # file that contains custom environment variables
 chakra_backend/.env

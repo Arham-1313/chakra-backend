@@ -28,7 +28,7 @@ class FooterModelTestCase(TestCase):
 
     def tearDown(self):
         """Clean up filesystem after tests"""
-        if hasattr(settings, 'PERSONAL_ROOT') and '/tmp/' in settings.PERSONAL_ROOT:
+        if '/tmp/' in settings.PERSONAL_ROOT or settings.PERSONAL_ROOT.startswith('/var/folders'):
             for item in os.listdir(settings.PERSONAL_ROOT):
                 item_path = os.path.join(settings.PERSONAL_ROOT, item)
                 if os.path.isdir(item_path):
@@ -92,7 +92,7 @@ class FooterAPITestCase(APITestCase):
 
     def tearDown(self):
         """Clean up filesystem after tests"""
-        if hasattr(settings, 'PERSONAL_ROOT') and '/tmp/' in settings.PERSONAL_ROOT:
+        if '/tmp/' in settings.PERSONAL_ROOT or settings.PERSONAL_ROOT.startswith('/var/folders'):
             for item in os.listdir(settings.PERSONAL_ROOT):
                 item_path = os.path.join(settings.PERSONAL_ROOT, item)
                 if os.path.isdir(item_path):
@@ -136,7 +136,7 @@ class GetHtmlFolderFromXmlFolderTestCase(TestCase):
         self.xml_dept = Folder.objects.create(folder_name='Departments', parent=self.xml_root)
 
     def tearDown(self):
-        if hasattr(settings, 'PERSONAL_ROOT') and '/tmp/' in settings.PERSONAL_ROOT:
+        if '/tmp/' in settings.PERSONAL_ROOT or settings.PERSONAL_ROOT.startswith('/var/folders'):
             for item in os.listdir(settings.PERSONAL_ROOT):
                 item_path = os.path.join(settings.PERSONAL_ROOT, item)
                 if os.path.isdir(item_path):
@@ -195,7 +195,7 @@ class DeleteXMLPageTestCase(APITestCase):
 
     def tearDown(self):
         """Clean up filesystem after tests"""
-        if hasattr(settings, 'PERSONAL_ROOT') and '/tmp/' in settings.PERSONAL_ROOT:
+        if '/tmp/' in settings.PERSONAL_ROOT or settings.PERSONAL_ROOT.startswith('/var/folders'):
             for item in os.listdir(settings.PERSONAL_ROOT):
                 item_path = os.path.join(settings.PERSONAL_ROOT, item)
                 if os.path.isdir(item_path):

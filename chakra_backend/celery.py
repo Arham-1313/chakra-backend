@@ -7,10 +7,8 @@ os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'chakra_backend.settings')
 
 app = Celery('chakra_backend')
 
-# Using a string here means the worker doesn't have to serialize
-# the configuration object to child processes.
-# - namespace='CELERY' means all celery-related configuration keys
-#   should have a `CELERY_` prefix.
+# Config is read from Django settings by name, so celery keys there
+# must carry a CELERY_ prefix.
 app.config_from_object('django.conf:settings', namespace='CELERY')
 
 # Load task modules from all registered Django apps.

@@ -238,9 +238,8 @@ class XMLPage(models.Model):
                         shutil.copyfile(source, destination)
         elastic_search.add(self)
 
-        # Inject Hindi URL meta tag for non-Hindi pages so the language toggle
-        # works on short-url subdomains (e.g. ece.iitr.ac.in) where window.location
-        # can't be path-manipulated to derive the Hindi URL.
+        # Inject a hindi-url meta tag on non-Hindi pages; short-url subdomains
+        # cannot derive the Hindi URL from window.location.
         if 'Hindi' not in xml_node:
             html_file_path = page_obj.file.path
             personal_root = PERSONAL_ROOT.rstrip('/')

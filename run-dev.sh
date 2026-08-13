@@ -21,9 +21,7 @@ while getopts ":p:" opt; do
 done
 shift $((OPTIND -1))
 
-# Start the Django server on the specified port
-#
-# Syntax: start_django_server <port>
+# Start the Django server on the port given as the first argument.
 start_django_server() {
 
     PORT=$1
