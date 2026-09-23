@@ -104,6 +104,7 @@ DATABASES = {
         'PASSWORD': env('DB_PASS'),
         'HOST': env('DB_HOST'),
         'PORT': env('DB_PORT'),
+        'CONN_MAX_AGE': 60,
     }
 }
 
@@ -324,14 +325,18 @@ LOGGING = {
 if LOGS_DIR:
     LOGGING['handlers']['file'] = {
         'level': 'INFO',
-        'class': 'logging.FileHandler',
+        'class': 'logging.handlers.RotatingFileHandler',
         'filename': os.path.join(LOGS_DIR, 'django.log'),
+        'maxBytes': 10485760,
+        'backupCount': 5,
         'formatter': 'verbose',
     }
     LOGGING['handlers']['generator_file'] = {
         'level': 'DEBUG',
-        'class': 'logging.FileHandler',
+        'class': 'logging.handlers.RotatingFileHandler',
         'filename': os.path.join(LOGS_DIR, 'generator.log'),
+        'maxBytes': 10485760,
+        'backupCount': 5,
         'formatter': 'verbose',
     }
 

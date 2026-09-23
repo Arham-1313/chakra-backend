@@ -7,7 +7,7 @@ def initialize_sentry(dsn: str = None):
     An initializer function for sentry
     :param dsn
     """
-    if dsn is not None:
+    if dsn:
         sentry_sdk.init(
             dsn=dsn,
             integrations=[DjangoIntegration()],
