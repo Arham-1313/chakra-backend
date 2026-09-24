@@ -1,6 +1,8 @@
 import io
 import os
 import shutil
+from hashlib import sha256
+from unittest.mock import patch
 
 from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
@@ -238,3 +240,131 @@ class ImageUploadTests(APITestCase):
         response = self.upload('photo.png', make_image())
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(len(os.listdir(self.assets)), 1)
+
+
+class ImageListTests(APITestCase):
+    """The GET path in generator.views.image.ImageView."""
+
+    def setUp(self):
+        self.user = ChakraUser.objects.create(username='editor', email='editor@iitr.ac.in')
+        xml_root = Folder.objects.create(folder_name='XML', parent=None)
+        Folder.objects.create(folder_name='HTML', parent=None)
+        self.node = Folder.objects.create(folder_name='CSE', parent=xml_root)
+
+        self.assets = os.path.join(self.node.path, 'assets')
+        os.makedirs(self.assets, exist_ok=True)
+
+        draft = create_file(self.node, 'index.xml.draft')
+        with open(draft.path, 'w') as handle:
+            handle.write('<page></page>')
+        self.page = XMLPage.objects.create(title='index', draft_file=draft)
+        self.prefix = sha256(str(self.page.pk).encode('utf-8')).hexdigest()
+        Permission.objects.create(
+            user=self.user,
+            content_type=ContentType.objects.get_for_model(XMLPage),
+            object_id=self.page.pk,
+            role=PAGE_MAINTAINER,
+        )
+        self.client.force_authenticate(user=self.user)
+
+    def tearDown(self):
+        if '/tmp/' in settings.PERSONAL_ROOT or settings.PERSONAL_ROOT.startswith('/var/folders'):
+            for item in os.listdir(settings.PERSONAL_ROOT):
+                path = os.path.join(settings.PERSONAL_ROOT, item)
+                if os.path.isdir(path):
+                    shutil.rmtree(path, ignore_errors=True)
+
+    def add(self, name, prefix=None):
+        with open(os.path.join(self.assets, f'{prefix or self.prefix}_{name}'), 'wb') as handle:
+            handle.write(make_image(size=(4, 4)))
+
+    def publish(self):
+        # Same choice as PublishView: publish the draft if any, else republish.
+        with patch('generator.models.page.generate_html'), patch('generator.models.page.elastic_search'):
+            published, message = self.page.publish(republish=self.page.draft_file is None)
+        self.assertTrue(published, message)
+        self.page.refresh_from_db()
+
+    @property
+    def html_assets(self):
+        return os.path.join(self.page.page.get_folder.path, 'assets')
+
+    def images(self, pk=None):
+        return self.client.get('/generator/image/', {'xml_page_pk': pk or self.page.pk})
+
+    def labels(self):
+        response = self.images()
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        return sorted(image['label'] for image in response.data['images'])
+
+    def test_draft_page_lists_each_image_once(self):
+        self.add('logo.png')
+        self.add('banner.jpg')
+        self.assertEqual(self.labels(), ['banner.jpg', 'logo.png'])
+
+    def test_published_page_lists_each_image_once(self):
+        self.add('logo.png')
+        self.add('banner.jpg')
+        self.publish()
+        self.assertEqual(sorted(os.listdir(self.html_assets)), sorted(os.listdir(self.assets)))
+        self.assertEqual(self.labels(), ['banner.jpg', 'logo.png'])
+
+    def test_republished_page_lists_each_image_once(self):
+        self.add('logo.png')
+        self.publish()
+        self.add('banner.jpg')
+        self.publish()
+        self.assertEqual(self.labels(), ['banner.jpg', 'logo.png'])
+
+    def test_image_deleted_after_publish_is_not_listed(self):
+        self.add('logo.png')
+        self.add('banner.jpg')
+        self.publish()
+        response = self.client.delete(f'/generator/image/?xml_page_pk={self.page.pk}&image_name=logo.png')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        # The published copy stays until the next publish, but must not be offered.
+        self.assertIn(f'{self.prefix}_logo.png', os.listdir(self.html_assets))
+        self.assertEqual(self.labels(), ['banner.jpg'])
+
+    def test_uploaded_image_is_listed_once_after_publish(self):
+        upload = SimpleUploadedFile('logo.png', make_image(), content_type='image/png')
+        response = self.client.post(
+            '/generator/image/', {'image': upload, 'xml_page_pk': str(self.page.pk)}, format='multipart'
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.publish()
+        self.assertEqual(self.labels(), ['logo.webp'])
+
+    def test_entry_value_carries_the_stored_filename(self):
+        self.add('logo.png')
+        self.publish()
+        entry = {'value': f'./assets/{self.prefix}_logo.png', 'key': 'logo.png', 'label': 'logo.png'}
+        self.assertEqual(self.images().data['images'], [entry])
+
+    def test_underscores_in_the_name_are_kept(self):
+        self.add('my_logo_v2.png')
+        self.assertEqual(self.labels(), ['my_logo_v2.png'])
+
+    def test_images_for_other_pages_are_ignored(self):
+        self.add('logo.png')
+        self.add('other.png', prefix=sha256(str(self.page.pk + 1).encode('utf-8')).hexdigest())
+        self.assertEqual(self.labels(), ['logo.png'])
+
+    def test_directories_are_ignored(self):
+        self.add('logo.png')
+        os.makedirs(os.path.join(self.assets, f'{self.prefix}_folder'))
+        self.assertEqual(self.labels(), ['logo.png'])
+
+    def test_page_without_images_returns_an_empty_list(self):
+        self.assertEqual(self.labels(), [])
+
+    def test_unknown_page_returns_404(self):
+        self.assertEqual(self.images(pk=self.page.pk + 1000).status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_anonymous_user_is_rejected(self):
+        self.client.force_authenticate(user=None)
+        self.assertEqual(self.images().status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_user_without_a_role_is_forbidden(self):
+        self.client.force_authenticate(user=ChakraUser.objects.create(username='outsider'))
+        self.assertEqual(self.images().status_code, status.HTTP_403_FORBIDDEN)

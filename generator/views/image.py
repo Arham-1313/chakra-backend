@@ -1,6 +1,5 @@
 import os
 from hashlib import sha256
-from pathlib import Path
 
 from PIL import Image
 from rest_framework import status
@@ -36,31 +35,21 @@ class ImageView(APIView):
             return Response({'msg': 'XMLPage does not exist'}, status=status.HTTP_404_NOT_FOUND)
         self.check_object_permissions(request, xml_page_obj)
 
-        # Retrieve Images from XML page and HTML page
+        # Only XML assets are listed: publish() rebuilds the HTML assets
+        # from them, so an image missing here would break on next publish.
 
         xml_node = xml_page_obj.get_folder.path
         xml_node_images = xml_node + '/assets/'
+        prefix = sha256(xml_page_pk.encode('utf-8')).hexdigest()
 
         images_list = list()
 
         for image in os.listdir(xml_node_images):
-            if image.startswith(sha256(xml_page_pk.encode('utf-8')).hexdigest()):
+            if image.startswith(prefix):
                 name = image.split('_', 1)[1]
                 source = os.path.join(xml_node_images, image)
                 if os.path.isfile(source):
                     images_list.append({'value': os.path.join('./assets/', image), 'key': name, 'label': name})
-        if xml_page_obj.page:
-            html_path = xml_page_obj.page.path
-            html_node = str(Path(html_path).parent.as_posix())
-            html_node_images = html_node + '/assets/'
-
-            for image in os.listdir(html_node_images):
-                if image.startswith(sha256(xml_page_pk.encode('utf-8')).hexdigest()):
-                    name = image.split('_', 1)[1]
-                    source = os.path.join(xml_node_images, image)
-
-                    if os.path.isfile(source):
-                        images_list.append({'value': os.path.join('./assets/', image), 'key': name, 'label': name})
         return Response(data={'images': images_list}, status=status.HTTP_200_OK)
 
     def post(self, request, format=None):
