@@ -12,8 +12,8 @@ class SubdomainRetrieveSerializer(ModelSerializer):
     """
 
     id = serializers.IntegerField(read_only=True)
-    user_name = serializers.CharField(source='requesting_person.full_name')
-    user_email = serializers.EmailField(source='requesting_person.email')
+    user_name = serializers.CharField(source='requesting_person.full_name', default=None)
+    user_email = serializers.EmailField(source='requesting_person.email', default=None)
     sub_domain = serializers.SerializerMethodField()
     approval_status = serializers.CharField(source='get_approval_status_display')
 

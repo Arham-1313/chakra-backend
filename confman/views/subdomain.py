@@ -85,7 +85,8 @@ class SubdomainViewset(ModelViewSet):
         subdomainInstance = Subdomain.objects.get(pk=pk)
         subdomainInstance.approval_status = APPROVED_STATUS
         subdomainInstance.save(update_fields=['approval_status'])
-        self.recipients |= ChakraUser.objects.filter(id=subdomainInstance.requesting_person.id)
+        if subdomainInstance.requesting_person:
+            self.recipients |= ChakraUser.objects.filter(id=subdomainInstance.requesting_person.id)
         recipients = list(self.get_recipients())
         subject = SUDBOMAIN_APPROVAL_SUBJECT.format(folder_name=subdomainInstance.folder.folder_name)
         email_message = self.generate_email_template(file='approve', instance=subdomainInstance)
@@ -100,7 +101,8 @@ class SubdomainViewset(ModelViewSet):
         subdomainInstance.rejection_reason = request.data['rejection_reason']
         subdomainInstance.save(update_fields=['approval_status', 'rejection_reason'])
 
-        self.recipients |= ChakraUser.objects.filter(id=subdomainInstance.requesting_person.id)
+        if subdomainInstance.requesting_person:
+            self.recipients |= ChakraUser.objects.filter(id=subdomainInstance.requesting_person.id)
         recipients = list(self.get_recipients())
         subject = SUBDOMAIN_REJECTION_SUBJECT.format(folder_name=subdomainInstance.folder.folder_name)
         email_message = self.generate_email_template(file='reject', instance=subdomainInstance)

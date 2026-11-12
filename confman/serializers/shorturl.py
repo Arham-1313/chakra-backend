@@ -14,8 +14,8 @@ XMLPage = apps.get_model('generator', 'XMLPage')
 
 
 class ShortUrlRetrieveSerializer(ModelSerializer):
-    user_name = serializers.CharField(source='requesting_person.full_name', read_only=True)
-    user_email = serializers.EmailField(source='requesting_person.email', read_only=True)
+    user_name = serializers.CharField(source='requesting_person.full_name', read_only=True, default=None)
+    user_email = serializers.EmailField(source='requesting_person.email', read_only=True, default=None)
     object_id = serializers.IntegerField()  # shouldn't it be an XMLPage
     url_type = serializers.CharField()
     subdomains = SubdomainRetrieveSerializer(many=True)

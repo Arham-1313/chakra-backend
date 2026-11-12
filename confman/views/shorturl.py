@@ -140,7 +140,8 @@ class ShorturlViewSet(ModelViewSet):
         shortUrlInstance.approval_status = DECLINED_STATUS
         shortUrlInstance.rejection_reason = request.data['rejection_reason']
         shortUrlInstance.save(update_fields=['approval_status', 'rejection_reason'])
-        self.recipients |= ChakraUser.objects.filter(id=shortUrlInstance.requesting_person.id)
+        if shortUrlInstance.requesting_person:
+            self.recipients |= ChakraUser.objects.filter(id=shortUrlInstance.requesting_person.id)
         recipients = list(self.get_recipients())
         subject = SHORTURL_REJECT_SUBJECT.format(page_link=shortUrlInstance.content_object.link)
         email_message = self.generate_email_template(file='reject', instance=shortUrlInstance)
