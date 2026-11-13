@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 from rest_framework.viewsets import ModelViewSet
 
 from chakra_auth.permissions.is_conf_admin import IsConfAdmin
+from chakra_backend.settings import CONFMAN_BASE_URL
 from confman.constants import *
 from confman.models import Shorturl
 from confman.models.subdomain import Subdomain

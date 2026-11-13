@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet
 
 from chakra_auth.permissions import IsConfAdmin
+from chakra_backend.settings import CONFMAN_BASE_URL
 from confman.constants import *
 from confman.models import Subdomain
 from confman.serializers import SubdomainCreateOrUpdateSerializer, SubdomainRetrieveSerializer
