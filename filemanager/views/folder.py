@@ -220,6 +220,7 @@ class FolderViewSet(
         folder_name = data.get('folder_name', None)
         if folder_name is None:
             return Response({'msg': 'Missing parameter folder_name'}, status=status.HTTP_400_BAD_REQUEST)
+        folder_name = sanitize(folder_name)
         try:
             parent_folder = Folder.objects.get(id=parent_node_pk)
         except Folder.DoesNotExist:
@@ -325,10 +326,9 @@ class FolderViewSet(
             def __getattr__(self, item):
                 return getattr(self._wrapped_file, item)
 
-        response = FileResponse(
+        return FileResponse(
             _CleanupOnClose(file_handle, cleanup),
             content_type='application/zip',
+            as_attachment=True,
+            filename=f'{folder.folder_name}.zip',
         )
-        response['Content-Disposition'] = f'attachment; filename={folder.folder_name}.zip'
-
-        return response
