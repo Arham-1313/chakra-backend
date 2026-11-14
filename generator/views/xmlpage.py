@@ -415,6 +415,8 @@ class XMLPageViewset(
         except XMLPage.DoesNotExist:
             return Response({'error': 'XMLPage does not exist'}, status.HTTP_404_NOT_FOUND)
 
+        self.check_object_permissions(request, xmlpage)
+
         if xmlpage.file is None:
             return Response({'msg': 'Page has not been published yet'}, status.HTTP_400_BAD_REQUEST)
 
@@ -512,6 +514,8 @@ class XMLPageViewset(
         except AttributeError as ae:
             return Response({'error': f'{ae}'}, status.HTTP_404_NOT_FOUND)
 
+        self.check_object_permissions(request, xmlpage)
+
         folder = xmlpage.get_folder
         eng_folder_name = folder.path.replace('/Hindi', '')
         if xmlpage.file:
@@ -541,6 +545,8 @@ class XMLPageViewset(
             xmlpage = XMLPage.objects.get(id=int(pk))
         except XMLPage.DoesNotExist:
             return Response({'error': 'XMLPage does not exist'}, status.HTTP_404_NOT_FOUND)
+
+        self.check_object_permissions(request, xmlpage)
 
         page_data, _ = json_from_file(xmlpage.draft_file.path if xmlpage.draft_file else xmlpage.file.path)
 
