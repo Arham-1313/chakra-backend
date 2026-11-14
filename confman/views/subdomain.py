@@ -12,6 +12,7 @@ from chakra_backend.settings import CONFMAN_BASE_URL
 from confman.constants import *
 from confman.models import Subdomain
 from confman.serializers import SubdomainCreateOrUpdateSerializer, SubdomainRetrieveSerializer
+from confman.signals.subdomain import delete_configuration_util
 from confman.utils import _send_mail
 from filemanager.models.folder import Folder
 from filemanager.permissions.folder import HasFolderOwnerPermission
@@ -98,9 +99,13 @@ class SubdomainViewset(ModelViewSet):
     def reject(self, request, pk=None):
         # Reject request
         subdomainInstance = Subdomain.objects.get(pk=pk)
+        was_approved = subdomainInstance.approval_status == APPROVED_STATUS
         subdomainInstance.approval_status = DECLINED_STATUS
         subdomainInstance.rejection_reason = request.data['rejection_reason']
         subdomainInstance.save(update_fields=['approval_status', 'rejection_reason'])
+        # Config is only written on approval, so revoking must remove it or the subdomain stays served.
+        if was_approved:
+            delete_configuration_util(subdomainInstance)
 
         if subdomainInstance.requesting_person:
             self.recipients |= ChakraUser.objects.filter(id=subdomainInstance.requesting_person.id)

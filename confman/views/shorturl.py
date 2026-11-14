@@ -15,6 +15,7 @@ from confman.constants import *
 from confman.models import Shorturl
 from confman.models.subdomain import Subdomain
 from confman.serializers import ShortUrlCreateOrUpdateSerializer, ShortUrlRetrieveSerializer
+from confman.signals.short_url import create_shorturl_configuration
 from confman.utils import _send_mail
 from generator.permissions.page import IsNodeOrPageMaintainer
 from generator.permissions.publish import FacultyProfilePermission
@@ -138,9 +139,13 @@ class ShorturlViewSet(ModelViewSet):
     def reject(self, request, pk=None):
         # Reject request
         shortUrlInstance = Shorturl.objects.get(pk=pk)
+        was_approved = shortUrlInstance.approval_status == APPROVED_STATUS
         shortUrlInstance.approval_status = DECLINED_STATUS
         shortUrlInstance.rejection_reason = request.data['rejection_reason']
         shortUrlInstance.save(update_fields=['approval_status', 'rejection_reason'])
+        # The save signal only regenerates on approval, so a revoked short url would stay in the config.
+        if was_approved and shortUrlInstance.url_type == FACULTY_SHORT_URL:
+            create_shorturl_configuration.delay()
         if shortUrlInstance.requesting_person:
             self.recipients |= ChakraUser.objects.filter(id=shortUrlInstance.requesting_person.id)
         recipients = list(self.get_recipients())
