@@ -104,7 +104,7 @@ class XMLPage(models.Model):
     @property
     def get_node_maintainers_permissions(self):
         folder = self.get_folder
-        ct_folder = ContentType.objects.get(model='folder')
+        ct_folder = ContentType.objects.get_for_model(Folder)
         node_maintainers = Permission.objects.none()
         while folder.parent.parent is not None:
             node_maintainers |= Permission.objects.filter(
@@ -119,7 +119,7 @@ class XMLPage(models.Model):
     @property
     def maintainers(self):
         folder = self.get_folder
-        ct_folder = ContentType.objects.get(model='folder')
+        ct_folder = ContentType.objects.get_for_model(Folder)
         maintainers = Permission.objects.none()
         while folder.parent.parent is not None:
             maintainers |= Permission.objects.filter(content_type=ct_folder, object_id=folder.pk, role=NODE_MAINTAINER)
@@ -127,7 +127,7 @@ class XMLPage(models.Model):
 
         maintainers |= Permission.objects.filter(content_type=ct_folder, object_id=folder.pk, role=NODE_MAINTAINER)
 
-        ct_page = ContentType.objects.get(model='xmlpage', app_label='generator')
+        ct_page = ContentType.objects.get_for_model(XMLPage)
         maintainers |= Permission.objects.filter(content_type=ct_page, object_id=self.id, role=PAGE_MAINTAINER)
         return maintainers.distinct()
 

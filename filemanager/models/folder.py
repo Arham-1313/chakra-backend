@@ -64,7 +64,7 @@ class Folder(Model):
     @property
     def maintainers(self):
         folder = self
-        ct_folder = ContentType.objects.get(model='folder')
+        ct_folder = ContentType.objects.get_for_model(Folder)
         maintainers = Permission.objects.none()
         while folder.parent.parent is not None:
             maintainers |= Permission.objects.filter(content_type=ct_folder, object_id=folder.pk)

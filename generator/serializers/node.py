@@ -6,6 +6,13 @@ from generator.models.page import XMLPage
 from generator.serializers.xmlpage import XMLPageSerializer
 
 
+def share_folder(page, folder):
+    """Point the page's files at one folder instance, so its ancestor chain is fetched once per node."""
+    for file in (page.file, page.draft_file):
+        if file is not None and file.folder_id == folder.pk:
+            file.folder = folder
+
+
 class SubNodeFolderSerializer(serializers.ModelSerializer):
     class Meta:
         model = Folder
@@ -33,8 +40,11 @@ class NodeSerializer(serializers.ModelSerializer):
 
     def get_pages(self, obj):
         request = self.context.get('request', None)
-        files = obj.files.all()
-        pages = XMLPage.objects.filter(Q(file__in=files) | Q(draft_file__in=files))
+        pages = XMLPage.objects.filter(Q(file__folder=obj) | Q(draft_file__folder=obj)).select_related(
+            'file', 'draft_file'
+        )
+        for page in pages:
+            share_folder(page, obj)
         if request.user.is_chakra_admin is not True:
             permitted_pages = set()
             for page in pages:
