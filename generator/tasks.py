@@ -7,6 +7,7 @@ from django.db.models import Q
 
 from filemanager.models import Folder
 from generator.models import XMLPage
+from generator.utils import search
 
 # TODO: Refactor circular imports by removing scoped imports
 
@@ -14,6 +15,18 @@ from generator.models import XMLPage
 @shared_task
 def publish_for_a_folder(folder_pk, level, all_pages=True, include_draft=False, **kwargs):
     help_publish_folder(folder_pk=folder_pk, level=level, all_pages=all_pages, include_draft=include_draft, **kwargs)
+
+
+@shared_task(ignore_result=True)
+def index_page(xml_page_pk):
+    xml_page = XMLPage.objects.filter(pk=xml_page_pk).first()
+    if xml_page is not None and xml_page.file is not None:
+        search.add(xml_page)
+
+
+@shared_task(ignore_result=True)
+def unindex_page(xml_page_pk):
+    search.remove(xml_page_pk)
 
 
 @shared_task

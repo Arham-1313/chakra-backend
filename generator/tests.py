@@ -1,6 +1,5 @@
 import os
 import shutil
-from unittest.mock import patch
 
 from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
@@ -214,9 +213,7 @@ class DeleteXMLPageTestCase(APITestCase):
 
     def assert_delete_leaves_nothing_behind(self, published):
         xml_page = self.create_page(published)
-        # Keep the real Elasticsearch index out of the test run
-        with patch('generator.views.xmlpage.XMLPageViewset.elastic_search'):
-            response = self.client.delete(f'/generator/xml_pages/{xml_page.pk}/')
+        response = self.client.delete(f'/generator/xml_pages/{xml_page.pk}/')
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertFalse(XMLPage.objects.filter(pk=xml_page.pk).exists())
         self.assertFalse(Permission.objects.filter(content_type=self.ct, object_id=xml_page.pk).exists())

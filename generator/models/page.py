@@ -1,12 +1,13 @@
 import os
 import re
 import shutil
+from functools import partial
 from hashlib import sha256
 
 from django.contrib.contenttypes.fields import GenericRelation
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 
 from chakra_auth.constants import NODE_MAINTAINER, PAGE_MAINTAINER
 from chakra_auth.models import Permission
@@ -15,12 +16,10 @@ from confman.models import Shorturl
 from filemanager.models import File, Folder
 from filemanager.utils.file import create_file
 from generator.models.menu import Menu
-from generator.utils.search import SearchClient
 from generator.utils.transpiler import generate_html, get_html_folder_from_xml_folder
 
 XML_FILE_REGEX = r'\.xml$'
 XML_DRAFT_REGEX = r'\.draft$'
-elastic_search = SearchClient()
 
 
 class Page(models.Model):
@@ -236,7 +235,7 @@ class XMLPage(models.Model):
                     destination = os.path.join(html_node_images, image)
                     if os.path.isfile(source):
                         shutil.copyfile(source, destination)
-        elastic_search.add(self)
+        self._queue_search_indexing()
 
         # Inject a hindi-url meta tag on non-Hindi pages; short-url subdomains
         # cannot derive the Hindi URL from window.location.
@@ -261,6 +260,12 @@ class XMLPage(models.Model):
                     pass
 
         return (True, 'Page published successfully')
+
+    def _queue_search_indexing(self):
+        # generator.tasks imports this module, so the task is resolved at call time.
+        from generator.tasks import index_page
+
+        transaction.on_commit(partial(index_page.delay, self.pk))
 
     class Meta:
         app_label = 'generator'

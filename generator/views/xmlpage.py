@@ -1,10 +1,12 @@
 import os
 import shutil
+from functools import partial
 from hashlib import sha256
 
 from celery.result import AsyncResult
 from django.conf import settings
 from django.core.cache import cache
+from django.db import transaction
 from django.db.models import Q
 from lxml import etree as ET
 from rest_framework import mixins, status, viewsets
@@ -32,11 +34,10 @@ from generator.permissions.page import IsNodeMaintainer, IsNodeOrPageMaintainer,
 from generator.permissions.publish import FacultyProfilePermission
 from generator.serializers import EditLogSerializer
 from generator.serializers.xmlpage import XMLPageSerializer
-from generator.tasks import write_xml_hindi
+from generator.tasks import unindex_page, write_xml_hindi
 from generator.utils.get_faculty_details import get_faculty_details
 from generator.utils.head_component import get_head_component
 from generator.utils.parse_xml import json_from_file
-from generator.utils.search import SearchClient
 from generator.utils.write_meta import get_breadcrumb_children, get_new_json
 from generator.utils.write_xml import json_to_xml, write_xml
 
@@ -57,7 +58,6 @@ class XMLPageViewset(
     # Skip authentication in DEBUG mode for local development
     permission_classes = (AllowAny,) if settings.DEBUG else (IsAuthenticated, XMLPagePermission)
     serializer_class = XMLPageSerializer
-    elastic_search = SearchClient()
 
     def retrieve(self, request, pk):
         """
@@ -245,7 +245,7 @@ class XMLPageViewset(
                 draft_file.delete()
             if xml_page_obj.file:
                 file = xml_page_obj.file
-                self.elastic_search.remove(xml_page_obj)
+                transaction.on_commit(partial(unindex_page.delay, xml_page_obj.pk))
                 file.delete()
             page_file = xml_page_obj.page.file
             page_file.delete()
@@ -255,7 +255,7 @@ class XMLPageViewset(
                 draft_file.delete()
             if xml_page_obj.file:
                 file = xml_page_obj.file
-                self.elastic_search.remove(xml_page_obj)
+                transaction.on_commit(partial(unindex_page.delay, xml_page_obj.pk))
                 file.delete()
 
         # Leaving the row behind strands every maintainer permission on it; the GenericRelation

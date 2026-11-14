@@ -280,7 +280,7 @@ class ImageListTests(APITestCase):
 
     def publish(self):
         # Same choice as PublishView: publish the draft if any, else republish.
-        with patch('generator.models.page.generate_html'), patch('generator.models.page.elastic_search'):
+        with patch('generator.models.page.generate_html'):
             published, message = self.page.publish(republish=self.page.draft_file is None)
         self.assertTrue(published, message)
         self.page.refresh_from_db()
