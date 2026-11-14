@@ -50,7 +50,7 @@ def create_shorturl_configuration():
     Subdomain = apps.get_model('confman', 'Subdomain')
     subdomains = Subdomain.objects.all()
     configuration = ''
-    pages = XMLPage.objects.exclude(Q(shorturl__isnull=True) | Q(file__isnull=True))
+    pages = XMLPage.objects.exclude(Q(shorturl__isnull=True) | Q(file__isnull=True) | Q(page__isnull=True))
     for subdomain in subdomains:
         if subdomain.approval_status != APPROVED_STATUS:
             continue
