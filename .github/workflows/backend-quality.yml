@@ -48,7 +48,7 @@ env:
 jobs:
   backend-compile:
     name: backend/compile
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04  # setup-python no longer ships 3.8 on newer runners
     services:
       postgres:
         image: postgres:15
@@ -65,10 +65,10 @@ jobs:
           --health-retries=5
     steps:
       - uses: actions/checkout@v4
-      - name: Set up Python 3.10
+      - name: Set up Python 3.8
         uses: actions/setup-python@v5
         with:
-          python-version: '3.10'
+          python-version: '3.8'  # the production image is python:3.8 (chakra-docker django/Dockerfile)
           cache: 'pip'
       - name: Install dependencies
         run: pip install -r requirements.txt
@@ -116,7 +116,7 @@ jobs:
 
   backend-unit-tests:
     name: backend/unit-tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04  # setup-python no longer ships 3.8 on newer runners
     env:
       DEBUG: 'False'
     services:
@@ -138,16 +138,16 @@ jobs:
         with:
           # diff-cover compares against the PR base branch, which needs full history
           fetch-depth: 0
-      - name: Set up Python 3.10
+      - name: Set up Python 3.8
         uses: actions/setup-python@v5
         with:
-          python-version: '3.10'
+          python-version: '3.8'  # the production image is python:3.8 (chakra-docker django/Dockerfile)
           cache: 'pip'
       - name: Install dependencies
         # Coverage tooling stays out of requirements.txt, which ships to production
         run: |
           pip install -r requirements.txt
-          pip install 'coverage[toml]~=7.0' 'diff_cover~=10.0'
+          pip install 'coverage[toml]~=7.0' 'diff_cover~=9.2'
       - name: Run database migrations
         run: python manage.py migrate --noinput
       - name: Run Unit Tests

@@ -1,4 +1,4 @@
-from functools import cache
+from functools import lru_cache
 
 from elasticsearch import Elasticsearch
 
@@ -34,7 +34,7 @@ INDEX_NAME = 'xmlpages-000001'
 REQUEST_TIMEOUT_SECONDS = 3  # an unreachable cluster costs one task this long, not a worker 10s per retry
 
 
-@cache
+@lru_cache(maxsize=None)
 def _client():
     """Connect on first use, not at import, so a dead cluster cannot stall process start."""
     client = Elasticsearch(
