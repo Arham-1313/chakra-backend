@@ -129,7 +129,7 @@ def get_hindi_link(link):
 
 
 def validate_link(url):
-    if url == '#':
+    if url in ('', '#'):
         return url
 
     url = urllib.parse.quote(url, safe='/%?:=')

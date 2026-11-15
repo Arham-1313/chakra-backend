@@ -147,15 +147,18 @@ class XMLPageViewset(
         try:
             # Make a draft file for the XMLPage
 
-            draft_file = create_file(parent_folder=parent_node, file_name=f'{title}.xml.draft', override=False)
+            with transaction.atomic():
+                draft_file = create_file(parent_folder=parent_node, file_name=f'{title}.xml.draft', override=False)
 
-            xml_page_obj = XMLPage.objects.create(title=title, draft_file=draft_file)
-            permission_objs = []
-            for chakra_user in chakra_users:
-                permission_objs.append(Permission(user=chakra_user, content_object=xml_page_obj, role=PAGE_MAINTAINER))
-            Permission.objects.bulk_create(permission_objs)
-            json_result = get_new_json(description=description, xml_page=xml_page_obj, template_id=template_id)
-            write_xml(json_result, xml_page_obj.draft_file.path)
+                xml_page_obj = XMLPage.objects.create(title=title, draft_file=draft_file)
+                permission_objs = []
+                for chakra_user in chakra_users:
+                    permission_objs.append(
+                        Permission(user=chakra_user, content_object=xml_page_obj, role=PAGE_MAINTAINER)
+                    )
+                Permission.objects.bulk_create(permission_objs)
+                json_result = get_new_json(description=description, xml_page=xml_page_obj, template_id=template_id)
+                write_xml(json_result, xml_page_obj.draft_file.path)
 
         except Exception as e:
             return Response({'msg': str(e)}, status=status.HTTP_400_BAD_REQUEST)
@@ -192,16 +195,17 @@ class XMLPageViewset(
             return Response({'msg': 'Missing parameter page_data'}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
-            if not xml_page_obj.draft_file:
-                draft_file_name = f'{xml_page_obj.title}.xml.draft'
-                if xml_page_obj.file:
-                    draft_file_name = f'{xml_page_obj.file.file_name}.draft'
-                draft_file = create_file(
-                    parent_folder=xml_page_obj.get_folder, file_name=draft_file_name, override=False
-                )
-                xml_page_obj.draft_file = draft_file
-                xml_page_obj.save()
-            write_xml(page_data, xml_page_obj.draft_file.path)
+            with transaction.atomic():
+                if not xml_page_obj.draft_file:
+                    draft_file_name = f'{xml_page_obj.title}.xml.draft'
+                    if xml_page_obj.file:
+                        draft_file_name = f'{xml_page_obj.file.file_name}.draft'
+                    draft_file = create_file(
+                        parent_folder=xml_page_obj.get_folder, file_name=draft_file_name, override=False
+                    )
+                    xml_page_obj.draft_file = draft_file
+                    xml_page_obj.save()
+                write_xml(page_data, xml_page_obj.draft_file.path)
         except Exception as e:
             return Response({'msg': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -452,17 +456,7 @@ class XMLPageViewset(
         head_json = get_head_component(page_title, page_description, page_search_keywords)
 
         try:
-            if not xml_page_obj.draft_file:
-                draft_file = create_file(
-                    parent_folder=xml_page_obj.get_folder,
-                    file_name=f'{xml_page_obj.file.file_name}.draft',
-                    override=False,
-                )
-                xml_page_obj.draft_file = draft_file
-                xml_page_obj.save()
-                tree = ET.parse(xml_page_obj.file.path)
-            else:
-                tree = ET.parse(xml_page_obj.draft_file.path)
+            tree = ET.parse((xml_page_obj.draft_file or xml_page_obj.file).path)
         except Exception as e:
             return Response({'msg': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -495,10 +489,17 @@ class XMLPageViewset(
             xml_titlebox = json_to_xml(titlebox_json)
             TitleBox.getparent().replace(TitleBox, xml_titlebox)
 
-        EditLog.objects.create(user=request.user, page=xml_page_obj, action=MODIFIED)
-
         ET.indent(tree, space='    ')
-        tree.write(xml_page_obj.draft_file.path)
+        with transaction.atomic():
+            if not xml_page_obj.draft_file:
+                xml_page_obj.draft_file = create_file(
+                    parent_folder=xml_page_obj.get_folder,
+                    file_name=f'{xml_page_obj.file.file_name}.draft',
+                    override=False,
+                )
+                xml_page_obj.save()
+            tree.write(xml_page_obj.draft_file.path)
+        EditLog.objects.create(user=request.user, page=xml_page_obj, action=MODIFIED)
         json_file, id = json_from_file(xml_page_obj.draft_file.path)
         return Response(data={'json': json_file, 'body_id': json_file['children'][1]['id']}, status=status.HTTP_200_OK)
 
