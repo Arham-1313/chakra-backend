@@ -2,13 +2,16 @@
 
 import io
 import os
+from hashlib import sha256
 
+from lxml import etree as ET
 from PIL import Image, ImageOps
 
 MAX_WIDTH = 1920
 WEBP_QUALITY = 82
 CONVERTIBLE_SUFFIXES = {'.png', '.jpg', '.jpeg'}
 ALPHA_MODES = {'RGBA', 'LA', 'PA'}
+ASSET_REF_PREFIX = './assets/'  # how page XML points at its uploaded images
 
 
 def is_convertible(filename):
@@ -38,3 +41,28 @@ def to_webp(source, max_width=MAX_WIDTH, quality=WEBP_QUALITY):
         buffer = io.BytesIO()
         img.save(buffer, format='WEBP', quality=quality, method=6)
         return buffer.getvalue()
+
+
+def page_images(xml_path, assets_dir, pk):
+    """Names in assets_dir saved under this pk or referenced by the page XML.
+
+    A page whose row was recreated keeps images named after its previous pk.
+    """
+    if not os.path.isdir(assets_dir):
+        return set()
+    stored = set(os.listdir(assets_dir))
+    prefix = sha256(str(pk).encode('utf-8')).hexdigest()
+    return {name for name in stored if name.startswith(prefix)} | (_referenced_assets(xml_path) & stored)
+
+
+def _referenced_assets(xml_path):
+    try:
+        tree = ET.parse(xml_path)
+    except (OSError, ET.XMLSyntaxError):
+        return set()
+    return {
+        value[len(ASSET_REF_PREFIX) :]
+        for element in tree.iter()
+        for value in element.attrib.values()
+        if value.startswith(ASSET_REF_PREFIX)
+    }
