@@ -12,13 +12,14 @@ def get_faculty_details(dept, emp_id, exclude_draft=False):
     """
 
     republish = False
-    folder_qs = Folder.objects.get(folder_name='XML').descendents.filter(folder_name=dept)
+    # Channeli's department names can differ in case from the folder names, e.g. "for" vs "For".
+    folder_qs = Folder.objects.get(folder_name='XML').descendents.filter(folder_name__iexact=dept)
 
     if not folder_qs.exists():
         return (None, republish, True, Response(status=status.HTTP_400_BAD_REQUEST, data='Incorrect dept name'))
 
     dept_folder = None
-    for folder in folder_qs:
+    for folder in sorted(folder_qs, key=lambda folder: folder.folder_name != dept):
         if folder_is_hindi(folder):
             continue
         dept_folder = folder
