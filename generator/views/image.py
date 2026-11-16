@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 
 from generator.models import XMLPage
 from generator.permissions.page import IsNodeOrPageMaintainer
-from generator.utils.images import is_convertible, to_webp
+from generator.utils.images import is_convertible, page_images, to_webp
 
 
 class ImageView(APIView):
@@ -40,16 +40,15 @@ class ImageView(APIView):
 
         xml_node = xml_page_obj.get_folder.path
         xml_node_images = xml_node + '/assets/'
-        prefix = sha256(xml_page_pk.encode('utf-8')).hexdigest()
+        xml_path = (xml_page_obj.draft_file or xml_page_obj.file).path
 
         images_list = list()
 
-        for image in os.listdir(xml_node_images):
-            if image.startswith(prefix):
-                name = image.split('_', 1)[1]
-                source = os.path.join(xml_node_images, image)
-                if os.path.isfile(source):
-                    images_list.append({'value': os.path.join('./assets/', image), 'key': name, 'label': name})
+        for image in sorted(page_images(xml_path, xml_node_images, xml_page_obj.pk)):
+            name = image.split('_', 1)[-1]
+            source = os.path.join(xml_node_images, image)
+            if os.path.isfile(source):
+                images_list.append({'value': os.path.join('./assets/', image), 'key': name, 'label': name})
         return Response(data={'images': images_list}, status=status.HTTP_200_OK)
 
     def post(self, request, format=None):

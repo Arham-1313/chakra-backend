@@ -9,7 +9,7 @@ from django.core.cache import cache
 from django.test import override_settings
 from rest_framework.test import APITestCase
 
-from chakra_auth.constants import PAGE_MAINTAINER
+from chakra_auth.constants import NODE_MAINTAINER, PAGE_MAINTAINER
 from chakra_auth.models import ChakraUser, Permission
 from filemanager.models import Folder
 from filemanager.utils.file import create_file
@@ -18,6 +18,14 @@ from generator.utils.images import page_images
 
 LOCMEM = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
 OLD_PREFIX = sha256(b'6776').hexdigest()  # images saved while the page had another pk
+
+
+def grant(target, role, model):
+    user = ChakraUser.objects.create(username='editor', email='editor@iitr.ac.in')
+    Permission.objects.create(
+        user=user, content_type=ContentType.objects.get_for_model(model), object_id=target.pk, role=role
+    )
+    return user
 
 
 class PageImagesTestMixin:
@@ -78,20 +86,53 @@ class PreviewReferencedImageTests(PageImagesTestMixin, APITestCase):
         patcher = patch('generator.views.preview.PREVIEW_IMAGE_PATH', self.preview_dir)
         patcher.start()
         self.addCleanup(patcher.stop)
-        user = ChakraUser.objects.create(username='editor', email='editor@iitr.ac.in')
-        Permission.objects.create(
-            user=user,
-            content_type=ContentType.objects.get_for_model(XMLPage),
-            object_id=self.page.pk,
-            role=PAGE_MAINTAINER,
-        )
-        self.client.force_authenticate(user=user)
+        self.client.force_authenticate(user=grant(self.page, PAGE_MAINTAINER, XMLPage))
 
     @patch('generator.views.preview.generate_html', return_value=b'<html>hi</html>')
     def test_preview_copies_images_saved_under_an_older_pk(self, _generate):
         self.client.get('/generator/preview/', {'xml_page_pk': self.page.pk})
 
         self.assertEqual(sorted(os.listdir(self.preview_dir)), sorted([self.own, self.old]))
+
+
+class ImageListReferencedImageTests(PageImagesTestMixin, APITestCase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_authenticate(user=grant(self.page, PAGE_MAINTAINER, XMLPage))
+
+    def listed(self):
+        response = self.client.get('/generator/image/', {'xml_page_pk': self.page.pk})
+        return sorted(image['value'] for image in response.data['images'])
+
+    def test_editor_lists_images_saved_under_an_older_pk(self):
+        self.assertEqual(self.listed(), sorted(f'./assets/{name}' for name in (self.own, self.old)))
+
+    def test_editor_labels_a_referenced_image_without_a_pk_prefix(self):
+        self.write(self.page.file.path, b'<HTML><Body><Image src="./assets/unrelated.png"/></Body></HTML>')
+        response = self.client.get('/generator/image/', {'xml_page_pk': self.page.pk})
+
+        self.assertIn('unrelated.png', [image['label'] for image in response.data['images']])
+
+    def test_editor_lists_images_referenced_by_the_draft(self):
+        self.page.draft_file = create_file(parent_folder=self.xml_folder, file_name='Home.xml.draft')
+        self.page.save()
+        self.write(self.page.draft_file.path, b'<HTML><Body/></HTML>')
+
+        self.assertEqual(self.listed(), [f'./assets/{self.own}'])
+
+
+class HindiCopyReferencedImageTests(PageImagesTestMixin, APITestCase):
+    def setUp(self):
+        super().setUp()
+        hindi = Folder.objects.create(folder_name='Hindi', parent=self.xml_folder.parent)
+        self.hindi_assets = os.path.join(Folder.objects.create(folder_name='ECE', parent=hindi).path, 'assets')
+        self.client.force_authenticate(user=grant(self.xml_folder, NODE_MAINTAINER, Folder))
+
+    @patch('generator.views.xmlpage.write_xml_hindi')
+    def test_hindi_copy_takes_images_saved_under_an_older_pk(self, _write):
+        self.client.post(f'/generator/xml_pages/{self.page.pk}/convert_hindi/')
+
+        self.assertEqual(sorted(os.listdir(self.hindi_assets)), sorted([self.own, self.old]))
 
 
 class PublishReferencedImageTests(PageImagesTestMixin, APITestCase):

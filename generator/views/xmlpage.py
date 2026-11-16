@@ -37,6 +37,7 @@ from generator.serializers.xmlpage import XMLPageSerializer
 from generator.tasks import unindex_page, write_xml_hindi
 from generator.utils.get_faculty_details import get_faculty_details
 from generator.utils.head_component import get_head_component
+from generator.utils.images import page_images
 from generator.utils.parse_xml import json_from_file
 from generator.utils.write_meta import get_breadcrumb_children, get_new_json
 from generator.utils.write_xml import json_to_xml, write_xml
@@ -578,10 +579,8 @@ class XMLPageViewset(
                 if not os.path.isdir(xml_hindi_node_images):
                     os.makedirs(xml_hindi_node_images)
 
-                for image in os.listdir(xml_node_images):
-                    if not image.startswith(sha256(str(pk).encode('utf-8')).hexdigest()):
-                        continue
-
+                xml_path = (xmlpage.draft_file or xmlpage.file).path
+                for image in page_images(xml_path, xml_node_images, xmlpage.pk):
                     source = os.path.join(xml_node_images, image)
                     destination = os.path.join(xml_hindi_node_images, image)
                     if os.path.isfile(source):
