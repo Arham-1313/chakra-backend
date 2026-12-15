@@ -6,23 +6,39 @@ from filemanager.utils.folder import folder_is_hindi
 from generator.models import Menu
 
 
+def validate_tab(title, item):
+    """
+    Raise if a main tab would break the Menu Editor or the transpiler, which cannot
+    publish any page of a site when a main tab's hidden value is not 'True' or 'False'
+    """
+    if not title.strip():
+        raise serializers.ValidationError('A tab name cannot be empty')
+    if not isinstance(item, dict) or not isinstance(item.get('link'), str):
+        raise serializers.ValidationError(f'The tab "{title}" needs a link')
+    if item.setdefault('hidden', 'False') not in ('True', 'False'):
+        raise serializers.ValidationError(f'The tab "{title}" must have hidden set to "True" or "False"')
+    if not isinstance(item.setdefault('sub_menu', []), list):
+        raise serializers.ValidationError(f'The sub menu of "{title}" must be a list')
+
+
 class MenuDetailSerializer(serializers.ModelSerializer):
     """
     Detail Serializer Class for Menu
     """
 
     def validate_menu(self, new_menu):
-        initial_menu = json.loads(self.instance.menu)  # list is returned
-        old_keys = []
-        new_keys = []
-        for menu_item in initial_menu:
-            old_keys.append(list(menu_item.keys())[0])
-        for menu_item in json.loads(new_menu):
-            new_keys.append(list(menu_item.keys())[0])
+        tabs = json.loads(new_menu)
+        if not isinstance(tabs, list) or any(not isinstance(tab, dict) or len(tab) != 1 for tab in tabs):
+            raise serializers.ValidationError('The menu must be a list of tabs')
 
-        if old_keys != new_keys:
-            raise serializers.ValidationError('Menu is not same as initial menu')
-        return new_menu
+        titles = set()
+        for tab in tabs:
+            title, item = next(iter(tab.items()))
+            validate_tab(title, item)
+            if title.strip() in titles:
+                raise serializers.ValidationError(f'There are two tabs named "{title.strip()}"')
+            titles.add(title.strip())
+        return json.dumps(tabs)
 
     class Meta:
         model = Menu
