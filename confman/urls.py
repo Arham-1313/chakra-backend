@@ -11,6 +11,6 @@ urlpatterns = [
 router = routers.SimpleRouter()
 
 router.register(r'subdomains', SubdomainViewset, 'Subdomain')
-router.register(r'shorturls', ShorturlViewSet, 'Subdomain')
+router.register(r'shorturls', ShorturlViewSet, 'Shorturl')
 
 urlpatterns += router.urls
