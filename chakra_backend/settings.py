@@ -26,7 +26,6 @@ if (BASE_DIR / 'chakra_backend' / '.env').exists():
     env.read_env(str(BASE_DIR / 'chakra_backend' / '.env'), overwrite=False)
 AUTH_USER_MODEL = 'chakra_auth.ChakraUser'
 # Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/4.0/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = env('SECRET_KEY')
@@ -125,7 +124,6 @@ EMAIL_USE_SSL = False
 ELASTIC_USER = env('ELASTIC_USER')
 ELASTIC_PASS = env('ELASTIC_PASS')
 ELASTIC_SEARCH_URL = env('ELASTIC_SEARCH_URL')
-# SESSIONS_ENGINE='django.contrib.sessions.backends.cached_db'
 CACHES = {
     'default': {
         'BACKEND': 'django.core.cache.backends.memcached.PyMemcacheCache',
@@ -247,9 +245,7 @@ IITR_BASE_WEBSITE = env('IITR_BASE_WEBSITE')
 CONFMAN_BASE_URL = env('CONFMAN_BASE_URL')
 
 INTERNAL_IPS = [
-    # ...
     '127.0.0.1',
-    # ...
 ]
 
 # Logging Configuration
