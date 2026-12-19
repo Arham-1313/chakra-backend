@@ -48,7 +48,7 @@ env:
 jobs:
   backend-compile:
     name: backend/compile
-    runs-on: ubuntu-22.04  # setup-python no longer ships 3.8 on newer runners
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:15
@@ -65,10 +65,10 @@ jobs:
           --health-retries=5
     steps:
       - uses: actions/checkout@v4
-      - name: Set up Python 3.8
+      - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
-          python-version: '3.8'  # the production image is python:3.8 (chakra-docker django/Dockerfile)
+          python-version: '3.12'  # the production image is python:3.12 (chakra-docker django/Dockerfile)
           cache: 'pip'
       - name: Install dependencies
         run: pip install -r requirements.txt
@@ -116,7 +116,7 @@ jobs:
 
   backend-unit-tests:
     name: backend/unit-tests
-    runs-on: ubuntu-22.04  # setup-python no longer ships 3.8 on newer runners
+    runs-on: ubuntu-24.04
     env:
       DEBUG: 'False'
     services:
@@ -138,10 +138,10 @@ jobs:
         with:
           # diff-cover compares against the PR base branch, which needs full history
           fetch-depth: 0
-      - name: Set up Python 3.8
+      - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
-          python-version: '3.8'  # the production image is python:3.8 (chakra-docker django/Dockerfile)
+          python-version: '3.12'  # the production image is python:3.12 (chakra-docker django/Dockerfile)
           cache: 'pip'
       - name: Install dependencies
         # Coverage tooling stays out of requirements.txt, which ships to production
