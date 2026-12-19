@@ -6,7 +6,6 @@ extend-exclude = ["venv", "migrations", "__pycache__", "static_files", "media_fi
 [tool.ruff.lint]
 # E: pycodestyle errors, F: pyflakes, W: pycodestyle warnings, I: isort
 select = ["E", "F", "W", "I"]
-# You can ignore specific rules here if they are too noisy initially
 ignore = ["E722", "F403", "F405", "W291"]
 
 [tool.ruff.lint.isort]

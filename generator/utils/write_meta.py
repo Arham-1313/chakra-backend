@@ -59,7 +59,6 @@ def get_breadcrumb_children(xml_page: XMLPage):
         xml_page (XMLPage): XMLPage object for which the breacrumb is being generated
     """
     breadcrumb_children = []
-    # TODO: move this to env
     root_url = f'{IITR_BASE_WEBSITE}/'
     xml_file = xml_page.file if xml_page.file is not None else xml_page.draft_file
 
