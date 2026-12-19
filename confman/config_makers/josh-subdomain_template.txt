@@ -1,5 +1,3 @@
-# Configuration file for the production server of Omniport
-
 # Defines the upstream servers
 # include conf.d/includes/upstreams.conf;
 
