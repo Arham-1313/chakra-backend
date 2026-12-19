@@ -128,8 +128,10 @@ ELASTIC_SEARCH_URL = env('ELASTIC_SEARCH_URL')
 # SESSIONS_ENGINE='django.contrib.sessions.backends.cached_db'
 CACHES = {
     'default': {
-        'BACKEND': 'django.core.cache.backends.memcached.MemcachedCache',
+        'BACKEND': 'django.core.cache.backends.memcached.PyMemcacheCache',
         'LOCATION': env('CACHE_LOCATION'),
+        # python-memcached ignored a down memcached; keep that so an outage does not turn into 500s
+        'OPTIONS': {'ignore_exc': True},
     }
 }
 
