@@ -3,6 +3,16 @@ from urllib.parse import unquote_plus
 from lxml import etree as ET
 
 
+def xml_parser():
+    """A new parser for page XML. Entities stay unresolved and nothing outside the document is loaded."""
+    return ET.XMLParser(resolve_entities=False, no_network=True, load_dtd=False, huge_tree=False)
+
+
+def parse_xml_file(path: str):
+    """Parses the XML file at path with the shared parser options."""
+    return ET.parse(path, xml_parser())
+
+
 def xml_to_json(xml_element: ET._Element, counter: list = None):
     """Converts an xml element to corresponding JSON dict
 
@@ -29,6 +39,8 @@ def xml_to_json(xml_element: ET._Element, counter: list = None):
     children = list()
     if xml_element.tag != 'Table':
         for child in xml_element:
+            if child.tag is ET.Entity:
+                continue
             counter[0] += 1
             children.append(xml_to_json(child, counter))
     if len(children) != 0:
@@ -37,7 +49,7 @@ def xml_to_json(xml_element: ET._Element, counter: list = None):
 
 
 def get_xml_keywords(path: str):
-    tree = ET.parse(path)
+    tree = parse_xml_file(path)
     res = ''
     for meta in tree.findall('.//Meta'):
         res += (meta.attrib['content'] or '') + ' '
@@ -46,7 +58,7 @@ def get_xml_keywords(path: str):
 
 
 def get_description(obj):
-    tree = ET.parse(obj.file.path)
+    tree = parse_xml_file(obj.file.path)
     meta = tree.find('.//Meta[@name="description"]')
     return meta.attrib['content']
 
@@ -61,6 +73,6 @@ def json_from_file(path: str):
         dict: JSON object conversion
     """
     counter = [0]
-    xml_element = ET.parse(path).getroot()
+    xml_element = parse_xml_file(path).getroot()
     json_data = xml_to_json(xml_element, counter)
     return json_data, counter[0] + 1

@@ -7,6 +7,8 @@ from hashlib import sha256
 from lxml import etree as ET
 from PIL import Image, ImageOps
 
+from generator.utils.parse_xml import parse_xml_file
+
 MAX_WIDTH = 1920
 WEBP_QUALITY = 82
 CONVERTIBLE_SUFFIXES = {'.png', '.jpg', '.jpeg'}
@@ -57,7 +59,7 @@ def page_images(xml_path, assets_dir, pk):
 
 def _referenced_assets(xml_path):
     try:
-        tree = ET.parse(xml_path)
+        tree = parse_xml_file(xml_path)
     except (OSError, ET.XMLSyntaxError):
         return set()
     return {

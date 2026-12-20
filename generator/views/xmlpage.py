@@ -37,7 +37,7 @@ from generator.tasks import unindex_page, write_xml_hindi
 from generator.utils.get_faculty_details import get_faculty_details
 from generator.utils.head_component import get_head_component
 from generator.utils.images import page_images
-from generator.utils.parse_xml import json_from_file
+from generator.utils.parse_xml import json_from_file, parse_xml_file
 from generator.utils.write_meta import get_breadcrumb_children, get_new_json
 from generator.utils.write_xml import json_to_xml, write_xml
 
@@ -365,7 +365,7 @@ class XMLPageViewset(
         if title is not None:
             duplicate_xmlpage = XMLPage.objects.create(title=title, draft_file=file)
 
-        tree = ET.parse(path_duplicate_file)
+        tree = parse_xml_file(path_duplicate_file)
         myroot = tree.getroot()
         for menu in myroot.iter('Menu'):
             menu.set('xml_page_id', str(duplicate_xmlpage.id))
@@ -455,7 +455,7 @@ class XMLPageViewset(
         head_json = get_head_component(page_title, page_description, page_search_keywords)
 
         try:
-            tree = ET.parse((xml_page_obj.draft_file or xml_page_obj.file).path)
+            tree = parse_xml_file((xml_page_obj.draft_file or xml_page_obj.file).path)
         except Exception as e:
             return Response({'msg': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -612,7 +612,7 @@ class KeyWordsFacultyProfileView(APIView):
 
         action = request.data.get('action', None)
         file_path = fac_prof_xml.draft_file.path if fac_prof_xml.draft_file is not None else fac_prof_xml.file.path
-        tree = ET.parse(file_path)
+        tree = parse_xml_file(file_path)
         myroot = tree.getroot()
         for head in myroot.findall('Head'):
             for meta in head.findall('Meta'):

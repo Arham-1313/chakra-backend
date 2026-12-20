@@ -1,12 +1,12 @@
 import os
 import subprocess
-import xml.etree.ElementTree as ET
 
 from rest_framework import status
 from rest_framework.response import Response
 
 from chakra_backend.settings import BASE_DIR
 from generator.models import XMLPage
+from generator.utils.parse_xml import parse_xml_file
 from generator.utils.transpiler import generate_html, get_html_path_from_xml_path
 
 
@@ -25,7 +25,7 @@ def notice_list_publish_cron():
         if xml_page_obj.file is None:
             continue
 
-        tree = ET.parse(xml_page_obj.file.path)
+        tree = parse_xml_file(xml_page_obj.file.path)
         root = tree.getroot()
 
         if root.find('.//NoticeList') is not None:
