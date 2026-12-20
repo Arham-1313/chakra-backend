@@ -1,3 +1,5 @@
+import hmac
+
 from rest_framework.permissions import BasePermission
 
 from chakra_backend.settings import FACULTY_PROFILE_TOKEN
@@ -9,7 +11,8 @@ class FacultyProfilePermission(BasePermission):
 
         # TODO: also verify the request origin IP here.
 
-        if FACULTY_PROFILE_TOKEN is not None and token == FACULTY_PROFILE_TOKEN:
-            return True
+        # A missing or empty token on either side never matches.
+        if not token or not FACULTY_PROFILE_TOKEN or not isinstance(token, str):
+            return False
 
-        return False
+        return hmac.compare_digest(token.encode(), FACULTY_PROFILE_TOKEN.encode())
