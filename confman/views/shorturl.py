@@ -1,5 +1,6 @@
 from django.apps import apps
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import Q
 from django.template.loader import render_to_string
 from rest_framework import status
@@ -105,21 +106,17 @@ class ShorturlViewSet(ModelViewSet):
 
         if shorturl is None or shorturl == shorturl_obj.shorturl:
             return super().partial_update(request, *args, **kwargs)
-        prev_approval_status = shorturl_obj.approval_status
-        try:
+        # One transaction, so a failure below leaves the approval status as it was.
+        with transaction.atomic():
             shorturl_obj.approval_status = PENDING_STATUS
             shorturl_obj.save()
             response = super().partial_update(request, *args, **kwargs)
+            shorturl_obj.refresh_from_db()
             recipients = list(self.get_recipients())
-            subject = SHORTURL_REQUEST_SUBJECT.format(page_link=shorturl.content_object.link)
-            email_message = self.generate_email_template(file='request', instance=shorturl)
+            subject = SHORTURL_REQUEST_SUBJECT.format(page_link=shorturl_obj.content_object.link)
+            email_message = self.generate_email_template(file='request', instance=shorturl_obj)
             _send_mail.delay(subject=subject, template=email_message, recipients=recipients)
-            return response
-
-        except ValidationError as e:
-            shorturl_obj.approval_status = prev_approval_status
-            shorturl_obj.save()
-            raise e
+        return response
 
     @action(detail=True, methods=['get'], permission_classes=[IsConfAdmin])
     def approve(self, request, pk=None):
