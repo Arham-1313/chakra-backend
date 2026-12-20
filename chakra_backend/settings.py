@@ -168,7 +168,7 @@ REST_FRAMEWORK = {
     'DATE_FORMAT': '%d-%m-%Y',
 }
 
-SESSION_ENGINE = 'django.contrib.sessions.backends.signed_cookies'
+SESSION_ENGINE = 'django.contrib.sessions.backends.db'
 
 SESSION_COOKIE_NAME = 'chakra_session'
 SESSION_COOKIE_SECURE = env.bool('SESSION_COOKIE_SECURE', default=False)
@@ -236,6 +236,8 @@ CORS_ALLOWED_ORIGINS = CSRF_TRUSTED_ORIGINS
 CRONJOBS = [
     ('*/60 * * * *', 'generator.cron.my_scheduled_job'),
     ('*/720 * * * *', 'generator.cron.notice_list_publish_cron'),
+    # Expired session rows are not removed on their own.
+    ('0 3 * * *', 'django.core.management.call_command', ['clearsessions']),
 ]
 TEMPLATES_PATH = env('TEMPLATES_PATH')
 FILE_UPLOAD_HANDLERS = [

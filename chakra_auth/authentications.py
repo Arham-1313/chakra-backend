@@ -19,17 +19,19 @@ class CheckUser(ModelBackend):
             user.save()
             return user
         except ChakraUser.DoesNotExist:
-            user = ChakraUser.objects.create(
+            user = ChakraUser(
                 id=user_json['userId'],
                 username=f'{(user_json["person"]["fullName"]).replace(" ", "_")}_{user_json["userId"]}',
                 full_name=user_json['person']['fullName'],
                 email=user_json['contactInformation']['instituteWebmailAddress'],
                 is_chakra_admin=self.check_admin(user_json['person']['roles']),
             )
+            # These accounts sign in through OAuth only.
+            user.set_unusable_password()
             display_picture = user_json['person'].get('displayPicture', None)
             if display_picture != '' and display_picture is not None:
                 user.display_picture = 'https://channeli.in' + display_picture
-                user.save()
+            user.save()
             return user
 
     def get_user(self, user_id: int):
