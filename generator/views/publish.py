@@ -8,6 +8,7 @@ from rest_framework.views import APIView
 from chakra_auth.constants import (
     PUBLISHED,
 )
+from chakra_auth.throttles import LimitBeforePermissionMixin
 from filemanager.models import Folder
 from generator.constants import CACHE_PUBLISH_ALL_TIMEOUT
 from generator.models import EditLog, XMLPage
@@ -63,12 +64,13 @@ class PublishPageView(APIView):
         return Response({'msg': message}, status=res_status)
 
 
-class PublishFacultyProfileView(APIView):
+class PublishFacultyProfileView(LimitBeforePermissionMixin, APIView):
     """
     This APIView is for fac_app and chakra interaction to publish faculty profiles
     """
 
     permission_classes = [FacultyProfilePermission]
+    throttle_scope = 'shared_token'
     http_method_name = ['post']
 
     def post(self, request):
