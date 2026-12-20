@@ -53,7 +53,7 @@ class SubdomainViewset(ModelViewSet):
             return [permission() for permission in permission_classes]
 
     def get_serializer_class(self):
-        if self.action == 'create' or self.action == 'update':
+        if self.action in ('create', 'update', 'partial_update'):
             return SubdomainCreateOrUpdateSerializer
         return SubdomainRetrieveSerializer
 

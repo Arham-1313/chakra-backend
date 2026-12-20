@@ -29,7 +29,7 @@ class SubdomainRetrieveSerializer(ModelSerializer):
             'prev_shortname',
             'rejection_reason',
         ]
-        read_only_fields = ['approval_status', 'folder']
+        read_only_fields = ['approval_status', 'folder', 'prev_shortname']
 
     def get_sub_domain(self, obj):
         return obj.subdomain
@@ -80,6 +80,8 @@ class SubdomainCreateOrUpdateSerializer(ModelSerializer):
             data['approval_status'] = subdomainInstance.approval_status
         if curr_shortname and old_shortname != curr_shortname:
             prev_shortname = old_shortname
+            # Hidden fields are skipped on partial updates, so set the status here as well.
+            data['approval_status'] = PENDING_STATUS
         if subdomainInstance and subdomainInstance.approval_status == APPROVED_STATUS:
             data['prev_shortname'] = prev_shortname
         return data

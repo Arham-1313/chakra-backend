@@ -3,7 +3,7 @@ from django.core.validators import RegexValidator
 from django.db import models
 from django.db.models.signals import post_save, pre_delete
 
-from confman.constants import APPROVAL_STATUS_TYPES, IITR_SHORTNAME
+from confman.constants import APPROVAL_STATUS_TYPES, IITR_SHORTNAME, SHORTNAME_MESSAGE, SHORTNAME_PATTERN
 from confman.signals.subdomain import create_subdomain_configuration, delete_subdomain_configuration
 from generator.constants import XML_FOLDER
 
@@ -27,9 +27,7 @@ class Subdomain(models.Model):
         blank=False,
         null=False,
         unique=True,
-        validators=[
-            RegexValidator(r'^[a-zA-Z0-9][a-zA-Z0-9-]*$', 'Only alphanumeric characters and hyphens are allowed.')
-        ],
+        validators=[RegexValidator(SHORTNAME_PATTERN, SHORTNAME_MESSAGE)],
     )
 
     homepage = models.ForeignKey(
@@ -46,6 +44,7 @@ class Subdomain(models.Model):
         max_length=100,
         blank=False,
         null=True,
+        validators=[RegexValidator(SHORTNAME_PATTERN, SHORTNAME_MESSAGE)],
     )
     rejection_reason = models.CharField(max_length=500, null=True, blank=True)
 
