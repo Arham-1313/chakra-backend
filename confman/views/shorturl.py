@@ -1,5 +1,6 @@
 from django.apps import apps
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import Q
 from django.template.loader import render_to_string
 from rest_framework import status
@@ -10,18 +11,24 @@ from rest_framework.views import APIView
 from rest_framework.viewsets import ModelViewSet
 
 from chakra_auth.permissions.is_conf_admin import IsConfAdmin
+from chakra_auth.throttles import LimitBeforePermissionMixin
 from chakra_backend.settings import CONFMAN_BASE_URL
 from confman.constants import *
 from confman.models import Shorturl
 from confman.models.subdomain import Subdomain
 from confman.serializers import ShortUrlCreateOrUpdateSerializer, ShortUrlRetrieveSerializer
-from confman.signals.short_url import create_shorturl_configuration
+from confman.signals.short_url import create_shorturl_configuration, is_valid_short_url
 from confman.utils import _send_mail
 from generator.permissions.page import IsNodeOrPageMaintainer
 from generator.permissions.publish import FacultyProfilePermission
 from generator.utils.get_faculty_details import get_faculty_details
 
 ChakraUser = apps.get_model('chakra_auth', 'ChakraUser')
+
+
+INVALID_SHORTURL_RESPONSE = {
+    'shorturl': ['Only letters, digits, hyphens, underscores, dots, tildes and forward slashes are allowed.']
+}
 
 
 class ShorturlViewSet(ModelViewSet):
@@ -105,21 +112,17 @@ class ShorturlViewSet(ModelViewSet):
 
         if shorturl is None or shorturl == shorturl_obj.shorturl:
             return super().partial_update(request, *args, **kwargs)
-        prev_approval_status = shorturl_obj.approval_status
-        try:
+        # One transaction, so a failure below leaves the approval status as it was.
+        with transaction.atomic():
             shorturl_obj.approval_status = PENDING_STATUS
             shorturl_obj.save()
             response = super().partial_update(request, *args, **kwargs)
+            shorturl_obj.refresh_from_db()
             recipients = list(self.get_recipients())
-            subject = SHORTURL_REQUEST_SUBJECT.format(page_link=shorturl.content_object.link)
-            email_message = self.generate_email_template(file='request', instance=shorturl)
+            subject = SHORTURL_REQUEST_SUBJECT.format(page_link=shorturl_obj.content_object.link)
+            email_message = self.generate_email_template(file='request', instance=shorturl_obj)
             _send_mail.delay(subject=subject, template=email_message, recipients=recipients)
-            return response
-
-        except ValidationError as e:
-            shorturl_obj.approval_status = prev_approval_status
-            shorturl_obj.save()
-            raise e
+        return response
 
     @action(detail=True, methods=['get'], permission_classes=[IsConfAdmin])
     def approve(self, request, pk=None):
@@ -155,7 +158,7 @@ class ShorturlViewSet(ModelViewSet):
         return Response({'status': 'Request Rejected'}, status=status.HTTP_200_OK)
 
 
-class ShortURLFacultyProfile(APIView):
+class ShortURLFacultyProfile(LimitBeforePermissionMixin, APIView):
     """
     This APIView is for fac_app and chakra interaction to create Short Url from faculty-profile
     """
@@ -177,6 +180,7 @@ class ShortURLFacultyProfile(APIView):
         return message
 
     permission_classes = [FacultyProfilePermission]
+    throttle_scope = 'shared_token'
 
     def get(self, request, format=None):
         return Response({'msg': 'Chakra integrated'}, status=status.HTTP_200_OK)
@@ -202,6 +206,8 @@ class ShortURLFacultyProfile(APIView):
             short = request.data.get('short', None)
             if short is None:
                 return Response({'msg': 'shorturl not provided'}, status=status.HTTP_400_BAD_REQUEST)
+            if not is_valid_short_url(short):
+                return Response(INVALID_SHORTURL_RESPONSE, status=status.HTTP_400_BAD_REQUEST)
             subdomains = Subdomain.objects.filter(
                 Q(folder__folder_name=dept) | Q(shortname=IITR_SHORTNAME)
             ).values_list('id', flat=True)
@@ -235,6 +241,8 @@ class ShortURLFacultyProfile(APIView):
 
             shorturl = request.data.get('short', None)
             prev_approval_status = shorturl_obj.approval_status
+            if not is_valid_short_url(shorturl):
+                return Response(INVALID_SHORTURL_RESPONSE, status=status.HTTP_400_BAD_REQUEST)
             try:
                 shorturl_obj.approval_status = PENDING_STATUS
                 shorturl_obj.shorturl = shorturl

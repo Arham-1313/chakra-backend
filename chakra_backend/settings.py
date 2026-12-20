@@ -159,16 +159,20 @@ USE_TZ = True
 
 
 REST_FRAMEWORK = {
-    'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework.authentication.SessionAuthentication',
-        'rest_framework.authentication.BasicAuthentication',
-    ],
+    'DEFAULT_AUTHENTICATION_CLASSES': ['rest_framework.authentication.SessionAuthentication'],
     # Fallback for views whose permission_classes_by_action does not map the action.
     'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAuthenticated'],
     'DATE_FORMAT': '%d-%m-%Y',
+    # Per caller address, for the views that set a throttle_scope.
+    'DEFAULT_THROTTLE_RATES': {
+        'login': env('LOGIN_THROTTLE_RATE', default='20/min'),
+        'shared_token': env('SHARED_TOKEN_THROTTLE_RATE', default='120/min'),
+    },
+    # nginx appends the client address to X-Forwarded-For; only that last entry is trusted.
+    'NUM_PROXIES': env.int('API_NUM_PROXIES', default=1),
 }
 
-SESSION_ENGINE = 'django.contrib.sessions.backends.signed_cookies'
+SESSION_ENGINE = 'django.contrib.sessions.backends.db'
 
 SESSION_COOKIE_NAME = 'chakra_session'
 SESSION_COOKIE_SECURE = env.bool('SESSION_COOKIE_SECURE', default=False)
@@ -216,6 +220,8 @@ SECRET_FLASK = env('SECRET_FLASK')
 CLIENT_ID = env('CLIENT_ID')
 SECRET_TOKEN = env('SECRET_TOKEN')
 OAUTH_REDIRECT_URI = env('OAUTH_REDIRECT_URI')
+# Turn on only once the deployed frontend sends the login state header.
+OAUTH_LOGIN_STATE_REQUIRED = env.bool('OAUTH_LOGIN_STATE_REQUIRED', default=False)
 CMSREDESIGN_BASE_URL = env('CMSREDESIGN_BASE_URL')
 # Sentry Integration Settings! Populate in env ONLY if you want sentry
 SENTRY_DSN = env('SENTRY_DSN', default=None)
@@ -236,6 +242,8 @@ CORS_ALLOWED_ORIGINS = CSRF_TRUSTED_ORIGINS
 CRONJOBS = [
     ('*/60 * * * *', 'generator.cron.my_scheduled_job'),
     ('*/720 * * * *', 'generator.cron.notice_list_publish_cron'),
+    # Expired session rows are not removed on their own.
+    ('0 3 * * *', 'django.core.management.call_command', ['clearsessions']),
 ]
 TEMPLATES_PATH = env('TEMPLATES_PATH')
 FILE_UPLOAD_HANDLERS = [

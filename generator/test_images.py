@@ -17,7 +17,7 @@ from chakra_auth.models import ChakraUser, Permission
 from filemanager.models import Folder
 from filemanager.utils.file import create_file
 from generator.models import XMLPage
-from generator.utils.images import MAX_WIDTH, is_convertible, to_webp
+from generator.utils.images import MAX_WIDTH, is_convertible, stored_image_name, to_webp
 
 
 def make_image(mode='RGB', size=(400, 300), fmt='PNG', colour=(200, 30, 30)):
@@ -67,6 +67,22 @@ class IsConvertibleTests(SimpleTestCase):
     def test_rejects_everything_else(self):
         for name in ('a.gif', 'a.webp', 'a.svg', 'a.pdf', 'a', 'a.png.txt', ''):
             self.assertFalse(is_convertible(name), name)
+
+
+class StoredImageNameTests(SimpleTestCase):
+    def test_keeps_a_suffix_that_matches_the_format(self):
+        for name, fmt in (('a.png', 'PNG'), ('a.JPG', 'JPEG'), ('a.jpeg', 'MPO'), ('a.tiff', 'TIFF'), ('a.ico', 'ICO')):
+            self.assertEqual(stored_image_name(name, fmt), name)
+
+    def test_replaces_a_suffix_that_does_not_match_the_format(self):
+        self.assertEqual(stored_image_name('a.html', 'PNG'), 'a.png')
+        self.assertEqual(stored_image_name('a.png', 'JPEG'), 'a.jpg')
+        self.assertEqual(stored_image_name('a.tar.svg', 'GIF'), 'a.tar.gif')
+        self.assertEqual(stored_image_name('a', 'WEBP'), 'a.webp')
+
+    def test_returns_none_for_other_formats(self):
+        for fmt in ('PPM', 'EPS', 'PDF', None):
+            self.assertIsNone(stored_image_name('a.png', fmt))
 
 
 class ToWebpTests(SimpleTestCase):
@@ -240,6 +256,42 @@ class ImageUploadTests(APITestCase):
         response = self.upload('photo.png', make_image())
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(len(os.listdir(self.assets)), 1)
+
+    def test_stored_suffix_follows_the_content_for_converted_images(self):
+        response = self.upload('page.html', make_image(), content_type='text/html')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        stored = os.listdir(self.assets)
+        self.assertEqual(len(stored), 1)
+        self.assertTrue(stored[0].endswith('_page.webp'), stored[0])
+        self.assertEqual(response.data['image']['label'], 'page.webp')
+
+    def test_stored_suffix_follows_the_content_for_unconverted_images(self):
+        payload = make_animated_gif()
+        for name in ('anim.html', 'anim.svg', 'anim.png', 'anim'):
+            response = self.upload(name, payload, content_type='text/html')
+            self.assertEqual(response.status_code, status.HTTP_201_CREATED, name)
+            stored = os.listdir(self.assets)
+            self.assertEqual(len(stored), 1)
+            self.assertTrue(stored[0].endswith('_anim.gif'), stored[0])
+            self.assertEqual(response.data['image']['value'], os.path.join('./assets/', stored[0]))
+            os.remove(os.path.join(self.assets, stored[0]))
+
+    def test_stored_suffix_follows_the_content_when_conversion_fails(self):
+        with patch('generator.views.image.to_webp', side_effect=ValueError):
+            response = self.upload('photo.js', make_image(fmt='JPEG'), content_type='text/javascript')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        stored = os.listdir(self.assets)[0]
+        self.assertTrue(stored.endswith('_photo.jpg'), stored)
+
+    def test_matching_suffix_is_kept(self):
+        response = self.upload('icon.bmp', make_image(fmt='BMP'), content_type='image/bmp')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(os.listdir(self.assets)[0].endswith('_icon.bmp'))
+
+    def test_image_format_outside_the_accepted_list_is_rejected(self):
+        response = self.upload('photo.png', make_image(fmt='PPM'))
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(os.listdir(self.assets), [])
 
 
 class ImageListTests(APITestCase):

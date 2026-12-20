@@ -13,7 +13,7 @@ from rest_framework.response import Response
 
 from chakra_auth.constants import JOSH_USER
 from chakra_backend.settings import PERSONAL_ROOT
-from filemanager.constants import ZIP_MIME
+from filemanager.constants import STATIC_ARCHIVE_FILES, ZIP_MIME
 from filemanager.models import File, Folder, network_storage
 from filemanager.permissions.file import HasFileOwnerPermission, HasFileUploadPermission
 from filemanager.permissions.folder import HasFolderOwnerPermission
@@ -64,6 +64,14 @@ def _get_safe_zip_member_path(directory_path, member_name):
         return None
 
     return path
+
+
+def _suffix(name):
+    return os.path.splitext(name)[1].lower()
+
+
+def _zip_fits_static_folder(zip_ref):
+    return all(member.is_dir() or _suffix(member.filename) in STATIC_ARCHIVE_FILES for member in zip_ref.infolist())
 
 
 def _extract_safe_zip_member(zip_ref, member, directory_path):
@@ -163,6 +171,8 @@ class FileView(
         file_path = file.temporary_file_path()
         with chakra_temp_directory() as directory_path:
             with zipfile.ZipFile(file_path, 'r') as zip_ref:
+                if not parent_folder.is_website_uploadable and not _zip_fits_static_folder(zip_ref):
+                    return HttpResponse('zip contains a file type not allowed here', status=status.HTTP_400_BAD_REQUEST)
                 contents = _get_safe_zip_top_level_entries(zip_ref)
                 safe_roots = set(contents)
                 for member in zip_ref.infolist():
@@ -181,7 +191,7 @@ class FileView(
                 content = sanitize(content)
                 final_destination = os.path.join(parent_folder.path, content)
                 if os.path.isdir(path) and not os.path.exists(final_destination):
-                    shift_single_folder(path, parent_folder.relative_path, True)
+                    shift_single_folder(path, parent_folder.relative_path, parent_folder.is_website_uploadable)
                 elif os.path.isfile(path) and not os.path.exists(final_destination):
                     create_file(parent_folder, content)
                     shutil.copy(path, os.path.join(parent_folder.path, content))
@@ -201,7 +211,7 @@ class FileView(
         except Folder.DoesNotExist:
             return HttpResponse('destination folder doesnot found', status=status.HTTP_400_BAD_REQUEST)
         check_permission(self.request, self, HasFolderOwnerPermission, folder)
-        check_permission(self.request, self, HasFileUploadPermission, data, folder)
+        check_permission(self.request, self, HasFileUploadPermission, file, folder)
         folder_path = folder.get_path()
         file_name = file.file_name
         initial_destination_path = os.path.join(PERSONAL_ROOT, file.path)
@@ -258,6 +268,8 @@ class FileView(
         new_name = sanitize(new_name)
         old_name = file.file_name
         if old_name and new_name and old_name != new_name:
+            if not file.folder.is_website_uploadable and _suffix(new_name) != _suffix(old_name):
+                return HttpResponse('File type cannot be changed here', status=status.HTTP_400_BAD_REQUEST)
             folder_path = str(file.folder.get_path())
             updated_filename = new_name
             initial_destination = file.path

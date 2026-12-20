@@ -26,3 +26,13 @@ class ChakraUserSerializer(serializers.ModelSerializer):
 
     def get_is_josh_user(self, obj):
         return Permission.objects.filter(user=obj, role=JOSH_USER).exists()
+
+
+class UserPickerSerializer(serializers.ModelSerializer):
+    """The fields a user picker shows."""
+
+    id = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = ChakraUser
+        fields = ['id', 'email', 'full_name']

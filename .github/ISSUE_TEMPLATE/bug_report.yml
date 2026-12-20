@@ -1,0 +1,40 @@
+name: Bug report
+description: An API call, publish, preview or file manager action fails or returns the wrong thing.
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What did you see, and what did you expect to see instead?
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Which endpoint or editor action
+      placeholder: Publishing a page, POST /generator/..., uploading an image in the file manager, ...
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Start from a fresh local setup and name the commit you tested (`git rev-parse --short HEAD`).
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs, screenshots or recording
+      description: Paste error output in a code block, or drag images or a video here. Remove tokens and passwords first.
+  - type: input
+    id: environment
+    attributes:
+      label: Python version and how you run the backend
+      placeholder: Python 3.12, chakra-docker stack on Ubuntu 24.04, ...
+    validations:
+      required: true

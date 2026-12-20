@@ -4,14 +4,13 @@ from functools import partial
 from hashlib import sha256
 
 from celery.result import AsyncResult
-from django.conf import settings
 from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Q
 from lxml import etree as ET
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -20,6 +19,7 @@ from chakra_auth.models import (
     ChakraUser,
     Permission,
 )
+from chakra_auth.throttles import LimitBeforePermissionMixin
 from chakra_backend.settings import PERSONAL_ROOT
 from confman.serializers import ShortUrlRetrieveSerializer
 from filemanager.models import Folder
@@ -38,7 +38,7 @@ from generator.tasks import unindex_page, write_xml_hindi
 from generator.utils.get_faculty_details import get_faculty_details
 from generator.utils.head_component import get_head_component
 from generator.utils.images import page_images
-from generator.utils.parse_xml import json_from_file
+from generator.utils.parse_xml import json_from_file, parse_xml_file
 from generator.utils.write_meta import get_breadcrumb_children, get_new_json
 from generator.utils.write_xml import json_to_xml, write_xml
 
@@ -56,8 +56,7 @@ class XMLPageViewset(
 
     queryset = XMLPage.objects.all()
     http_method_names = ['get', 'post', 'put', 'delete']
-    # Skip authentication in DEBUG mode for local development
-    permission_classes = (AllowAny,) if settings.DEBUG else (IsAuthenticated, XMLPagePermission)
+    permission_classes = (IsAuthenticated, XMLPagePermission)
     serializer_class = XMLPageSerializer
 
     def retrieve(self, request, pk):
@@ -367,7 +366,7 @@ class XMLPageViewset(
         if title is not None:
             duplicate_xmlpage = XMLPage.objects.create(title=title, draft_file=file)
 
-        tree = ET.parse(path_duplicate_file)
+        tree = parse_xml_file(path_duplicate_file)
         myroot = tree.getroot()
         for menu in myroot.iter('Menu'):
             menu.set('xml_page_id', str(duplicate_xmlpage.id))
@@ -457,7 +456,7 @@ class XMLPageViewset(
         head_json = get_head_component(page_title, page_description, page_search_keywords)
 
         try:
-            tree = ET.parse((xml_page_obj.draft_file or xml_page_obj.file).path)
+            tree = parse_xml_file((xml_page_obj.draft_file or xml_page_obj.file).path)
         except Exception as e:
             return Response({'msg': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -602,8 +601,9 @@ class XMLPageViewset(
         return Response({'msg': 'Page Conversion Initiated'}, status=status.HTTP_200_OK)
 
 
-class KeyWordsFacultyProfileView(APIView):
+class KeyWordsFacultyProfileView(LimitBeforePermissionMixin, APIView):
     permission_classes = [FacultyProfilePermission]
+    throttle_scope = 'shared_token'
 
     def post(self, request):
         emp_id = request.data.get('employee_id', None)
@@ -614,7 +614,7 @@ class KeyWordsFacultyProfileView(APIView):
 
         action = request.data.get('action', None)
         file_path = fac_prof_xml.draft_file.path if fac_prof_xml.draft_file is not None else fac_prof_xml.file.path
-        tree = ET.parse(file_path)
+        tree = parse_xml_file(file_path)
         myroot = tree.getroot()
         for head in myroot.findall('Head'):
             for meta in head.findall('Meta'):
