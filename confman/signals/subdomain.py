@@ -1,5 +1,6 @@
 import logging
 import os
+import re
 import shutil
 from string import Template
 
@@ -31,7 +32,7 @@ except ModuleNotFoundError:
         SUBDOMAIN_DIR,
         SUBDOMAIN_TEMPLATE,
     )
-from confman.constants import APPROVED_STATUS
+from confman.constants import APPROVED_STATUS, SHORTNAME_PATTERN
 from generator.constants import JOSH_USER_FOLDER
 
 # iitr.conf already has its short urls included, so that is not considered seperately in the template
@@ -50,16 +51,31 @@ def is_josh(folder):
     return folder.parent == josh_folder
 
 
+def config_path(directory, name):
+    """Path of the config file for name inside directory, or None when the name cannot be used."""
+    if not isinstance(name, str) or not re.fullmatch(SHORTNAME_PATTERN, name):
+        logger.warning('Skipping config for invalid name: %r', name)
+        return None
+    base = os.path.realpath(directory)
+    path = os.path.join(directory, f'{name}.conf')
+    if os.path.dirname(os.path.realpath(path)) != base:
+        logger.warning('Skipping config outside %s: %r', directory, name)
+        return None
+    return path
+
+
 def delete_configuration_util(instance, is_prev=False):
     shortname = instance.shortname if not is_prev else instance.prev_shortname
     folder = instance.folder
     sddir = SUBDOMAIN_DIR
     if is_josh(folder):
         sddir = JOSH_SUBDOMAIN_DIR
-    sdconf = f'{sddir}/{shortname}.conf'
+    sdconf = config_path(sddir, shortname)
+    if not sdconf:
+        return
     if not is_josh(folder):
-        sd_shorturl_related_conf = f'{SHORT_URL_DIR}/{shortname}.conf'
-        if os.path.exists(sd_shorturl_related_conf):
+        sd_shorturl_related_conf = config_path(SHORT_URL_DIR, shortname)
+        if sd_shorturl_related_conf and os.path.exists(sd_shorturl_related_conf):
             os.remove(sd_shorturl_related_conf)
 
     if os.path.exists(sdconf):
@@ -75,12 +91,14 @@ def create_subdomain_configuration(sender, instance, created, **kwargs):
     sddir = SUBDOMAIN_DIR
     if is_josh(folder):
         sddir = JOSH_SUBDOMAIN_DIR
-    sdconf = f'{sddir}/{shortname}.conf'
+    sdconf = config_path(sddir, shortname)
+    if not sdconf:
+        return
     if prev_shortname:
         if not is_josh(folder):
-            src = f'{SHORT_URL_DIR}/{prev_shortname}.conf'
-            dest = f'{SHORT_URL_DIR}/{shortname}.conf'
-            if os.path.exists(src):
+            src = config_path(SHORT_URL_DIR, prev_shortname)
+            dest = config_path(SHORT_URL_DIR, shortname)
+            if src and dest and os.path.exists(src):
                 shutil.copy(src, dest)
         delete_configuration_util(instance, is_prev=True)
 
