@@ -216,6 +216,8 @@ SECRET_FLASK = env('SECRET_FLASK')
 CLIENT_ID = env('CLIENT_ID')
 SECRET_TOKEN = env('SECRET_TOKEN')
 OAUTH_REDIRECT_URI = env('OAUTH_REDIRECT_URI')
+# Turn on only once the deployed frontend sends the login state header.
+OAUTH_LOGIN_STATE_REQUIRED = env.bool('OAUTH_LOGIN_STATE_REQUIRED', default=False)
 CMSREDESIGN_BASE_URL = env('CMSREDESIGN_BASE_URL')
 # Sentry Integration Settings! Populate in env ONLY if you want sentry
 SENTRY_DSN = env('SENTRY_DSN', default=None)

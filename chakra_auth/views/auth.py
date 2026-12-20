@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth import login, logout
 from rest_framework import permissions, status
 from rest_framework.views import APIView, Response
@@ -5,6 +6,9 @@ from rest_framework.views import APIView, Response
 from chakra_auth.authentications import CheckUser
 from chakra_auth.serializers import ChakraUserSerializer
 from chakra_auth.utils.oauth import exchange_code
+
+# Sent by the login page once it has matched the callback to the login it started.
+LOGIN_STATE_HEADER = 'X-Chakra-Login-State'
 
 
 class LoginAPIView(APIView):
@@ -24,6 +28,8 @@ class LoginAPIView(APIView):
         """
         if request.user.is_authenticated:
             return Response({'user': request.user.username}, status=status.HTTP_200_OK)
+        if settings.OAUTH_LOGIN_STATE_REQUIRED and not request.headers.get(LOGIN_STATE_HEADER):
+            return Response({'msg': 'Login state is missing', 'user': None}, status=status.HTTP_400_BAD_REQUEST)
         code = request.GET.get('code')
         user, msg = exchange_code(code)
         if user is not None:
