@@ -13,6 +13,21 @@ from confman.signals.short_url import create_shorturl_configuration
 from filemanager.models import File, Folder
 from generator.models import Page, XMLPage
 
+REJECTED_VALUES = (
+    'two words',
+    'semi;colon',
+    'double"quote',
+    "single'quote",
+    'open{brace',
+    'line\nbreak',
+    'tail\n',
+    '',
+    '/lead',
+    'a//b',
+    'a/../b',
+)
+ACCEPTED_VALUES = ('~AB/name', 'dept.name', 'cse/emp-101_a')
+
 
 class ShorturlConfigurationTests(TestCase):
     def setUp(self):
@@ -69,3 +84,48 @@ class ShorturlConfigurationTests(TestCase):
             configuration = f.read()
         self.assertIn('dept-published', configuration)
         self.assertNotIn('dept-unpublished', configuration)
+
+    def add_page(self):
+        other = self.make_page('other.xml', 'dept-other', publish=True)
+        self.subdomain.subdomain_shorturls.add(*other.shorturl.all())
+        return other
+
+    def read_configuration(self):
+        with self.assertLogs('confman.signals.short_url', level='WARNING'):
+            create_shorturl_configuration()
+        with open(os.path.join(self.root, 'dept.conf')) as f:
+            return f.read()
+
+    def test_shorturl_outside_supported_format_is_skipped(self):
+        other = self.add_page()
+        for value in REJECTED_VALUES:
+            with self.subTest(value=value):
+                other.shorturl.update(shorturl=value)
+                configuration = self.read_configuration()
+                self.assertIn('dept-published', configuration)
+                self.assertEqual(configuration.count('alias'), 1)
+
+    def test_page_path_with_unsupported_character_is_skipped(self):
+        other = self.add_page()
+        for name in ('double"quote', "single'quote", 'semi;colon', 'open{brace', 'close}brace', 'line\nbreak', 'a$b'):
+            with self.subTest(name=name):
+                File.objects.filter(pk=other.page.file.pk).update(file_name=name)
+                configuration = self.read_configuration()
+                self.assertIn('dept-published', configuration)
+                self.assertNotIn('dept-other', configuration)
+
+    def test_page_path_with_a_space_is_kept(self):
+        other = self.add_page()
+        File.objects.filter(pk=other.page.file.pk).update(file_name='two words.html')
+        create_shorturl_configuration()
+        with open(os.path.join(self.root, 'dept.conf')) as f:
+            self.assertIn("two words.html'", f.read())
+
+    def test_shorturl_in_supported_format_is_written(self):
+        other = self.add_page()
+        for value in ACCEPTED_VALUES:
+            with self.subTest(value=value):
+                other.shorturl.update(shorturl=value)
+                create_shorturl_configuration()
+                with open(os.path.join(self.root, 'dept.conf')) as f:
+                    self.assertIn(f'location = "/{value}" {{', f.read())

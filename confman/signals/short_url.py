@@ -1,4 +1,6 @@
+import logging
 import os
+import re
 from string import Template
 
 from celery import shared_task
@@ -13,6 +15,24 @@ from confman.constants import APPROVED_STATUS, FACULTY_SHORT_URL
 from confman.signals.subdomain import is_josh
 from generator.constants import XML_FOLDER
 
+logger = logging.getLogger(__name__)
+
+# Short urls in use start with "~" or contain dots, so this is wider than the model validator.
+SHORT_URL_PATTERN = re.compile(r'[A-Za-z0-9~._-]+(/[A-Za-z0-9~._-]+)*/?')
+# Characters that would end or alter the quoted string the page path is written into.
+UNSAFE_PATH_PATTERN = re.compile(r'[\'";{}$\\\x00-\x1f\x7f]')
+
+
+def is_valid_short_url(value):
+    """True when the value can be written into the generated config file as it is."""
+    if not isinstance(value, str) or SHORT_URL_PATTERN.fullmatch(value) is None:
+        return False
+    return '..' not in value.split('/')
+
+
+def is_valid_page_path(value):
+    return isinstance(value, str) and UNSAFE_PATH_PATTERN.search(value) is None
+
 
 def create_configuration(pages, subdomain):
     template_handle = open(SHORTURL_TEMPLATE, 'r')
@@ -26,8 +46,14 @@ def create_configuration(pages, subdomain):
         path = BASE_WEBSITE_PATH + '/'.join(pathArr[1:])
 
         valid_sus = page.shorturl.filter(approval_status=APPROVED_STATUS) & subdomain.subdomain_shorturls.all()
+        if valid_sus and not is_valid_page_path(path):
+            logger.warning('Skipping short urls of page %s: unsupported character in path %r', page.pk, path)
+            continue
         for su in valid_sus:
             short_url = su.shorturl
+            if not is_valid_short_url(short_url):
+                logger.warning('Skipping short url %s: value %r is not in the allowed format', su.pk, short_url)
+                continue
             configuration += t.substitute(path=path, short_url=short_url)
             configuration += '\n'
     return configuration
