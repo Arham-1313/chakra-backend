@@ -17,8 +17,8 @@ from generator.constants import XML_FOLDER
 
 logger = logging.getLogger(__name__)
 
-# Short urls in use start with "~" or contain dots, so this is wider than the model validator.
-SHORT_URL_PATTERN = re.compile(r'[A-Za-z0-9~._-]+(/[A-Za-z0-9~._-]+)*/?')
+# Short urls in use contain "~", ".", "+" and ":", so this is wider than the model validator.
+SHORT_URL_PATTERN = re.compile(r'[A-Za-z0-9~._+:-][A-Za-z0-9~._+:/-]*')
 # Characters that would end or alter the quoted string the page path is written into.
 UNSAFE_PATH_PATTERN = re.compile(r'[\'";{}$\\\x00-\x1f\x7f]')
 

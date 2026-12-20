@@ -23,10 +23,9 @@ REJECTED_VALUES = (
     'tail\n',
     '',
     '/lead',
-    'a//b',
     'a/../b',
 )
-ACCEPTED_VALUES = ('~AB/name', 'dept.name', 'cse/emp-101_a')
+ACCEPTED_VALUES = ('~AB/name', 'dept.name', 'cse/emp-101_a', 'pages/People+Faculty+A_B.html', 'https://example.org/~AB/x')
 
 
 class ShorturlConfigurationTests(TestCase):
