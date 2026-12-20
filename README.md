@@ -1,24 +1,3 @@
-# Chakra backend
-
-[![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
-
-The Django API behind Chakra, the content management system that runs [iitr.ac.in](https://iitr.ac.in): it stores every page as XML, publishes and previews pages through the transpiler, and serves the file manager and sign-in.
-Built and maintained by IMG, IIT Roorkee. This repo is taking part in MergeFest 2026, IMG's contribution event: see [how to take part](CONTRIBUTING.md#taking-part-in-mergefest).
-
-Chakra is five repos:
-
-| Repo | What it is |
-| --- | --- |
-| [chakra-frontend](https://github.com/IMGIITRoorkee/chakra-frontend) | The editor (Next.js) where departments build and publish their pages |
-| [chakra-backend](https://github.com/IMGIITRoorkee/chakra-backend) | This repo: the API (Django): page data, publishing, file manager, sign-in |
-| [chakra-core](https://github.com/IMGIITRoorkee/chakra-core) | The transpiler (Scala) that turns a page's XML into static HTML |
-| [chakra-library](https://github.com/IMGIITRoorkee/chakra-library) | The styles, scripts and header/footer fragments every page loads |
-| [chakra-docker](https://github.com/IMGIITRoorkee/chakra-docker) | The Docker stack, and the setup guide for running all of Chakra locally |
-
-**Set up:** to run the whole of Chakra on your laptop, follow the [setup guide in chakra-docker](https://github.com/IMGIITRoorkee/chakra-docker#readme). To work on the backend alone, see [Setup in CONTRIBUTING.md](CONTRIBUTING.md#setup).
-
-**Contributing:** [CONTRIBUTING.md](CONTRIBUTING.md) explains how to register for MergeFest, claim an issue with `/claim`, and open a pull request. Report security problems privately as described in [SECURITY.md](SECURITY.md).
-
 # Apps
 
 - Auth (oauth and permission manager)
