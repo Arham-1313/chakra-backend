@@ -2,7 +2,7 @@
 
 The backend is the Django API behind the Chakra editor: it stores every page of iitr.ac.in as XML, runs publishing and previews, and serves the file manager and sign-in.
 Department and centre web teams use it every day, so a bug here can stop a page from going live.
-It is part of MergeFest 2026 by IMG, IIT Roorkee.
+Chakra is built and maintained by IMG, IIT Roorkee, and this repo is taking part in MergeFest 2026, IMG's contribution event. If you're here for MergeFest, start with [Taking part in MergeFest](#taking-part-in-mergefest).
 
 Chakra is five repos: the [editor](https://github.com/IMGIITRoorkee/chakra-frontend) (Next.js), the [backend](https://github.com/IMGIITRoorkee/chakra-backend) (Django) (this repo), the [transpiler](https://github.com/IMGIITRoorkee/chakra-core) (Scala) that builds pages from XML, the [component library](https://github.com/IMGIITRoorkee/chakra-library) (CSS and JavaScript every page loads), and the [Docker stack](https://github.com/IMGIITRoorkee/chakra-docker) that runs them together.
 
