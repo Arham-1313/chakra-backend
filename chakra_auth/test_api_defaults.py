@@ -67,6 +67,18 @@ class RequestLimitTests(APITestCase):
 
         self.assertEqual(self.client.get(LOGIN_URL, {'code': 'x'}).status_code, status.HTTP_429_TOO_MANY_REQUESTS)
 
+    @patch('chakra_auth.views.auth.exchange_code', return_value=(None, 'Invalid code'))
+    def test_login_limit_uses_the_address_added_by_the_proxy(self, _exchange):
+        for i in range(3):
+            forwarded = f'10.0.0.{i}, 203.0.113.7'
+            response = self.client.get(LOGIN_URL, {'code': 'x'}, HTTP_X_FORWARDED_FOR=forwarded)
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+        response = self.client.get(LOGIN_URL, {'code': 'x'}, HTTP_X_FORWARDED_FOR='10.0.0.9, 203.0.113.7')
+        self.assertEqual(response.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        other = self.client.get(LOGIN_URL, {'code': 'x'}, HTTP_X_FORWARDED_FOR='203.0.113.8')
+        self.assertEqual(other.status_code, status.HTTP_400_BAD_REQUEST)
+
     def test_shared_token_endpoints_are_limited_even_when_refused(self):
         for url in SHARED_TOKEN_URLS:
             cache.clear()

@@ -168,6 +168,8 @@ REST_FRAMEWORK = {
         'login': env('LOGIN_THROTTLE_RATE', default='20/min'),
         'shared_token': env('SHARED_TOKEN_THROTTLE_RATE', default='120/min'),
     },
+    # nginx appends the client address to X-Forwarded-For; only that last entry is trusted.
+    'NUM_PROXIES': env.int('API_NUM_PROXIES', default=1),
 }
 
 SESSION_ENGINE = 'django.contrib.sessions.backends.signed_cookies'
