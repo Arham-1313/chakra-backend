@@ -1,95 +1,160 @@
-# Apps
+<div align="center">
 
-- Auth (oauth and permission manager)
-- Generator
-- Filemanager
-- ConfEditor
+# Chakra Backend
 
-# Functionality
+The Django API behind Chakra, the content management system of [iitr.ac.in](https://www.iitr.ac.in).
 
-- JSON to XML
-- XML to JSON
-- Image upload
-- Add metadata to page 
-- Page Edit Log
-- Dynamic Page (Data load option/ and publish)
-- FileManager (for josh users)
-- Oauth Based Login
-- Give someone permision (different kinds)
-- Josh User -> Publish website (Admin should be able to allocate subdomain)
+[![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue)](LICENSE)
+[![Backend Quality Gate](https://github.com/IMGIITRoorkee/chakra-backend/actions/workflows/backend-quality.yml/badge.svg?branch=staging)](https://github.com/IMGIITRoorkee/chakra-backend/actions/workflows/backend-quality.yml?query=branch%3Astaging)
+[![MergeFest 2026: taking part](https://img.shields.io/badge/MergeFest%202026-taking%20part-orange)](CONTRIBUTING.md)
 
-- ConfEditor => short url, subdomain pipeline
+</div>
 
-## Tables linked to Google Sheets
+## What this is
+
+Chakra is the content management system behind the IIT Roorkee website. Editors build pages out of fixed UI components in the frontend, and this repo stores each page as an XML tree, manages who may edit what, and runs previews and publishing.
+To publish, the backend sends the page XML to the transpiler in chakra-core and writes the static HTML it returns into the site's folder tree. It also runs the file manager for static sites and the requests for short URLs and subdomains.
+
+```mermaid
+flowchart LR
+    frontend["chakra-frontend<br/>Next.js editor"] -->|page tree| backend["chakra-backend<br/>Django API"]
+    backend -->|page XML| core["chakra-core<br/>Scala transpiler"]
+    core -->|static HTML| site["iitr.ac.in<br/>published pages"]
+    library["chakra-library<br/>CSS, JS, header, footer"] -.->|loaded by| site
+    docker["chakra-docker<br/>runs the stack"] -.-> frontend & backend & core
+
+    classDef current fill:#f59e0b,stroke:#b45309,stroke-width:3px,color:#1f2937
+    class backend current
+```
+
+## Features
+
+**Pages** (`generator`)
+
+- Create a page in a node, optionally from a template, and edit it as JSON; the backend converts between the editor's JSON and the page XML.
+- Drafts: saving writes a draft next to the published XML, and a page can be restored to its published version.
+- Preview a draft as HTML, and publish or republish a page through the chakra-core transpiler. Images the page uses are copied next to the published HTML.
+- Publish every page in a folder in the background (Celery), from the editor or with `python manage.py masspublish`.
+- Duplicate a page, edit its title, description and search keywords, and see its edit log and maintainers.
+- Convert a page to Hindi in the background, using a translation service, into the matching folder of the `Hindi` tree.
+- Menus, headers and footers per folder, inherited by every page below that folder.
+- Image upload, listing and deletion per page. JPEG and PNG uploads are converted to WebP; `python manage.py generate_webp_sidecars` does the same for existing images.
+- Site search: published pages are indexed in Elasticsearch.
+- Faculty profiles: the faculty profile app can publish a faculty member's page and update its keywords.
+
+**Accounts and permissions** (`chakra_auth`)
+
+- Log in with Channel i (OAuth).
+- Roles per folder or page: chakra admin, node maintainer (a folder and everything in it), page maintainer (one page) and Josh user (a static site folder).
+- User search, and granting and removing roles.
+
+**File manager** (`filemanager`)
+
+- Folders and files for Josh users' static sites: create, upload, upload and extract a zip, copy, move, rename, download a folder as a zip, and edit a file's content.
+- Node creation for admins, which keeps the XML, HTML and Hindi trees in step.
+
+**Short URLs and subdomains** (`confman`)
+
+- Request a short URL or a subdomain for a page or folder; a configuration admin approves or rejects it, with email notifications.
+- Approved requests are written out as reverse proxy configuration files.
+
+**Operations**
+
+- `GET /health/` (the process is up) and `GET /ready/` (the database answers, else `503`).
+- `python manage.py seed_website` builds the folder tree a fresh install needs.
+
+### Tables linked to Google Sheets
 
 A `Table` component with a `src` is rebuilt from that published CSV every time the page draft is saved, so a save waits for each linked sheet in turn. Each fetch is limited to `CSV_FETCH_TIMEOUT_SECONDS` (`generator/constants.py`, 20 s). A sheet that times out or returns an HTTP error fails the save with `400` and a message naming the sheet's `gid`, and the draft is left as it was. A published page with no draft yet does not get an empty one, so it stays editable.
 
-# Folder Structure of Files Stored
-- Main Folder
-    - Josh users
-    - IITR Website
-        - All departments, schools, centres
-            - For instance, CSE
-                - page.html
-                - assets
-                    - img
-        - Main
-            - page.html
-            - assets
-                - img
+## Quick start
 
-## Development & Quality Checks
+To run the whole stack (frontend, backend, transpiler, database and the rest), use **[chakra-docker](https://github.com/IMGIITRoorkee/chakra-docker#readme)**.
 
-We enforce code quality standards on all pull requests. Before pushing your code, please run the following checks.
+To work on this repo alone, you need Python 3.12 and PostgreSQL 15. These are the steps CI runs:
 
-First, ensure you have the required tools installed:
 ```bash
-cd codebase/chakra-backend
+git clone https://github.com/IMGIITRoorkee/chakra-backend.git
+cd chakra-backend
+python3.12 -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
-pip install ruff
 ```
 
-We provide a `Makefile` to make running checks easy:
+Settings come from environment variables. [`chakra_backend/stencil.env`](chakra_backend/stencil.env) lists them all, and the `env:` block of [`.github/workflows/backend-quality.yml`](.github/workflows/backend-quality.yml) has values that work for local development. Point `PERSONAL_ROOT` at an empty folder of its own, because tests clear it. Then:
 
-- `make format` - Auto-formats your code and fixes common lint issues.
-- `make lint` - Checks for linting errors without modifying files.
-- `make check` - Runs Django system compilation/configuration checks.
-- `make test` - Runs backend unit tests.
-- `make full-check` - Runs all of the above sequentially (recommended before opening a PR).
+```bash
+python manage.py migrate --noinput
+python manage.py check
+python manage.py seed_website     # optional: the folder tree a fresh site needs
+python manage.py runserver
+```
 
-If you are not using `make`, you can run the raw commands:
-- Lint: `ruff check .`
-- Format: `ruff format .`
-- Check: `python manage.py check`
-- Test: `python manage.py test`
+Previews and publishing also need the chakra-core transpiler service, and background jobs need RabbitMQ and a Celery worker; chakra-docker runs both.
 
-## Production Hardening Notes
+## Project structure
 
-- `SECRET_KEY` must be provided via environment variable and is required at startup.
-- `debug_toolbar` is enabled only when `DEBUG=True`.
-- Probe endpoints are available:
-  - `GET /health/` for liveness (`200` when process is up).
-  - `GET /ready/` for readiness (`200` when DB is reachable, `503` otherwise).
+| Path | What it is |
+| --- | --- |
+| [`chakra_backend/`](chakra_backend) | Django project: settings, URLs, Celery app, Sentry setup, health probes, `stencil.env` |
+| [`chakra_auth/`](chakra_auth) | Users, OAuth login, roles and permissions |
+| [`generator/`](generator) | Pages: XML and JSON conversion, drafts, preview, publish, Hindi conversion, menus, headers, footers, images, search, templates |
+| [`filemanager/`](filemanager) | Folder and file models for the site tree, and the file manager API |
+| [`confman/`](confman) | Short URL and subdomain requests, approvals, emails and generated proxy configs |
+| [`scripts/`](scripts) | One-off maintenance scripts |
+| [`.github/`](.github) | CI workflows, PR template and the PR description and comment checks |
+| `gunicorn_config.py`, `supervisord.conf` | Process settings for production |
+| [`Makefile`](Makefile) | Shortcuts for lint, format, check and test |
+| `website/`, `media_files/`, `static_files/`, `static_backend/`, `history_dir/`, `reverse_proxy_configurations/`, `supervisor.d/`, `web_server_logs/` | Runtime folders, kept empty in git |
 
-## CI/CD Workflow
+## Development
 
-This repository uses GitHub Actions (`Backend Quality Gate`) to automatically run linting, composition checks, and unit tests on every pull request.
+CI ([`backend-quality.yml`](.github/workflows/backend-quality.yml)) runs these on every pull request. Run them before you push:
 
-If you are running this workflow in your own fork, you can optionally configure **GitHub Secrets** (`Settings > Secrets and variables > Actions`) to provide production-parity environment variables:
-- `DB_PASS`, `SECRET_FLASK`, `SECRET_TOKEN`, `RABBITMQ_DEFAULT_PASS`, `EMAIL_HOST_PASSWORD`, `ELASTIC_PASS`
+```bash
+# Lint and format (ruff is pinned in requirements.txt)
+ruff check .
+ruff format --check .
 
-These secrets are used to validate that the application compiles and connects correctly with secure configurations. If not provided, the workflow uses safe fallback defaults for CI testing.
+# Comment style
+git ls-files '*.py' '*.sh' | xargs python3 .github/scripts/comment_lint.py
 
-# Note
+# Django checks
+python manage.py migrate --noinput
+python manage.py check
 
-- Menu and Footer change seperate option. On updation all pages will be updated.
-    - if a page is saved as Draft do not publish it
-    -  maintain 2 xmls draft and published
-- Each dept is itself a subdomain
-- Short Urls (TBD)
-- Maintain special files like header, footer change of which affects many.
-- Changes to Omniport Chakra
+# Tests with coverage
+pip install 'coverage[toml]~=7.0' 'diff_cover~=9.2'
+coverage run manage.py test --verbosity=2
+coverage report
+coverage xml
+diff-cover coverage.xml --compare-branch=origin/staging --fail-under=90
 
-# Later Goals
- - Search on iitr website
- - Add logging
+# Copy-paste detection
+npx --yes jscpd@4 . --pattern "**/*.py" \
+  --ignore "**/migrations/**,**/venv/**,**/static_files/**,**/media_files/**" \
+  --min-lines 10 --min-tokens 70 --threshold 8 --reporters console
+```
+
+CI also runs `python manage.py check --deploy --fail-level WARNING` with production settings. `ruff format .` fixes formatting, and `make full-check` runs lint, format, check and test in one go.
+
+Lines that a pull request adds or changes need 90% test coverage, and the PR description needs `## Summary` and `## Test plan` sections.
+
+## Contributing
+
+Start with [CONTRIBUTING.md](CONTRIBUTING.md). To work on an issue, comment `/claim` on it to be assigned. Pull requests go to the `staging` branch.
+
+## Related repos
+
+| Repo | What it does |
+| --- | --- |
+| [chakra-backend](https://github.com/IMGIITRoorkee/chakra-backend) | This repo: the Django API that stores pages, permissions and files, and publishes |
+| [chakra-core](https://github.com/IMGIITRoorkee/chakra-core) | Scala transpiler that turns page XML into static HTML |
+| [chakra-frontend](https://github.com/IMGIITRoorkee/chakra-frontend) | Next.js editor where pages are built |
+| [chakra-library](https://github.com/IMGIITRoorkee/chakra-library) | CSS, JavaScript, header and footer that published pages load |
+| [chakra-docker](https://github.com/IMGIITRoorkee/chakra-docker) | Docker setup that runs the whole stack |
+
+## Licence
+
+Licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE).
+
+Copyright 2021 Information Management Group, IIT Roorkee

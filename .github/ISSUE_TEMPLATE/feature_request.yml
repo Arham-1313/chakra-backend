@@ -1,0 +1,19 @@
+name: Feature request
+description: Suggest something the Django backend should do, or a better way to do something.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do?
+      description: Who is trying to do what (a page editor, a site visitor, a developer), and what's missing or hard today?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could Chakra help?
+      description: Your idea. A sketch, a screenshot or an example from another tool is welcome.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Anything you've tried instead?
