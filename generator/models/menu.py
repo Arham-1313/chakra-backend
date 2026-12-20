@@ -59,6 +59,3 @@ def build_hindi_menu(menuList: list) -> list:
 
         hindiMenu.append(currMenuDict)
     return hindiMenu
-
-
-# post_save.connect(create_hindi_menu, sender=Menu)
