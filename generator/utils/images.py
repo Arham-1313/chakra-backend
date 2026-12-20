@@ -13,9 +13,33 @@ CONVERTIBLE_SUFFIXES = {'.png', '.jpg', '.jpeg'}
 ALPHA_MODES = {'RGBA', 'LA', 'PA'}
 ASSET_REF_PREFIX = './assets/'  # how page XML points at its uploaded images
 
+# Suffixes an upload may be stored under, by detected format. The first is the default.
+FORMAT_SUFFIXES = {
+    'JPEG': ('.jpg', '.jpeg'),
+    'MPO': ('.jpg', '.jpeg'),
+    'PNG': ('.png',),
+    'GIF': ('.gif',),
+    'WEBP': ('.webp',),
+    'BMP': ('.bmp',),
+    'ICO': ('.ico',),
+    'AVIF': ('.avif',),
+    'TIFF': ('.tif', '.tiff'),
+}
+
 
 def is_convertible(filename):
     return os.path.splitext(filename)[1].lower() in CONVERTIBLE_SUFFIXES
+
+
+def stored_image_name(filename, image_format):
+    """Return filename with a suffix that matches image_format, or None if the format is not accepted."""
+    suffixes = FORMAT_SUFFIXES.get(image_format)
+    if suffixes is None:
+        return None
+    stem, suffix = os.path.splitext(filename)
+    if suffix.lower() in suffixes:
+        return filename
+    return stem + suffixes[0]
 
 
 def to_webp(source, max_width=MAX_WIDTH, quality=WEBP_QUALITY):
