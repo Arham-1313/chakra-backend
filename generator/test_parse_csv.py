@@ -19,12 +19,13 @@ SHEET_URL = 'https://docs.google.com/spreadsheets/d/e/abc/pub?gid=1940484652&sin
 
 
 def csv_response(body):
-    response = Mock(content=body.encode('utf-8'))
+    response = Mock(is_redirect=False)
+    response.iter_content.return_value = [body.encode('utf-8')]
     response.raise_for_status.return_value = None
     return response
 
 
-@patch('generator.utils.parse_csv.requests.get')
+@patch('generator.utils.parse_csv.requests.Session.get')
 class ParseCsvTestCase(SimpleTestCase):
     def test_builds_table_from_sheet(self, get):
         get.return_value = csv_response('Name,Year\nGuntu Ravikumar,2024\n')
@@ -51,6 +52,7 @@ class ParseCsvTestCase(SimpleTestCase):
             parse_csv(SHEET_URL)
 
     def test_http_error_is_reported(self, get):
+        get.return_value.is_redirect = False
         get.return_value.raise_for_status.side_effect = requests.HTTPError('400 Client Error')
 
         with self.assertRaisesMessage(ValueError, "Couldn't load the Google Sheet (gid 1940484652) for a table."):
@@ -80,7 +82,7 @@ class SaveDraftWithUnreachableSheetTestCase(APITestCase):
                 if os.path.isdir(item_path):
                     shutil.rmtree(item_path)
 
-    @patch('generator.utils.parse_csv.requests.get', side_effect=requests.Timeout())
+    @patch('generator.utils.parse_csv.requests.Session.get', side_effect=requests.Timeout())
     def test_save_returns_readable_error(self, get):
         page_data = {'label': 'HTML', 'children': [{'label': 'Table', 'src': SHEET_URL}]}
 
@@ -89,7 +91,7 @@ class SaveDraftWithUnreachableSheetTestCase(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('timed out after', response.data['msg'])
 
-    @patch('generator.utils.parse_csv.requests.get', side_effect=requests.Timeout())
+    @patch('generator.utils.parse_csv.requests.Session.get', side_effect=requests.Timeout())
     def test_failed_first_save_keeps_published_page_editable(self, get):
         published = XMLPage.objects.create(
             title='Alumni Published', file=create_file(parent_folder=self.folder, file_name='Alumni Published.xml')
