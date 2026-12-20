@@ -16,13 +16,18 @@ from confman.constants import *
 from confman.models import Shorturl
 from confman.models.subdomain import Subdomain
 from confman.serializers import ShortUrlCreateOrUpdateSerializer, ShortUrlRetrieveSerializer
-from confman.signals.short_url import create_shorturl_configuration
+from confman.signals.short_url import create_shorturl_configuration, is_valid_short_url
 from confman.utils import _send_mail
 from generator.permissions.page import IsNodeOrPageMaintainer
 from generator.permissions.publish import FacultyProfilePermission
 from generator.utils.get_faculty_details import get_faculty_details
 
 ChakraUser = apps.get_model('chakra_auth', 'ChakraUser')
+
+
+INVALID_SHORTURL_RESPONSE = {
+    'shorturl': ['Only letters, digits, hyphens, underscores, dots, tildes and forward slashes are allowed.']
+}
 
 
 class ShorturlViewSet(ModelViewSet):
@@ -199,6 +204,8 @@ class ShortURLFacultyProfile(APIView):
             short = request.data.get('short', None)
             if short is None:
                 return Response({'msg': 'shorturl not provided'}, status=status.HTTP_400_BAD_REQUEST)
+            if not is_valid_short_url(short):
+                return Response(INVALID_SHORTURL_RESPONSE, status=status.HTTP_400_BAD_REQUEST)
             subdomains = Subdomain.objects.filter(
                 Q(folder__folder_name=dept) | Q(shortname=IITR_SHORTNAME)
             ).values_list('id', flat=True)
@@ -232,6 +239,8 @@ class ShortURLFacultyProfile(APIView):
 
             shorturl = request.data.get('short', None)
             prev_approval_status = shorturl_obj.approval_status
+            if not is_valid_short_url(shorturl):
+                return Response(INVALID_SHORTURL_RESPONSE, status=status.HTTP_400_BAD_REQUEST)
             try:
                 shorturl_obj.approval_status = PENDING_STATUS
                 shorturl_obj.shorturl = shorturl
