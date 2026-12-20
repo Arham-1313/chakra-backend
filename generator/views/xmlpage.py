@@ -20,6 +20,7 @@ from chakra_auth.models import (
     ChakraUser,
     Permission,
 )
+from chakra_auth.throttles import LimitBeforePermissionMixin
 from chakra_backend.settings import PERSONAL_ROOT
 from confman.serializers import ShortUrlRetrieveSerializer
 from filemanager.models import Folder
@@ -602,8 +603,9 @@ class XMLPageViewset(
         return Response({'msg': 'Page Conversion Initiated'}, status=status.HTTP_200_OK)
 
 
-class KeyWordsFacultyProfileView(APIView):
+class KeyWordsFacultyProfileView(LimitBeforePermissionMixin, APIView):
     permission_classes = [FacultyProfilePermission]
+    throttle_scope = 'shared_token'
 
     def post(self, request):
         emp_id = request.data.get('employee_id', None)

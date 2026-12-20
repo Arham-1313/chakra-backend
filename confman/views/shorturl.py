@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 from rest_framework.viewsets import ModelViewSet
 
 from chakra_auth.permissions.is_conf_admin import IsConfAdmin
+from chakra_auth.throttles import LimitBeforePermissionMixin
 from chakra_backend.settings import CONFMAN_BASE_URL
 from confman.constants import *
 from confman.models import Shorturl
@@ -155,7 +156,7 @@ class ShorturlViewSet(ModelViewSet):
         return Response({'status': 'Request Rejected'}, status=status.HTTP_200_OK)
 
 
-class ShortURLFacultyProfile(APIView):
+class ShortURLFacultyProfile(LimitBeforePermissionMixin, APIView):
     """
     This APIView is for fac_app and chakra interaction to create Short Url from faculty-profile
     """
@@ -177,6 +178,7 @@ class ShortURLFacultyProfile(APIView):
         return message
 
     permission_classes = [FacultyProfilePermission]
+    throttle_scope = 'shared_token'
 
     def get(self, request, format=None):
         return Response({'msg': 'Chakra integrated'}, status=status.HTTP_200_OK)

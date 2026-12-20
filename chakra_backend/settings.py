@@ -159,13 +159,15 @@ USE_TZ = True
 
 
 REST_FRAMEWORK = {
-    'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework.authentication.SessionAuthentication',
-        'rest_framework.authentication.BasicAuthentication',
-    ],
+    'DEFAULT_AUTHENTICATION_CLASSES': ['rest_framework.authentication.SessionAuthentication'],
     # Fallback for views whose permission_classes_by_action does not map the action.
     'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAuthenticated'],
     'DATE_FORMAT': '%d-%m-%Y',
+    # Per caller address, for the views that set a throttle_scope.
+    'DEFAULT_THROTTLE_RATES': {
+        'login': env('LOGIN_THROTTLE_RATE', default='20/min'),
+        'shared_token': env('SHARED_TOKEN_THROTTLE_RATE', default='120/min'),
+    },
 }
 
 SESSION_ENGINE = 'django.contrib.sessions.backends.signed_cookies'

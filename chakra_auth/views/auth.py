@@ -1,5 +1,6 @@
 from django.contrib.auth import login, logout
 from rest_framework import permissions, status
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView, Response
 
 from chakra_auth.authentications import CheckUser
@@ -15,6 +16,8 @@ class LoginAPIView(APIView):
     # The OAuth callback is the one endpoint that must stay reachable by an
     # unauthenticated caller, so it opts out of DEFAULT_PERMISSION_CLASSES.
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'login'
 
     def get(self, request):
         """VIEW to serve GET requests for authentication
