@@ -4,14 +4,13 @@ from functools import partial
 from hashlib import sha256
 
 from celery.result import AsyncResult
-from django.conf import settings
 from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Q
 from lxml import etree as ET
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -56,8 +55,7 @@ class XMLPageViewset(
 
     queryset = XMLPage.objects.all()
     http_method_names = ['get', 'post', 'put', 'delete']
-    # Skip authentication in DEBUG mode for local development
-    permission_classes = (AllowAny,) if settings.DEBUG else (IsAuthenticated, XMLPagePermission)
+    permission_classes = (IsAuthenticated, XMLPagePermission)
     serializer_class = XMLPageSerializer
 
     def retrieve(self, request, pk):
