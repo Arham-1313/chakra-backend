@@ -20,6 +20,10 @@
 
 - ConfEditor => short url, subdomain pipeline
 
+## Tables linked to Google Sheets
+
+A `Table` component with a `src` is rebuilt from that published CSV every time the page draft is saved, so a save waits for each linked sheet in turn. Each fetch is limited to `CSV_FETCH_TIMEOUT_SECONDS` (`generator/constants.py`, 20 s). A sheet that times out or returns an HTTP error fails the save with `400` and a message naming the sheet's `gid`, and the draft is left as it was. A published page with no draft yet does not get an empty one, so it stays editable.
+
 # Folder Structure of Files Stored
 - Main Folder
     - Josh users
