@@ -139,7 +139,11 @@ def validate_link(url):
 
 
 def to_hindi(innerText: str) -> str:
-    response = requests.post(HINDI_SUPPORT_API_URL, data=generate_post_hindiconversion_data(innerText.strip().lower()))
+    response = requests.post(
+        HINDI_SUPPORT_API_URL,
+        data=generate_post_hindiconversion_data(innerText.strip().lower()),
+        timeout=HINDI_TRANSLATION_TIMEOUT,
+    )
     json_response = response.json()
     err = json_response.get('error', False)
     if not err:
