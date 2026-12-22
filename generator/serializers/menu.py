@@ -19,6 +19,28 @@ def validate_tab(title, item):
         raise serializers.ValidationError(f'The tab "{title}" must have hidden set to "True" or "False"')
     if not isinstance(item.setdefault('sub_menu', []), list):
         raise serializers.ValidationError(f'The sub menu of "{title}" must be a list')
+    validate_sub_menu(title, item['sub_menu'])
+
+
+def validate_sub_menu(parent, items):
+    """
+    Raise if an item under a tab isn't one the Menu Editor can show. Unlike a tab,
+    an item is saved as it came: `hidden` and `sub_menu` are checked only if given
+    """
+    for entry in items:
+        if not isinstance(entry, dict) or len(entry) != 1:
+            raise serializers.ValidationError(f'The sub menu of "{parent}" must be a list of items')
+        title, item = next(iter(entry.items()))
+        if not title.strip():
+            raise serializers.ValidationError(f'An item under "{parent}" has no name')
+        if not isinstance(item, dict) or not isinstance(item.get('link'), str):
+            raise serializers.ValidationError(f'The item "{title}" needs a link')
+        if 'hidden' in item and item['hidden'] not in ('True', 'False'):
+            raise serializers.ValidationError(f'The item "{title}" must have hidden set to "True" or "False"')
+        if 'sub_menu' in item:
+            if not isinstance(item['sub_menu'], list):
+                raise serializers.ValidationError(f'The sub menu of "{title}" must be a list')
+            validate_sub_menu(title, item['sub_menu'])
 
 
 class MenuDetailSerializer(serializers.ModelSerializer):

@@ -9,7 +9,9 @@ from rest_framework.test import APITestCase
 from chakra_auth.constants import NODE_MAINTAINER
 from chakra_auth.models import ChakraUser, Permission
 from filemanager.models import Folder
-from generator.models import Menu
+from filemanager.utils.file import create_file
+from generator.models import Menu, XMLPage
+from generator.tasks import create_hindi_menu
 
 DAM_TOOLS = {'link': '#', 'hidden': 'False', 'sub_menu': [{'Chat': {'link': 'https://iitr.ac.in/chat'}}]}
 
@@ -111,3 +113,44 @@ class MenuUpdateTests(APITestCase):
         create_hindi_menu.assert_not_called()
         self.hindi_menu.refresh_from_db()
         self.assertEqual(json.loads(self.hindi_menu.menu), [tab('होम')])
+
+    def test_true_false_and_null_in_a_sub_menu_are_saved_and_read_back(self):
+        people = {'People': {'link': '/p', 'new_tab': True, 'pinned': False, 'note': None}}
+        tabs = [tab('Home', sub_menu=[people])]
+        self.assert_saved(tabs)
+
+        response = self.client.get(f'/generator/menu/{self.menu.pk}/')
+        self.assertEqual(response.data['menu'], tabs)
+
+        page = XMLPage.objects.create(title='index', file=create_file(self.folder, 'index.xml'))
+        response = self.client.get(f'/generator/menu/core/?xml_page={page.pk}')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(json.loads(response.data['menu']), tabs)
+
+    def test_hindi_menu_is_made_from_a_menu_with_true_in_it(self):
+        self.hindi_menu.delete()
+        people = {'People': {'link': '/p', 'new_tab': True}}
+        with patch('generator.models.menu.to_hindi', side_effect=str.upper):
+            create_hindi_menu({'menu': json.dumps([tab('Home', sub_menu=[people])])}, hindi_folder=self.hindi_folder.pk)
+        made = Menu.objects.get(folder=self.hindi_folder)
+        self.assertEqual(json.loads(made.menu), [tab('HOME', sub_menu=[{'PEOPLE': {'link': '/p'}}])])
+
+    def test_menu_stored_as_a_python_literal_is_still_read(self):
+        Menu.objects.filter(pk=self.menu.pk).update(menu=str(self.initial))
+        response = self.client.get(f'/generator/menu/{self.menu.pk}/')
+        self.assertEqual(response.data['menu'], self.initial)
+
+    def test_bad_sub_menu_items_are_rejected_and_nothing_is_saved(self):
+        cases = [
+            (['People'], 'list of items'),
+            ([{'People': {'link': '/p'}, 'Labs': {'link': '/l'}}], 'list of items'),
+            ([{' ': {'link': '/p'}}], 'has no name'),
+            ([{'People': '/p'}], 'needs a link'),
+            ([{'People': {'link': None}}], 'needs a link'),
+            ([{'People': {'link': '/p', 'hidden': True}}], 'hidden'),
+            ([{'People': {'link': '/p', 'sub_menu': None}}], 'sub menu'),
+            ([{'People': {'link': '/p', 'sub_menu': [{'Staff': {'link': False}}]}}], 'needs a link'),
+        ]
+        for sub_menu, message in cases:
+            with self.subTest(sub_menu=sub_menu):
+                self.assert_rejected([tab('Home', sub_menu=sub_menu)], message)
