@@ -27,26 +27,30 @@ def get_faculty_details(dept, emp_id, exclude_draft=False):
     if dept_folder is None:
         return (None, republish, True, Response(status=status.HTTP_400_BAD_REQUEST, data='Incorrect dept name'))
 
-    fac_folder = dept_folder.descendents.get(folder_name='Faculty')
+    emp_id = str(emp_id or '').strip()
+    if not emp_id:
+        return _no_profile()
 
     try:
-        if exclude_draft is False:
-            fac_prof_xml = XMLPage.objects.get(
-                draft_file__in=fac_folder.files.all(), draft_file__file_name__icontains=emp_id
-            )
-        else:
-            fac_prof_xml = XMLPage.objects.get(file__in=fac_folder.files.all(), file__file_name__icontains=emp_id)
+        fac_folder = dept_folder.descendents.get(folder_name='Faculty')
+    except Folder.DoesNotExist:
+        return _no_profile()
 
+    # A substring match would hand employee 1234 the page of employee 12345.
+    published = {'file__in': fac_folder.files.all(), 'file__file_name': f'{emp_id}.xml'}
+    draft = {'draft_file__in': fac_folder.files.all(), 'draft_file__file_name': f'{emp_id}.xml.draft'}
+
+    try:
+        fac_prof_xml = XMLPage.objects.get(**(published if exclude_draft else draft))
     except XMLPage.DoesNotExist:
         try:
-            fac_prof_xml = XMLPage.objects.get(file__in=fac_folder.files.all(), file__file_name__icontains=emp_id)
+            fac_prof_xml = XMLPage.objects.get(**published)
             republish = True
         except XMLPage.DoesNotExist:
-            return (
-                None,
-                republish,
-                True,
-                Response(status=status.HTTP_400_BAD_REQUEST, data='Faculty Profile does not exist'),
-            )
+            return _no_profile()
 
     return (fac_prof_xml, republish, False, None)
+
+
+def _no_profile():
+    return (None, False, True, Response(status=status.HTTP_400_BAD_REQUEST, data='Faculty Profile does not exist'))
