@@ -203,6 +203,44 @@ class StoredPageTests(APITestCase):
         self.assertIn('<Meta name="title" content="copy"/>', written)
         self.assertIn('<Image src=""/>', written)
 
+    def duplicate(self, page, title):
+        admin = ChakraUser.objects.create(username='admin', email='admin@iitr.ac.in', is_chakra_admin=True)
+        self.client.force_authenticate(user=admin)
+        return self.client.post(f'/generator/xml_pages/{page.pk}/duplicate_page/', {'title': title})
+
+    def test_copy_can_take_a_title_used_in_another_folder(self):
+        page = self.stored_page('about', '<Text>About</Text>')
+        other = Folder.objects.create(folder_name='ECE', parent=self.node.parent)
+        XMLPage.objects.create(title='index', file=create_file(other, 'index.xml'))
+
+        response = self.duplicate(page, 'index')
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        copy = XMLPage.objects.get(pk=response.data['duplicate_id'])
+        self.assertEqual((copy.title, copy.draft_file.folder), ('index', self.node))
+
+    def test_copy_cannot_take_a_title_used_in_the_same_folder(self):
+        page = self.stored_page('about', '<Text>About</Text>')
+        self.stored_page('index', '<Text>Home</Text>')
+
+        response = self.duplicate(page, 'index')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data, {'msg': 'Page with given name already exists'})
+        self.assertEqual(XMLPage.objects.filter(title='index').count(), 1)
+
+    def test_copy_is_refused_when_its_file_name_is_taken(self):
+        page = self.stored_page('about', '<Text>About</Text>')
+        # A file on disk that no page owns, left behind by an upload say.
+        with open(os.path.join(os.path.dirname(page.file.path), 'index.xml.draft'), 'w') as handle:
+            handle.write('<HTML/>')
+
+        response = self.duplicate(page, 'index')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data, {'msg': 'file with same name already exists'})
+        self.assertFalse(XMLPage.objects.filter(title='index').exists())
+
     def test_scheduled_publish_picks_notice_list_pages_only(self):
         notices = self.stored_page('notices', '<NoticeList/>')
         self.stored_page('plain', '<Text>&ref;</Text>')
