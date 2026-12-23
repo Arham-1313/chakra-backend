@@ -18,6 +18,7 @@ from filemanager.utils.check_permission import check_permission
 from filemanager.utils.file import create_file
 from filemanager.utils.folder import create_folder, get_folder_from_path
 from filemanager.utils.sanitize_filename import sanitize
+from generator.utils.search_pages import queue_folder_indexing
 from generator.utils.transpiler import get_html_folder_from_xml_folder
 
 
@@ -170,6 +171,7 @@ class FolderViewSet(
             os.rename(initial_destination_path, final_destination_path)
             folder.parent = destination
             folder.save(overide=True)
+            queue_folder_indexing(folder)
             serializer = self.get_serializer(folder)
             return Response(serializer.data, status=status.HTTP_200_OK)
         else:
@@ -204,6 +206,7 @@ class FolderViewSet(
                 os.rename(initial_destination, final_destination)
                 folder.folder_name = new_name
                 folder.save(update_fields=['folder_name'], overide=True)
+                queue_folder_indexing(folder)
                 serializer = self.get_serializer(folder)
                 return Response(serializer.data, status=status.HTTP_200_OK)
             else:

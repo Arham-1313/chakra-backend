@@ -30,7 +30,8 @@ INDEX_CONFIG = {
     },
     'mappings': {'properties': {'search_keywords': {'type': 'text', 'analyzer': 'my_tokenized_analyzer'}}},
 }
-INDEX_NAME = 'xmlpages-000001'
+INDEX_NAME = 'xmlpages'
+INITIAL_INDEX = 'xmlpages-000001'
 REQUEST_TIMEOUT_SECONDS = 3  # an unreachable cluster costs one task this long, not a worker 10s per retry
 
 
@@ -44,11 +45,14 @@ def _client():
         max_retries=0,
     )
     if not client.indices.exists(index=INDEX_NAME):
-        client.indices.create(index=INDEX_NAME, body=INDEX_CONFIG)
+        if client.indices.exists(index=INITIAL_INDEX):
+            client.indices.put_alias(index=INITIAL_INDEX, name=INDEX_NAME)
+        else:
+            client.indices.create(index=INITIAL_INDEX, aliases={INDEX_NAME: {}}, **INDEX_CONFIG)
     return client
 
 
-def add(xml_page) -> None:
+def add(xml_page, *, index=INDEX_NAME) -> None:
     search_keywords = ' '.join(set(get_xml_keywords(xml_page.file.path).split()))
     doc = {
         'search_keywords': search_keywords,
@@ -56,7 +60,8 @@ def add(xml_page) -> None:
         'title': xml_page.title,
         'description': get_description(xml_page),
     }
-    _client().index(index=INDEX_NAME, id=xml_page.id, document=doc)
+    # A cached worker must never auto-create a concrete index in place of a lost alias.
+    _client().index(index=index, id=xml_page.id, document=doc, require_alias=index == INDEX_NAME)
 
 
 def remove(xml_page_id) -> None:
