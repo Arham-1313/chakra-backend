@@ -60,7 +60,8 @@ def add(xml_page, *, index=INDEX_NAME) -> None:
         'title': xml_page.title,
         'description': get_description(xml_page),
     }
-    _client().index(index=index, id=xml_page.id, document=doc)
+    # A cached worker must never auto-create a concrete index in place of a lost alias.
+    _client().index(index=index, id=xml_page.id, document=doc, require_alias=index == INDEX_NAME)
 
 
 def remove(xml_page_id) -> None:

@@ -63,6 +63,7 @@ class ReindexTests(SearchTestMixin, TestCase):
         es.indices.refresh.return_value = {'_shards': {'failed': 0}}
         self.run_command('--new-index', 'xmlpages-next')
         self.assertEqual(es.index.call_args.kwargs['index'], 'xmlpages-next')
+        self.assertIs(es.index.call_args.kwargs.get('require_alias', False), False)
         self.assertEqual(
             es.indices.method_calls[-2:],
             [
