@@ -100,6 +100,45 @@ class FileCopyTests(StaticFolderTestCase):
         self.assertEqual(os.listdir(self.static.path), ['data.csv'])
 
 
+class FileBadInputTests(StaticFolderTestCase):
+    """Copy, move and rename answer 400 for a request they can't use, not 500."""
+
+    def setUp(self):
+        super().setUp()
+        self.file = self.add(self.ordinary, 'notes.html')
+
+    def post(self, action, data=None, **kwargs):
+        return self.client.post(f'/filemanager/files/{self.file.pk}/{action}/', data or {}, **kwargs)
+
+    def assert_refused(self, response, message):
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.content.decode(), message)
+        self.assertEqual(os.listdir(self.ordinary.path), ['notes.html'])
+        self.assertEqual(File.objects.count(), 1)
+
+    def test_copy_and_move_need_a_destination(self):
+        for action in ('copy_file', 'move_file'):
+            for data in ({}, {'destination': ''}, {'destination': 'abc'}):
+                with self.subTest(action=action, data=data):
+                    self.assert_refused(self.post(action, data), 'destination must be the id of a folder')
+
+    def test_copy_and_move_refuse_a_destination_that_does_not_exist(self):
+        for action in ('copy_file', 'move_file'):
+            with self.subTest(action=action):
+                self.assert_refused(self.post(action, {'destination': 999999}), 'destination folder doesnot found')
+
+    def test_rename_needs_a_new_name(self):
+        for data in ({}, {'new_name': ''}):
+            with self.subTest(data=data):
+                self.assert_refused(self.post('rename_file', data), 'new_name is required')
+
+    def test_rename_takes_the_whole_name_from_json(self):
+        response = self.post('rename_file', {'new_name': 'minutes.html'}, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(os.listdir(self.ordinary.path), ['minutes.html'])
+
+
 class ZipUploadTests(StaticFolderTestCase):
     def unzip(self, folder, members):
         upload = SimpleUploadedFile('bundle.zip', make_zip(members), content_type='application/zip')
