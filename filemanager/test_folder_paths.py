@@ -4,7 +4,10 @@ from types import SimpleNamespace
 
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
-from django.test import TestCase
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import TestCase, TransactionTestCase
+from rest_framework.test import APIClient
 
 from chakra_auth.constants import JOSH_USER, NODE_MAINTAINER
 from chakra_auth.models import ChakraUser, Permission
@@ -33,6 +36,13 @@ class FolderPathTests(TestCase):
         return Permission.objects.create(
             user=self.user, role=role, content_type=ContentType.objects.get_for_model(Folder), object_id=folder.pk
         )
+
+    def test_non_admin_cannot_create_a_folder_without_a_parent(self):
+        client = APIClient()
+        client.force_authenticate(user=self.user)
+        response = client.post('/filemanager/folder/', {'folder_name': 'orphan'}, format='json')
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Folder.objects.filter(folder_name='orphan').exists())
 
     def test_deep_path_and_unsaved_children(self):
         folder = self.lab
@@ -116,3 +126,23 @@ class FolderPathTests(TestCase):
         with self.assertNumQueries(1):
             rows = view.get_all_folders(self.request).data
         self.assertCountEqual([row['id'] for row in rows], [self.dept.pk, self.lab.pk, self.neighbour.pk])
+
+
+class FolderPathMigrationTests(TransactionTestCase):
+    def test_duplicate_paths_identify_both_folders_and_allow_retry(self):
+        before = [('filemanager', '0009_alter_file_upload')]
+        after = [('filemanager', '0010_folder_path_cache')]
+        old_apps = MigrationExecutor(connection).migrate(before).apps
+        old_folder = old_apps.get_model('filemanager', 'Folder')
+        root = old_folder.objects.create(folder_name='XML')
+        first = old_folder.objects.create(parent=root, folder_name='CS')
+        duplicate = old_folder.objects.create(parent=root, folder_name='CS')
+        try:
+            with self.assertRaisesMessage(RuntimeError, 'Resolve duplicate folder paths') as error:
+                MigrationExecutor(connection).migrate(after)
+            for folder in (first, duplicate):
+                self.assertIn(f"'XML/CS' (folder ID {folder.pk}, parent ID {root.pk})", str(error.exception))
+        finally:
+            duplicate.delete()
+            MigrationExecutor(connection).migrate(after)
+        self.assertEqual(Folder.objects.get(pk=first.pk).path_cache, 'XML/CS')

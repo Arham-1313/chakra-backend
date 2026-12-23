@@ -11,7 +11,7 @@ class HasFolderOwnerPermission(permissions.IsAuthenticated):
         """
 
         user = request.user
-        if user is None:
+        if user is None or obj is None:
             return False
         if user.is_chakra_admin:
             return True
