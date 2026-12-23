@@ -1,4 +1,3 @@
-import ast
 import json
 
 from celery import shared_task
@@ -8,6 +7,7 @@ from django.db.models import Q
 from filemanager.models import Folder
 from generator.models import XMLPage
 from generator.utils import search
+from generator.utils.menu import read_menu
 
 # TODO: Refactor circular imports by removing scoped imports
 
@@ -42,7 +42,7 @@ def create_hindi_menu(instance, **kwargs):
     from generator.models import Menu
     from generator.models.menu import build_hindi_menu
 
-    menuList = ast.literal_eval(instance.get('menu'))
+    menuList = read_menu(instance.get('menu'))
     hindi_folder = Folder.objects.get(id=kwargs.get('hindi_folder'))
     qs = Menu.objects.filter(folder=hindi_folder)
     if not qs.exists():

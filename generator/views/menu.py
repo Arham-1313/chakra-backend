@@ -1,4 +1,3 @@
-import ast
 import json
 
 from django.contrib.contenttypes.models import ContentType
@@ -18,6 +17,7 @@ from generator.models import Menu, XMLPage
 from generator.permissions import MenuPermission
 from generator.serializers.menu import MenuDetailSerializer, MenuListSerializer
 from generator.tasks import create_hindi_menu
+from generator.utils.menu import read_menu
 
 
 class MenuViewSet(ModelViewSet):
@@ -37,7 +37,7 @@ class MenuViewSet(ModelViewSet):
         self.check_object_permissions(request, menu)
 
         data = MenuDetailSerializer(menu).data
-        data['menu'] = ast.literal_eval(data['menu'])
+        data['menu'] = read_menu(data['menu'])
 
         return Response(data=data, status=status.HTTP_200_OK)
 
@@ -59,7 +59,7 @@ class MenuViewSet(ModelViewSet):
         serializer = MenuDetailSerializer(data={'menu': menu}, instance=instance)
         serializer.is_valid(raise_exception=True)
         menu_updated = serializer.validated_data
-        response = {'id': pk, 'menu': ast.literal_eval(menu_updated.get('menu'))}
+        response = {'id': pk, 'menu': read_menu(menu_updated.get('menu'))}
 
         hindi_menu_exists = False
         if not is_hindi_folder:
@@ -128,6 +128,6 @@ class MenuViewSet(ModelViewSet):
         if menu is None:
             return Response({'msg': 'Menu not found'}, status=status.HTTP_404_NOT_FOUND)
         data = MenuDetailSerializer(menu).data
-        menu = ast.literal_eval(data['menu'])
+        menu = read_menu(data['menu'])
         data['menu'] = json.dumps(menu)
         return Response(data, status=status.HTTP_200_OK)
