@@ -11,6 +11,7 @@ from django.db.models import Q
 from lxml import etree as ET
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import NotFound
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -71,6 +72,17 @@ class XMLPageViewset(
     http_method_names = ['get', 'post', 'put', 'delete']
     permission_classes = (IsAuthenticated, XMLPagePermission)
     serializer_class = XMLPageSerializer
+    # An id that isn't a number never reaches an action: the URL doesn't match.
+    lookup_value_regex = r'\d+'
+
+    def _get_page(self, pk):
+        """The page with this id. Raises NotFound, which is answered with a 404."""
+        try:
+            return XMLPage.objects.get(pk=int(pk))
+        except (XMLPage.DoesNotExist, TypeError, ValueError):
+            # Some actions used to answer under `msg` and others under `error`.
+            message = 'XMLPage does not exist'
+            raise NotFound({'msg': message, 'error': message}) from None
 
     def retrieve(self, request, pk):
         """
@@ -80,14 +92,7 @@ class XMLPageViewset(
         if pk is None:
             return Response({'error': 'Bad Request'}, status.HTTP_400_BAD_REQUEST)
 
-        try:
-            xml_page_obj = XMLPage.objects.get(pk=pk)
-        except XMLPage.DoesNotExist:
-            return Response({'msg': 'XMLPage does not exist'}, status=status.HTTP_404_NOT_FOUND)
-        except ValueError as ve:
-            return Response({'error': f'{ve}'}, status.HTTP_404_NOT_FOUND)
-        except AttributeError as ae:
-            return Response({'error': f'{ae}'}, status.HTTP_404_NOT_FOUND)
+        xml_page_obj = self._get_page(pk)
 
         self.check_object_permissions(request, xml_page_obj)
 
@@ -192,10 +197,7 @@ class XMLPageViewset(
         Save the XML for the Draft Page
         """
 
-        try:
-            xml_page_obj = XMLPage.objects.get(pk=pk)
-        except XMLPage.DoesNotExist:
-            return Response({'msg': 'XMLPage does not exist'}, status=status.HTTP_404_NOT_FOUND)
+        xml_page_obj = self._get_page(pk)
 
         self.check_object_permissions(request, xml_page_obj)
 
@@ -226,10 +228,7 @@ class XMLPageViewset(
         )
 
     def destroy(self, request, pk):
-        try:
-            xml_page_obj = XMLPage.objects.get(pk=pk)
-        except XMLPage.DoesNotExist:
-            return Response({'msg': 'XMLPage does not exist'}, status=status.HTTP_404_NOT_FOUND)
+        xml_page_obj = self._get_page(pk)
 
         self.check_object_permissions(request, xml_page_obj)
 
@@ -284,10 +283,7 @@ class XMLPageViewset(
 
     @action(methods=['get'], detail=True, name='get_logs')
     def get_logs(self, request, pk):
-        try:
-            xmlpage = XMLPage.objects.get(id=int(pk))
-        except XMLPage.DoesNotExist:
-            return Response({'error': 'XMLPage does not exist'}, status.HTTP_404_NOT_FOUND)
+        xmlpage = self._get_page(pk)
 
         log_queryset = xmlpage.page_logs.all()
         self.check_object_permissions(request, xmlpage)
@@ -296,10 +292,7 @@ class XMLPageViewset(
 
     @action(methods=['get'], detail=True, name='get_logs')
     def get_shorturls(self, request, pk):
-        try:
-            xmlpage = XMLPage.objects.get(id=int(pk))
-        except XMLPage.DoesNotExist:
-            return Response({'error': 'Invalid XMLPage id'}, status=status.HTTP_404_NOT_FOUND)
+        xmlpage = self._get_page(pk)
         self.check_object_permissions(request, xmlpage)
         shorturls = xmlpage.shorturl.all().order_by('-id')
         serializer = ShortUrlRetrieveSerializer(shorturls, many=True)
@@ -307,10 +300,7 @@ class XMLPageViewset(
 
     @action(methods=['get'], detail=True, name='get_page_maintainers')
     def get_page_maintainers(self, request, pk):
-        try:
-            xmlpage = XMLPage.objects.get(id=int(pk))
-        except XMLPage.DoesNotExist:
-            return Response({'error': 'XMLPage does not exist'}, status.HTTP_404_NOT_FOUND)
+        xmlpage = self._get_page(pk)
 
         self.check_object_permissions(request, xmlpage)
         response = []
@@ -346,11 +336,7 @@ class XMLPageViewset(
 
     @action(methods=['post'], detail=True, name='duplicate_page')
     def duplicate_page(self, request, pk):
-        xmlpage = None
-        try:
-            xmlpage = XMLPage.objects.get(id=int(pk))
-        except XMLPage.DoesNotExist:
-            return Response({'error': 'XMLPage does not exist'}, status.HTTP_404_NOT_FOUND)
+        xmlpage = self._get_page(pk)
 
         node_maintainer = xmlpage.get_node_maintainers_permissions.filter(user=request.user).exists()
         if not node_maintainer and not request.user.is_chakra_admin:
@@ -400,15 +386,7 @@ class XMLPageViewset(
 
     @action(methods=['get'], detail=True, name='get_link')
     def page_info(self, request, pk):
-        xmlpage = None
-        try:
-            xmlpage = XMLPage.objects.get(id=int(pk))
-        except XMLPage.DoesNotExist:
-            return Response({'error': 'XMLPage does not exist'}, status.HTTP_404_NOT_FOUND)
-        except ValueError as ve:
-            return Response({'error': f'{ve}'}, status.HTTP_404_NOT_FOUND)
-        except AttributeError as ae:
-            return Response({'error': f'{ae}'}, status.HTTP_404_NOT_FOUND)
+        xmlpage = self._get_page(pk)
 
         node_maintainer = xmlpage.get_node_maintainers_permissions.filter(user=request.user).exists()
         page_maintainer = xmlpage.page_maintainers.filter(user=request.user).exists()
@@ -428,10 +406,7 @@ class XMLPageViewset(
 
     @action(methods=['get'], detail=True, url_name='restore_publish', url_path='restore_publish')
     def restore_publish(self, request, pk):
-        try:
-            xmlpage = XMLPage.objects.get(id=int(pk))
-        except XMLPage.DoesNotExist:
-            return Response({'error': 'XMLPage does not exist'}, status.HTTP_404_NOT_FOUND)
+        xmlpage = self._get_page(pk)
 
         self.check_object_permissions(request, xmlpage)
 
@@ -450,11 +425,7 @@ class XMLPageViewset(
 
     @action(methods=['put'], detail=True, name='update_head')
     def update_head(self, request, pk):
-        xml_page_obj = None
-        try:
-            xml_page_obj = XMLPage.objects.get(id=int(pk))
-        except XMLPage.DoesNotExist:
-            return Response({'error': 'XMLPage does not exist'}, status.HTTP_404_NOT_FOUND)
+        xml_page_obj = self._get_page(pk)
 
         self.check_object_permissions(request, xml_page_obj)
 
@@ -519,15 +490,7 @@ class XMLPageViewset(
 
     @action(detail=True, methods=['get'], url_path='eng', url_name='eng', permission_classes=[IsNodeOrPageMaintainer])
     def get_eng_json(self, request, pk):
-        xmlpage = None
-        try:
-            xmlpage = XMLPage.objects.get(id=int(pk))
-        except XMLPage.DoesNotExist:
-            return Response({'error': 'XMLPage does not exist'}, status.HTTP_404_NOT_FOUND)
-        except ValueError as ve:
-            return Response({'error': f'{ve}'}, status.HTTP_404_NOT_FOUND)
-        except AttributeError as ae:
-            return Response({'error': f'{ae}'}, status.HTTP_404_NOT_FOUND)
+        xmlpage = self._get_page(pk)
 
         self.check_object_permissions(request, xmlpage)
 
@@ -555,11 +518,7 @@ class XMLPageViewset(
 
     @action(methods=['post'], detail=True, name='convert_to_hindi', permission_classes=[IsNodeMaintainer])
     def convert_hindi(self, request, pk):
-        xmlpage = None
-        try:
-            xmlpage = XMLPage.objects.get(id=int(pk))
-        except XMLPage.DoesNotExist:
-            return Response({'error': 'XMLPage does not exist'}, status.HTTP_404_NOT_FOUND)
+        xmlpage = self._get_page(pk)
 
         self.check_object_permissions(request, xmlpage)
 
