@@ -130,7 +130,7 @@ class SearchClientTests(SearchTestMixin, TestCase):
         search._client()
         elasticsearch.assert_called_once()
         elasticsearch.return_value.indices.create.assert_called_once_with(
-            index=search.INDEX_NAME, body=search.INDEX_CONFIG
+            index=search.INITIAL_INDEX, aliases={search.INDEX_NAME: {}}, **search.INDEX_CONFIG
         )
 
     def test_failed_connection_is_retried_on_the_next_task(self, elasticsearch):

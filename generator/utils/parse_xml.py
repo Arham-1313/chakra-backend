@@ -52,7 +52,7 @@ def get_xml_keywords(path: str):
     tree = parse_xml_file(path)
     res = ''
     for meta in tree.findall('.//Meta'):
-        res += (meta.attrib['content'] or '') + ' '
+        res += meta.get('content', '') + ' '
     res = res.strip()
     return res
 
@@ -60,7 +60,7 @@ def get_xml_keywords(path: str):
 def get_description(obj):
     tree = parse_xml_file(obj.file.path)
     meta = tree.find('.//Meta[@name="description"]')
-    return meta.attrib['content']
+    return meta.get('content', '') if meta is not None else ''
 
 
 def json_from_file(path: str):
