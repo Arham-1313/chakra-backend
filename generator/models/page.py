@@ -96,38 +96,17 @@ class XMLPage(models.Model):
 
     def check_ancestor_folder(self, parent_folder):
         folder = self.get_folder
-        while folder is not None:
-            if folder == parent_folder:
-                return True
-            folder = folder.parent
-        return False
+        return (
+            folder is not None and parent_folder is not None and folder.ancestors().filter(pk=parent_folder.pk).exists()
+        )
 
     @property
     def get_node_maintainers_permissions(self):
-        folder = self.get_folder
-        ct_folder = ContentType.objects.get_for_model(Folder)
-        node_maintainers = Permission.objects.none()
-        while folder.parent.parent is not None:
-            node_maintainers |= Permission.objects.filter(
-                content_type=ct_folder, object_id=folder.pk, role=NODE_MAINTAINER
-            )
-            folder = folder.parent
-
-        node_maintainers |= Permission.objects.filter(content_type=ct_folder, object_id=folder.pk, role=NODE_MAINTAINER)
-
-        return node_maintainers.distinct()
+        return self.get_folder.maintainers.filter(role=NODE_MAINTAINER)
 
     @property
     def maintainers(self):
-        folder = self.get_folder
-        ct_folder = ContentType.objects.get_for_model(Folder)
-        maintainers = Permission.objects.none()
-        while folder.parent.parent is not None:
-            maintainers |= Permission.objects.filter(content_type=ct_folder, object_id=folder.pk, role=NODE_MAINTAINER)
-            folder = folder.parent
-
-        maintainers |= Permission.objects.filter(content_type=ct_folder, object_id=folder.pk, role=NODE_MAINTAINER)
-
+        maintainers = self.get_node_maintainers_permissions
         ct_page = ContentType.objects.get_for_model(XMLPage)
         maintainers |= Permission.objects.filter(content_type=ct_page, object_id=self.id, role=PAGE_MAINTAINER)
         return maintainers.distinct()
