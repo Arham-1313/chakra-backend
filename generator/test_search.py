@@ -101,6 +101,19 @@ class SearchTaskTests(SearchTestMixin, TestCase):
         self.assertEqual(kwargs['document']['title'], 'About')
         self.assertEqual(sorted(kwargs['document']['search_keywords'].split()), ['About', 'CSE', 'cse', 'labs'])
 
+    def test_cached_worker_requires_the_alias_on_every_publish(self, elasticsearch):
+        page = self.make_page(published=True)
+        es = search._client()
+        index_page(page.pk)
+        es.index.side_effect = RuntimeError('missing alias')
+        with self.assertRaisesMessage(RuntimeError, 'missing alias'):
+            index_page(page.pk)
+        elasticsearch.assert_called_once()
+        self.assertEqual(es.index.call_count, 2)
+        for write in es.index.call_args_list:
+            self.assertEqual(write.kwargs['index'], search.INDEX_NAME)
+            self.assertIs(write.kwargs.get('require_alias'), True)
+
     def test_index_page_skips_a_page_without_a_published_file(self, elasticsearch):
         index_page(self.make_page(published=False).pk)
         elasticsearch.return_value.index.assert_not_called()
@@ -130,7 +143,7 @@ class SearchClientTests(SearchTestMixin, TestCase):
         search._client()
         elasticsearch.assert_called_once()
         elasticsearch.return_value.indices.create.assert_called_once_with(
-            index=search.INDEX_NAME, body=search.INDEX_CONFIG
+            index=search.INITIAL_INDEX, aliases={search.INDEX_NAME: {}}, **search.INDEX_CONFIG
         )
 
     def test_failed_connection_is_retried_on_the_next_task(self, elasticsearch):

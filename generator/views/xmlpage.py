@@ -5,6 +5,7 @@ from hashlib import sha256
 
 from celery.result import AsyncResult
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
 from lxml import etree as ET
@@ -41,6 +42,18 @@ from generator.utils.images import page_images
 from generator.utils.parse_xml import json_from_file, parse_xml_file
 from generator.utils.write_meta import get_breadcrumb_children, get_new_json
 from generator.utils.write_xml import json_to_xml, write_xml
+
+
+def title_used_in_folder(title, folder_pk):
+    """Whether a page in the folder already has this title or its file names.
+
+    Titles only have to be unique inside a folder: most folders have an `index`.
+    """
+    # TODO: Conditional Aggregation in below query
+    return XMLPage.objects.filter(
+        (Q(title=title) | Q(file__file_name=f'{title}.xml') | Q(draft_file__file_name=f'{title}.xml.draft'))
+        & (Q(file__folder__pk=folder_pk) | Q(draft_file__folder__pk=folder_pk))
+    ).exists()
 
 
 class XMLPageViewset(
@@ -128,11 +141,7 @@ class XMLPageViewset(
         except Folder.DoesNotExist:
             return Response({'msg': 'Parent node does not exist'}, status=status.HTTP_404_NOT_FOUND)
 
-        # TODO: Conditional Aggregation in below query
-        if XMLPage.objects.filter(
-            (Q(title=title) | Q(file__file_name=f'{title}.xml') | Q(draft_file__file_name=f'{title}.xml.draft'))
-            & (Q(file__folder__pk=parent_node_pk) | Q(draft_file__folder__pk=parent_node_pk))
-        ).exists():
+        if title_used_in_folder(title, parent_node_pk):
             return Response(
                 {'msg': 'XMLPage with Title already exists with the given name'}, status=status.HTTP_400_BAD_REQUEST
             )
@@ -352,13 +361,18 @@ class XMLPageViewset(
         if title is None:
             return Response({'msg': 'Missing parameter title'}, status=status.HTTP_400_BAD_REQUEST)
 
-        if XMLPage.objects.filter(title=title).exists():
-            return Response({'msg': 'Page with given name already exists'}, status=status.HTTP_400_BAD_REQUEST)
-
         xml_file = xmlpage.file
         if xml_file is None:
             xml_file = xmlpage.draft_file
-        file = create_file(parent_folder=xml_file.folder, file_name=f'{title}.xml.draft', override=False)
+
+        # The copy goes into the source page's folder, so that's where the title must be free.
+        if title_used_in_folder(title, xml_file.folder.pk):
+            return Response({'msg': 'Page with given name already exists'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            file = create_file(parent_folder=xml_file.folder, file_name=f'{title}.xml.draft', override=False)
+        except ValidationError as error:
+            return Response({'msg': ' '.join(error.messages)}, status=status.HTTP_400_BAD_REQUEST)
 
         path_duplicate_file = os.path.join(PERSONAL_ROOT, file.relative_path)
         shutil.copy(xml_file.path, path_duplicate_file)

@@ -91,6 +91,24 @@ python manage.py runserver
 
 Previews and publishing also need the chakra-core transpiler service, and background jobs need RabbitMQ and a Celery worker; chakra-docker runs both.
 
+## Rebuild site search
+
+Run from the backend with the same database, published files and Elasticsearch settings as the workers.
+
+```sh
+python manage.py reindex_search --dry-run
+python manage.py reindex_search --folder XML/CSE
+python manage.py reindex_search --new-index xmlpages-000002
+```
+
+The default command upserts published pages by ID into the current index. A folder limits that repair to its subtree. A dry run counts eligible records without reading files or contacting Elasticsearch.
+
+On first use the backend attaches the `xmlpages` alias to the existing `xmlpages-000001` index or creates it on a fresh cluster. Before switching, restart old workers and point search readers at the alias. In `chakra-library`, change the index in `DEFAULT_SEARCH_ENDPOINT` in `library/javascript/components/search_function.js` from `xmlpages-000001` to `xmlpages`. Otherwise visitors will still search the old index after the switch.
+
+Choose a new, unused index name and run one rebuild at a time. Search stays available during the rebuild. Pause publishing, deletion and folder moves and drain queued writes during a full replacement, since concurrent updates to the old index are not replayed.
+
+The command refreshes the new index and switches the alias atomically only after all pages succeed. It leaves the previous index in place. On a page failure, inspect the reported page IDs, correct the data and retry with a fresh name. Partial folder repairs cannot switch the alias.
+
 ## Project structure
 
 | Path | What it is |
