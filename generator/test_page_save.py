@@ -250,3 +250,30 @@ class PageSaveConflictTests(APITestCase):
     def page_draft(self):
         self.page.refresh_from_db()
         return self.page.draft_file
+
+    def test_the_conflict_says_who_saved_last_and_when(self):
+        for_a, version_a = self.open(self.a)
+        for_b, version_b = self.open(self.b)
+        self.save(self.a, self.edit(for_a, 0, 'Syllabus 2027'), version_a)
+
+        refused = self.save(self.b, self.edit(for_b, 1, 'Fees 2027'), version_b)
+
+        self.assertEqual(refused.data['last_saved_by'], 'a')
+        self.assertIsNotNone(refused.data['last_saved_at'])
+
+    def test_a_save_answers_with_what_a_fresh_read_returns(self):
+        page_data, version = self.open(self.a)
+
+        saved = self.save(self.a, self.edit(page_data, 0, 'Syllabus 2027'), version)
+        fresh = self.client.get(self.url).data
+
+        self.assertEqual(saved.status_code, status.HTTP_200_OK)
+        self.assertEqual(saved.data, fresh)
+
+    def test_update_head_answers_with_what_a_fresh_read_returns(self):
+        self.client.force_authenticate(user=self.a)
+        head = self.client.put(f'{self.url}update_head/', {'title': 'index', 'description': 'Courses'}, format='json')
+
+        self.assertEqual(head.status_code, status.HTTP_200_OK)
+        self.assertEqual(head.data['version'], self.client.get(self.url).data['version'])
+        self.assertEqual(head.data['json'], self.client.get(self.url).data['json'])
