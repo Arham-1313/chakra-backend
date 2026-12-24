@@ -40,9 +40,15 @@ from generator.tasks import unindex_page, write_xml_hindi
 from generator.utils.get_faculty_details import get_faculty_details
 from generator.utils.head_component import get_head_component
 from generator.utils.images import page_images
+from generator.utils.page_version import page_version
 from generator.utils.parse_xml import json_from_file, parse_xml_file
 from generator.utils.write_meta import get_breadcrumb_children, get_new_json
 from generator.utils.write_xml import json_to_xml, write_xml
+
+PAGE_CHANGED = (
+    'This page was changed after you opened it, so your changes were not saved. '
+    'Reload the page to see the latest version, then make your changes again.'
+)
 
 
 def title_used_in_folder(title, folder_pk):
@@ -98,18 +104,29 @@ class XMLPageViewset(
 
         # Prefer the draft file, then the published xml, else an empty json.
 
+        # `version` is sent back with a save, which is refused if the page has changed since.
         if xml_page_obj.draft_file:
             xml_path = xml_page_obj.draft_file.path
             json_data, id = json_from_file(xml_path)
             return Response(
-                data={'json': json_data, 'body_id': json_data['children'][1]['id'], 'max_id': id},
+                data={
+                    'json': json_data,
+                    'body_id': json_data['children'][1]['id'],
+                    'max_id': id,
+                    'version': page_version(xml_page_obj),
+                },
                 status=status.HTTP_200_OK,
             )
         elif xml_page_obj.file:
             xml_path = xml_page_obj.file.path
             json_data, id = json_from_file(xml_path)
             return Response(
-                data={'json': json_data, 'body_id': json_data['children'][1]['id'], 'max_id': id},
+                data={
+                    'json': json_data,
+                    'body_id': json_data['children'][1]['id'],
+                    'max_id': id,
+                    'version': page_version(xml_page_obj),
+                },
                 status=status.HTTP_200_OK,
             )
         else:
@@ -191,10 +208,12 @@ class XMLPageViewset(
                 This structure similar to as
                 mentioned in write_xml.py
 
-            }
+            },
+            "version": the `version` this page was retrieved or last saved with (optional)
         }
 
-        Save the XML for the Draft Page
+        Save the XML for the Draft Page. With a `version`, the save is refused with 409 if the
+        page has changed since: someone else, or another tab, saved it in between.
         """
 
         xml_page_obj = self._get_page(pk)
@@ -205,8 +224,15 @@ class XMLPageViewset(
         if not page_data:
             return Response({'msg': 'Missing parameter page_data'}, status=status.HTTP_400_BAD_REQUEST)
 
+        opened_version = request.data.get('version')
+
         try:
             with transaction.atomic():
+                # The row is locked so that two saves take turns, and the second sees the first's.
+                xml_page_obj = XMLPage.objects.select_for_update().get(pk=xml_page_obj.pk)
+                current_version = page_version(xml_page_obj)
+                if opened_version is not None and opened_version != current_version:
+                    return Response({'msg': PAGE_CHANGED, 'version': current_version}, status=status.HTTP_409_CONFLICT)
                 if not xml_page_obj.draft_file:
                     draft_file_name = f'{xml_page_obj.title}.xml.draft'
                     if xml_page_obj.file:
@@ -224,7 +250,13 @@ class XMLPageViewset(
 
         json_data, id = json_from_file(xml_page_obj.draft_file.path)
         return Response(
-            data={'json': json_data, 'body_id': json_data['children'][1]['id'], 'max_id': id}, status=status.HTTP_200_OK
+            data={
+                'json': json_data,
+                'body_id': json_data['children'][1]['id'],
+                'max_id': id,
+                'version': page_version(xml_page_obj),
+            },
+            status=status.HTTP_200_OK,
         )
 
     def destroy(self, request, pk):
@@ -424,10 +456,13 @@ class XMLPageViewset(
         return Response({'msg': 'Page restored to previous published version'}, status=status.HTTP_200_OK)
 
     @action(methods=['put'], detail=True, name='update_head')
+    @transaction.atomic
     def update_head(self, request, pk):
         xml_page_obj = self._get_page(pk)
 
         self.check_object_permissions(request, xml_page_obj)
+        # Reads the page, changes its head and writes it back: a save must not land in between.
+        xml_page_obj = XMLPage.objects.select_for_update().get(pk=xml_page_obj.pk)
 
         page_title = request.data.get('title', '')
         page_description = request.data.get('description', '')
@@ -486,7 +521,14 @@ class XMLPageViewset(
             tree.write(xml_page_obj.draft_file.path)
         EditLog.objects.create(user=request.user, page=xml_page_obj, action=MODIFIED)
         json_file, id = json_from_file(xml_page_obj.draft_file.path)
-        return Response(data={'json': json_file, 'body_id': json_file['children'][1]['id']}, status=status.HTTP_200_OK)
+        return Response(
+            data={
+                'json': json_file,
+                'body_id': json_file['children'][1]['id'],
+                'version': page_version(xml_page_obj),
+            },
+            status=status.HTTP_200_OK,
+        )
 
     @action(detail=True, methods=['get'], url_path='eng', url_name='eng', permission_classes=[IsNodeOrPageMaintainer])
     def get_eng_json(self, request, pk):

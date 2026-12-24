@@ -91,3 +91,162 @@ class PageSaveTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertFalse(XMLPage.objects.filter(title='new').exists())
         self.assertFalse(File.objects.filter(file_name='new.xml.draft').exists())
+
+
+TWO_ITEMS_XML = (
+    '<HTML><Head/><Body><BasicList>'
+    '<ListItem link="">Syllabus</ListItem><ListItem link="">Fees</ListItem>'
+    '</BasicList></Body></HTML>'
+)
+
+
+class PageSaveConflictTests(APITestCase):
+    """A save that carries the version its editor opened is refused once the page has changed."""
+
+    def setUp(self):
+        self.folder = Folder.objects.create(folder_name='CSE', parent=Folder.objects.create(folder_name='XML'))
+        os.makedirs(self.folder.path, exist_ok=True)
+        published = create_file(parent_folder=self.folder, file_name='index.xml')
+        with open(published.path, 'w') as handle:
+            handle.write(TWO_ITEMS_XML)
+        self.page = XMLPage.objects.create(title='index', file=published)
+        self.url = f'/generator/xml_pages/{self.page.pk}/'
+        self.a = self.maintainer('a')
+        self.b = self.maintainer('b')
+
+    def tearDown(self):
+        if '/tmp/' in settings.PERSONAL_ROOT or settings.PERSONAL_ROOT.startswith('/var/folders'):
+            shutil.rmtree(self.folder.parent.path, ignore_errors=True)
+
+    def maintainer(self, name):
+        user = ChakraUser.objects.create_user(username=name, password='x')
+        Permission.objects.create(
+            user=user,
+            role=NODE_MAINTAINER,
+            content_type=ContentType.objects.get_for_model(Folder),
+            object_id=self.folder.pk,
+        )
+        return user
+
+    def open(self, user):
+        """The page as the editor gets it: its JSON and the version to send back."""
+        self.client.force_authenticate(user=user)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        return response.data['json'], response.data['version']
+
+    def edit(self, page_data, item, text):
+        page_data['children'][1]['children'][0]['children'][item]['innerText'] = text
+        return page_data
+
+    def save(self, user, page_data, version=None, **more):
+        self.client.force_authenticate(user=user)
+        data = {'page_data': page_data, **more}
+        if version is not None:
+            data['version'] = version
+        return self.client.put(self.url, data, format='json')
+
+    def items(self):
+        page_data, _ = self.open(self.a)
+        return [item['innerText'] for item in page_data['children'][1]['children'][0]['children']]
+
+    def test_the_second_of_two_people_to_save_is_refused_and_the_first_keeps_their_change(self):
+        for_a, version_a = self.open(self.a)
+        for_b, version_b = self.open(self.b)
+
+        saved = self.save(self.a, self.edit(for_a, 0, 'Syllabus 2027'), version_a)
+        refused = self.save(self.b, self.edit(for_b, 1, 'Fees 2027'), version_b)
+
+        self.assertEqual(saved.status_code, status.HTTP_200_OK)
+        self.assertEqual(refused.status_code, status.HTTP_409_CONFLICT)
+        self.assertIn('changed after you opened it', refused.data['msg'])
+        self.assertEqual(refused.data['version'], saved.data['version'])
+        self.assertEqual(self.items(), ['Syllabus 2027', 'Fees'])
+        self.assertEqual(self.page.page_logs.count(), 1)
+
+    def test_after_reloading_the_second_person_saves_and_both_changes_are_kept(self):
+        for_a, version_a = self.open(self.a)
+        _, stale = self.open(self.b)
+        self.save(self.a, self.edit(for_a, 0, 'Syllabus 2027'), version_a)
+        self.assertEqual(self.save(self.b, self.edit(for_a, 1, 'Fees 2027'), stale).status_code, 409)
+
+        for_b, version_b = self.open(self.b)
+        response = self.save(self.b, self.edit(for_b, 1, 'Fees 2027'), version_b)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(self.items(), ['Syllabus 2027', 'Fees 2027'])
+
+    def test_one_person_saves_again_and_again_with_the_version_each_save_returns(self):
+        page_data, version = self.open(self.a)
+        for text in ('Syllabus 2027', 'Syllabus 2028', 'Syllabus 2029'):
+            with self.subTest(text=text):
+                response = self.save(self.a, self.edit(page_data, 0, text), version)
+
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                self.assertNotEqual(response.data['version'], version)
+                version = response.data['version']
+        self.assertEqual(self.open(self.a)[1], version)
+
+    def test_a_second_tab_of_the_same_person_is_refused_too(self):
+        page_data, version = self.open(self.a)
+        self.save(self.a, self.edit(page_data, 0, 'Syllabus 2027'), version)
+
+        response = self.save(self.a, self.edit(page_data, 1, 'Fees 2027'), version)
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(self.items(), ['Syllabus 2027', 'Fees'])
+
+    def test_a_save_without_a_version_is_not_checked(self):
+        for_a, _ = self.open(self.a)
+        for_b, _ = self.open(self.b)
+        self.save(self.a, self.edit(for_a, 0, 'Syllabus 2027'))
+
+        response = self.save(self.b, self.edit(for_b, 1, 'Fees 2027'))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(self.items(), ['Syllabus', 'Fees 2027'])
+
+    def test_a_version_that_is_not_one_is_refused(self):
+        page_data, _ = self.open(self.a)
+        for version in ('', 'abc', 0, ['x']):
+            with self.subTest(version=version):
+                response = self.save(self.a, self.edit(page_data, 0, 'Syllabus 2027'), version=version)
+
+                self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(self.items(), ['Syllabus', 'Fees'])
+
+    def test_a_change_to_the_head_also_makes_an_open_copy_stale(self):
+        page_data, version = self.open(self.b)
+        self.client.force_authenticate(user=self.a)
+        head = self.client.put(f'{self.url}update_head/', {'title': 'index', 'description': 'Courses'}, format='json')
+        self.assertEqual(head.status_code, status.HTTP_200_OK)
+
+        refused = self.save(self.b, self.edit(page_data, 1, 'Fees 2027'), version)
+        accepted = self.save(self.a, self.edit(head.data['json'], 0, 'Syllabus 2027'), head.data['version'])
+
+        self.assertEqual(refused.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(refused.data['version'], head.data['version'])
+        self.assertEqual(accepted.status_code, status.HTTP_200_OK)
+
+    def test_restoring_the_published_page_makes_an_open_copy_of_the_draft_stale(self):
+        page_data, version = self.open(self.a)
+        draft = self.save(self.a, self.edit(page_data, 0, 'Syllabus 2027'), version)
+        self.assertEqual(self.client.get(f'{self.url}restore_publish/').status_code, status.HTTP_200_OK)
+
+        refused = self.save(self.b, self.edit(page_data, 1, 'Fees 2027'), draft.data['version'])
+
+        self.assertEqual(refused.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(refused.data['version'], version)
+
+    def test_publishing_a_draft_does_not_make_an_open_copy_stale(self):
+        page_data, version = self.open(self.a)
+        draft = self.save(self.a, self.edit(page_data, 0, 'Syllabus 2027'), version)
+        shutil.copy(self.page_draft().path, self.page.file.path)
+
+        response = self.save(self.a, self.edit(page_data, 1, 'Fees 2027'), draft.data['version'])
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def page_draft(self):
+        self.page.refresh_from_db()
+        return self.page.draft_file
