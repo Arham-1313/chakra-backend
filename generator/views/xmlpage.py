@@ -39,7 +39,7 @@ from generator.serializers.xmlpage import XMLPageSerializer
 from generator.tasks import unindex_page, write_xml_hindi
 from generator.utils.get_faculty_details import get_faculty_details
 from generator.utils.head_component import get_head_component
-from generator.utils.images import page_images
+from generator.utils.images import copy_page_images, page_images, rewrite_image_references
 from generator.utils.parse_xml import json_from_file, parse_xml_file
 from generator.utils.write_meta import get_breadcrumb_children, get_new_json
 from generator.utils.write_xml import json_to_xml, write_xml
@@ -375,8 +375,9 @@ class XMLPageViewset(
             if meta.get('name') == 'title':
                 meta.set('content', title)
 
-        for image in myroot.iter('Image'):
-            image.set('src', '')
+        assets_dir = os.path.join(xml_file.folder.path, 'assets')
+        copies = copy_page_images(xml_file.path, assets_dir, xmlpage.pk, duplicate_xmlpage.pk)
+        rewrite_image_references(myroot, copies)
 
         tree.write(path_duplicate_file)
 
