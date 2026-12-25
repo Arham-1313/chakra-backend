@@ -171,6 +171,15 @@ def markdown_url(markdown: str):
     return {'innerText': markdown}
 
 
+def decode_csv(content: bytes) -> str:
+    """The sheet as text. Google publishes UTF-8; anything else is read as Latin-1."""
+    try:
+        # utf-8-sig also drops a byte order mark, which would end up in the first header.
+        return content.decode('utf-8-sig')
+    except UnicodeDecodeError:
+        return content.decode('ISO-8859-1')
+
+
 def read_rows(text):
     """Every row of the sheet, each cell the text that was typed. Blank lines are skipped."""
     try:
@@ -186,7 +195,7 @@ def read_rows(text):
 
 def parse_csv(url):
     # Cells are never read as numbers or dates: pandas wrote 007 as 7 and NA as nothing.
-    header, *rows = read_rows(fetch_csv(url).decode('ISO-8859-1'))
+    header, *rows = read_rows(decode_csv(fetch_csv(url)))
     table_json = dict()
     table_json['label'] = 'Table'
     table_json['src'] = url

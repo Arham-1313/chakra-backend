@@ -39,22 +39,27 @@ from generator.serializers.xmlpage import XMLPageSerializer
 from generator.tasks import unindex_page, write_xml_hindi
 from generator.utils.get_faculty_details import get_faculty_details
 from generator.utils.head_component import get_head_component
-from generator.utils.images import page_images
+from generator.utils.images import copy_page_images, page_images, rewrite_image_references
 from generator.utils.parse_xml import json_from_file, parse_xml_file
 from generator.utils.write_meta import get_breadcrumb_children, get_new_json
 from generator.utils.write_xml import json_to_xml, write_xml
 
 
-def title_used_in_folder(title, folder_pk):
+def title_used_in_folder(title, folder_pk, except_pk=None):
     """Whether a page in the folder already has this title or its file names.
 
     Titles only have to be unique inside a folder: most folders have an `index`.
+    A page being renamed passes its own pk as `except_pk`.
     """
     # TODO: Conditional Aggregation in below query
-    return XMLPage.objects.filter(
-        (Q(title=title) | Q(file__file_name=f'{title}.xml') | Q(draft_file__file_name=f'{title}.xml.draft'))
-        & (Q(file__folder__pk=folder_pk) | Q(draft_file__folder__pk=folder_pk))
-    ).exists()
+    return (
+        XMLPage.objects.filter(
+            (Q(title=title) | Q(file__file_name=f'{title}.xml') | Q(draft_file__file_name=f'{title}.xml.draft'))
+            & (Q(file__folder__pk=folder_pk) | Q(draft_file__folder__pk=folder_pk))
+        )
+        .exclude(pk=except_pk)
+        .exists()
+    )
 
 
 class XMLPageViewset(
@@ -375,8 +380,9 @@ class XMLPageViewset(
             if meta.get('name') == 'title':
                 meta.set('content', title)
 
-        for image in myroot.iter('Image'):
-            image.set('src', '')
+        assets_dir = os.path.join(xml_file.folder.path, 'assets')
+        copies = copy_page_images(xml_file.path, assets_dir, xmlpage.pk, duplicate_xmlpage.pk)
+        rewrite_image_references(myroot, copies)
 
         tree.write(path_duplicate_file)
 
@@ -435,6 +441,8 @@ class XMLPageViewset(
 
         # see if existing page title is different from new title, and if new title is not blank(or only whitespace)
         if xml_page_obj.title != page_title and len(page_title.replace(' ', '')) != 0:
+            if title_used_in_folder(page_title, xml_page_obj.get_folder.pk, except_pk=xml_page_obj.pk):
+                return Response({'msg': 'Page with given name already exists'}, status=status.HTTP_400_BAD_REQUEST)
             xml_page_obj.title = page_title
             xml_page_obj.save()
 
@@ -505,11 +513,11 @@ class XMLPageViewset(
         elif os.path.exists(f'{eng_folder_name}/{title}.xml.draft'):
             xml_path = f'{eng_folder_name}/{title}.xml.draft'
         else:
-            xml_eng = XMLPage.objects.get(title=title)
-            if xml_eng.file:
-                xml_path = xml_eng.file.path
-            else:
-                xml_path = xml_eng.draft_file.path
+            # Hindi pages used to be named after the title, which a renamed English page doesn't share with its file.
+            matches = [page for page in XMLPage.objects.filter(title=title) if page.get_folder.path == eng_folder_name]
+            if len(matches) != 1:
+                return Response({'msg': 'The English page was not found'}, status=status.HTTP_404_NOT_FOUND)
+            xml_path = (matches[0].file or matches[0].draft_file).path
 
         json_data, id = json_from_file(xml_path)
         return Response(
@@ -531,18 +539,17 @@ class XMLPageViewset(
             xmlpage.draft_file.folder.path if xmlpage.draft_file else xmlpage.file.folder.path, True
         )
         try:
-            hindi_qs = XMLPage.objects.filter(
-                (Q(draft_file__folder=hindi_folder) | Q(file__folder=hindi_folder)) & Q(title=xmlpage.title)
-            )
+            # The two pages share a file name, not a title: renaming a page leaves its file and its address alone.
+            draft_name = f'{xmlpage.file.file_name}.draft' if xmlpage.file else xmlpage.draft_file.file_name
+            xml_page_hindi_obj = XMLPage.objects.filter(
+                Q(draft_file__folder=hindi_folder, draft_file__file_name=draft_name)
+                | Q(file__folder=hindi_folder, file__file_name=draft_name.removesuffix('.draft'))
+            ).first()
 
-            if hindi_qs.exists():
-                xml_page_hindi_obj = hindi_qs.get()
-            else:
+            if xml_page_hindi_obj is None:
                 xml_page_hindi_obj = XMLPage.objects.create(title=f'{xmlpage.title}')
             if not xml_page_hindi_obj.draft_file:
-                draft_file = create_file(
-                    parent_folder=hindi_folder, file_name=f'{xmlpage.title}.xml.draft', override=False
-                )
+                draft_file = create_file(parent_folder=hindi_folder, file_name=draft_name, override=False)
                 xml_page_hindi_obj.draft_file = draft_file
                 xml_page_hindi_obj.save()
                 xml_node = xmlpage.get_folder.path
