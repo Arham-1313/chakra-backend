@@ -9,6 +9,8 @@ from confman.constants import APPROVED_STATUS, PENDING_STATUS
 from confman.models import Subdomain
 from confman.tests.test_decline_after_approval import use_temporary_root
 from filemanager.models import Folder
+from filemanager.utils.file import create_file
+from generator.models import Page, XMLPage
 
 
 @mock.patch('confman.views.subdomain.SubdomainViewset.generate_email_template')
@@ -72,9 +74,26 @@ class SubdomainConfigWrittenTests(TestCase):
         self.assertIn('server_name .cse.iitr.ac.in;', written)
         self.assertIn("root '/website/CSE';", written)
         self.assertIn('zone=cse_zone:16m', written)
-        self.assertIn('index index.html;', written)
+        self.assertIn("index 'index.html';", written)
+        self.assertIn('include conf.d/includes/cse[.]conf;', written)
+        self.assertNotIn('department-faculty-shorturls', written)
         self.assertNotIn('$', written.replace('$binary_remote_addr', ''))
         send_mail.delay.assert_called_once()
+
+    def test_a_home_page_with_a_space_in_its_name_is_one_file_for_nginx(self, send_mail, _template):
+        self.use(SUBDOMAIN_TEMPLATE=config_defaults.SUBDOMAIN_TEMPLATE)
+        html = Folder.objects.create(folder_name='CSE', parent=Folder.objects.create(folder_name='HTML'))
+        page = XMLPage.objects.create(
+            title='Home Page',
+            file=create_file(self.folder, 'Home Page.xml'),
+            page=Page.objects.create(file=create_file(html, 'Home Page.html')),
+        )
+        subdomain = self.pending(homepage=page)
+
+        self.assertEqual(self.approve(subdomain).status_code, 200)
+
+        with open(self.conf('cse')) as handle:
+            self.assertIn("index 'Home Page.html';", handle.read())
 
     def test_an_approval_that_cannot_read_the_template_is_reported(self, send_mail, _template):
         self.use(SUBDOMAIN_TEMPLATE=os.path.join(self.subdomain_dir, 'missing_template.txt'))
@@ -112,6 +131,30 @@ class SubdomainConfigWrittenTests(TestCase):
         self.assertTrue(os.path.exists(self.conf('cse')))
         self.assertTrue(os.path.exists(self.conf('cse', self.shorturl_dir)))
         self.assertFalse(os.path.exists(self.conf('cs')))
+
+    def test_an_edit_whose_write_fails_leaves_the_working_config_as_it_was(self, send_mail, _template):
+        self.use(SUBDOMAIN_TEMPLATE=config_defaults.SUBDOMAIN_TEMPLATE)
+        subdomain = self.pending()
+        self.assertEqual(self.approve(subdomain).status_code, 200)
+        with open(self.conf('cse')) as handle:
+            working = handle.read()
+        self.assertIn('server_name .cse.iitr.ac.in;', working)
+
+        self.client.force_login(
+            ChakraUser.objects.create(username='chakra', email='chakra@iitr.ac.in', is_chakra_admin=True)
+        )
+        with mock.patch('confman.signals.subdomain.os.replace', side_effect=OSError('disk full')):
+            with self.assertLogs('confman.signals.subdomain', level='ERROR'):
+                response = self.client.patch(
+                    f'/confman/subdomains/{subdomain.pk}/',
+                    {'rejection_reason': 'note'},
+                    content_type='application/json',
+                )
+
+        self.assertEqual(response.status_code, 500)
+        with open(self.conf('cse')) as handle:
+            self.assertEqual(handle.read(), working)
+        self.assertEqual(os.listdir(self.subdomain_dir), ['cse.conf'])
 
     def test_a_rename_that_is_written_replaces_the_old_config(self, send_mail, _template):
         subdomain = self.renamed()

@@ -6,9 +6,11 @@ from django.test import override_settings
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from chakra_auth.constants import NODE_MAINTAINER
+from chakra_auth.constants import NODE_MAINTAINER, PAGE_MAINTAINER
 from chakra_auth.models import ChakraUser, Permission
 from filemanager.models import Folder
+from filemanager.utils.file import create_file
+from generator.models import XMLPage
 
 
 class TopLevelFolderTests(APITestCase):
@@ -51,12 +53,47 @@ class TopLevelFolderTests(APITestCase):
         response = self.client.get(f'/chakra_auth/user_permissions/?role={NODE_MAINTAINER}&pk={self.xml.pk}')
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-    def test_valid_nodes_of_a_maintainer_of_the_top_level_folder_is_answered(self):
+    def test_valid_nodes_lists_nothing_for_a_maintainer_of_only_the_top_level_folder(self):
         self.maintain(self.xml)
-        response = self.client.get('/generator/valid_nodes/')
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-    def test_the_home_page_of_a_maintainer_of_the_top_level_folder_is_answered(self):
+        response = self.client.get('/generator/valid_nodes/')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data, {})
+
+    def test_valid_nodes_lists_only_the_folders_a_node_can_be_created_in(self):
+        self.maintain(self.xml)
+        self.maintain(self.cse)
+
+        response = self.client.get('/generator/valid_nodes/')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data, {'Departments': [{'id': self.cse.pk, 'name': 'CSE'}]})
+
+    def maintain_page(self, folder, name):
+        page = XMLPage.objects.create(title=name, file=create_file(folder, f'{name}.xml'))
+        Permission.objects.create(
+            user=self.user,
+            role=PAGE_MAINTAINER,
+            content_type=ContentType.objects.get_for_model(XMLPage),
+            object_id=page.pk,
+        )
+        return page
+
+    def test_the_home_page_leaves_out_a_page_directly_in_a_top_level_folder(self):
+        self.maintain_page(self.xml, 'stray')
+        inside = self.maintain_page(self.cse, 'syllabus')
+
+        response = self.client.get('/generator/home/')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        listed = {'page': 'syllabus', 'status': 'draft', 'id': inside.pk, 'can_duplicate': False}
+        self.assertEqual(
+            response.data,
+            {'Departments': {'special_leaf_nodes': [], 'nodes': [{'parent_node': 'CSE', 'child_node': [listed]}]}},
+        )
+
+    def test_the_home_page_of_a_maintainer_of_only_the_top_level_folder_is_answered(self):
         self.maintain(self.xml)
         response = self.client.get('/generator/home/')
         self.assertEqual(response.status_code, status.HTTP_200_OK)

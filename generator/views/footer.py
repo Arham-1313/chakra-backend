@@ -97,6 +97,9 @@ class FooterViewSet(ModelViewSet):
 
         self.check_object_permissions(request, footer)
 
+        if 'folder' in request.data and str(request.data['folder']) != str(footer.folder_id):
+            return Response({'error': 'A footer cannot be moved to another folder'}, status=status.HTTP_400_BAD_REQUEST)
+
         serializer = FooterSerializer(footer, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()

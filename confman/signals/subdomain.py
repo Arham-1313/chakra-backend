@@ -1,3 +1,4 @@
+import contextlib
 import logging
 import os
 import re
@@ -132,11 +133,16 @@ def create_subdomain_configuration(sender, instance, created, **kwargs):
         certificate_chain=CERTIFICATE_CHAIN,
         home_page=homepage,
     )
+    # Written beside the real file and swapped in, so a failure leaves the working config as it was.
+    temporary = f'{sdconf}.tmp'
     try:
         os.makedirs(sddir, exist_ok=True)
-        with open(sdconf, 'w') as file_handle:
+        with open(temporary, 'w') as file_handle:
             file_handle.write(configuration)
+        os.replace(temporary, sdconf)
     except OSError as e:
+        with contextlib.suppress(OSError):
+            os.remove(temporary)
         logger.exception('Unable to write subdomain config: %s', sdconf)
         raise ConfigNotWritten(f'The subdomain config {sdconf} could not be written.') from e
 

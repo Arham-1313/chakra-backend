@@ -63,6 +63,25 @@ class FooterTests(APITestCase):
         footer.refresh_from_db()
         self.assertEqual((footer.contact_name, footer.contact_phone), ('Head, CSE', '01332'))
 
+    def test_an_update_cannot_move_a_footer_to_another_folder(self):
+        footer = self.footer(self.cse)
+        for method in ('patch', 'put'):
+            with self.subTest(method=method):
+                response = self.request(method, self.admin, footer, {'folder': self.ece.pk, 'contact_name': 'Moved'})
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                footer.refresh_from_db()
+                self.assertEqual((footer.folder_id, footer.contact_name), (self.cse.pk, 'Office'))
+
+    def test_an_update_that_names_the_footers_own_folder_is_accepted(self):
+        footer = self.footer(self.cse)
+
+        response = self.request('patch', self.admin, footer, {'folder': self.cse.pk, 'contact_name': 'Head'})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        footer.refresh_from_db()
+        self.assertEqual((footer.folder_id, footer.contact_name), (self.cse.pk, 'Head'))
+
     def test_put_still_updates(self):
         footer = self.footer(self.cse)
 

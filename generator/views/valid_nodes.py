@@ -42,9 +42,11 @@ class ValidNodesApiView(APIView):
 
             if perm.role == NODE_MAINTAINER:
                 curr_folder = perm.folders.get()
+                if curr_folder.parent is None:
+                    # Folder.maintainers leaves top-level folders out, so nothing under one can be created here.
+                    continue
                 parent_subfolders = set()
-                # Stops at the folder directly under the top-level one, or at the top-level folder itself.
-                while curr_folder.parent is not None and curr_folder.parent.parent is not None:
+                while curr_folder.parent.parent is not None:
                     curr_folder = curr_folder.parent
                 self.get_folders(perm.folders.get(), parent_subfolders)
                 # Two nodes under one top-level node share a list: add to it.

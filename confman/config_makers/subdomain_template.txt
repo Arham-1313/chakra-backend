@@ -43,10 +43,10 @@ server {
     # Compression
     # Uses GNU Gzip
     include conf.d/includes/compression.conf;
-    include conf.d/includes/department-faculty-shorturls/$short_name.conf;
+    include conf.d/includes/$short_name[.]conf;
     # Index directive
     location / {
-       index $home_page;
+       index '$home_page';
     }
 }
  
