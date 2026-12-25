@@ -167,7 +167,8 @@ class HomePageView(APIView):
             }
             cnt = 0
             val = []
-            while folder.parent.parent is not None:
+            # Stops at the folder directly under the top-level one, or at the top-level folder itself.
+            while folder.parent is not None and folder.parent.parent is not None:
                 val.append(folder.folder_name)
                 folder = folder.parent
                 cnt += 1
