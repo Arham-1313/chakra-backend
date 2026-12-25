@@ -1,3 +1,4 @@
+import contextlib
 import os
 import shutil
 from functools import partial
@@ -47,11 +48,18 @@ from generator.utils.write_xml import json_to_xml, write_xml
 
 
 def last_save(xml_page):
-    """Who saved the page last and when, from its edit log. Empty if nothing has been logged."""
-    entry = xml_page.page_logs.select_related('user').order_by('-time', '-id').first()
+    """Who last saved the page and when, from its edit log (publishing is not a save). Empty if none."""
+    entry = xml_page.page_logs.filter(action=MODIFIED).select_related('user').order_by('-time', '-id').first()
     if entry is None:
         return {}
     return {'last_saved_by': entry.user.full_name or entry.user.username, 'last_saved_at': entry.time}
+
+
+def remove_file_quietly(path):
+    """Delete a file this request created, after the database row for it was rolled back."""
+    if path:
+        with contextlib.suppress(OSError):
+            os.remove(path)
 
 
 PAGE_CHANGED = (
@@ -218,6 +226,7 @@ class XMLPageViewset(
             return Response({'msg': 'Missing parameter page_data'}, status=status.HTTP_400_BAD_REQUEST)
 
         opened_version = request.data.get('version')
+        new_draft = None
 
         try:
             with transaction.atomic():
@@ -236,15 +245,18 @@ class XMLPageViewset(
                     draft_file = create_file(
                         parent_folder=xml_page_obj.get_folder, file_name=draft_file_name, override=False
                     )
+                    new_draft = draft_file.path
                     xml_page_obj.draft_file = draft_file
                     xml_page_obj.save()
                 write_xml(page_data, xml_page_obj.draft_file.path)
-                EditLog.objects.create(user=request.user, page=xml_page_obj, action=MODIFIED)
                 # Answered from the file as just written, while the lock is still held.
                 state = read_page(xml_page_obj)
         except Exception as e:
+            # The rollback drops the draft's row but not its file, which would block every later save.
+            remove_file_quietly(new_draft)
             return Response({'msg': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
+        EditLog.objects.create(user=request.user, page=xml_page_obj, action=MODIFIED)
         return Response(data=state, status=status.HTTP_200_OK)
 
     def destroy(self, request, pk):
@@ -445,13 +457,19 @@ class XMLPageViewset(
         return Response({'msg': 'Page restored to previous published version'}, status=status.HTTP_200_OK)
 
     @action(methods=['put'], detail=True, name='update_head')
-    @transaction.atomic
     def update_head(self, request, pk):
         xml_page_obj = self._get_page(pk)
 
         self.check_object_permissions(request, xml_page_obj)
+        response = self._update_head(request, xml_page_obj.pk)
+        if response.status_code == status.HTTP_200_OK:
+            EditLog.objects.create(user=request.user, page=xml_page_obj, action=MODIFIED)
+        return response
+
+    @transaction.atomic
+    def _update_head(self, request, pk):
         # Reads the page, changes its head and writes it back: a save must not land in between.
-        xml_page_obj = XMLPage.objects.select_for_update().get(pk=xml_page_obj.pk)
+        xml_page_obj = XMLPage.objects.select_for_update().get(pk=pk)
 
         page_title = request.data.get('title', '')
         page_description = request.data.get('description', '')
@@ -502,16 +520,22 @@ class XMLPageViewset(
 
         ET.indent(tree, space='    ')
         # This method runs in one transaction (the decorator), so the lock taken above is held until here.
-        if not xml_page_obj.draft_file:
-            xml_page_obj.draft_file = create_file(
-                parent_folder=xml_page_obj.get_folder,
-                file_name=f'{xml_page_obj.file.file_name}.draft',
-                override=False,
-            )
-            xml_page_obj.save()
-        tree.write(xml_page_obj.draft_file.path)
-        EditLog.objects.create(user=request.user, page=xml_page_obj, action=MODIFIED)
-        state = read_page(xml_page_obj)
+        new_draft = None
+        try:
+            if not xml_page_obj.draft_file:
+                xml_page_obj.draft_file = create_file(
+                    parent_folder=xml_page_obj.get_folder,
+                    file_name=f'{xml_page_obj.file.file_name}.draft',
+                    override=False,
+                )
+                new_draft = xml_page_obj.draft_file.path
+                xml_page_obj.save()
+            tree.write(xml_page_obj.draft_file.path)
+            state = read_page(xml_page_obj)
+        except BaseException:
+            # The rollback drops the draft's row but not its file, which would block every later save.
+            remove_file_quietly(new_draft)
+            raise
         return Response(
             data={'json': state['json'], 'body_id': state['body_id'], 'version': state['version']},
             status=status.HTTP_200_OK,

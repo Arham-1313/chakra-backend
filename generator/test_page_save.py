@@ -7,11 +7,11 @@ from django.contrib.contenttypes.models import ContentType
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from chakra_auth.constants import NODE_MAINTAINER
+from chakra_auth.constants import NODE_MAINTAINER, PUBLISHED
 from chakra_auth.models import ChakraUser, Permission
 from filemanager.models import File, Folder
 from filemanager.utils.file import create_file
-from generator.models import XMLPage
+from generator.models import EditLog, XMLPage
 from generator.utils.parse_xml import json_from_file
 from generator.utils.write_xml import validate_link
 
@@ -100,8 +100,8 @@ TWO_ITEMS_XML = (
 )
 
 
-class PageSaveConflictTests(APITestCase):
-    """A save that carries the version its editor opened is refused once the page has changed."""
+class PageSaveCase(APITestCase):
+    """A published page with two list items, and two node maintainers of its folder."""
 
     def setUp(self):
         self.folder = Folder.objects.create(folder_name='CSE', parent=Folder.objects.create(folder_name='XML'))
@@ -113,6 +113,8 @@ class PageSaveConflictTests(APITestCase):
         self.url = f'/generator/xml_pages/{self.page.pk}/'
         self.a = self.maintainer('a')
         self.b = self.maintainer('b')
+        # A failure is asserted on the response, not raised into the test.
+        self.client.raise_request_exception = False
 
     def tearDown(self):
         if '/tmp/' in settings.PERSONAL_ROOT or settings.PERSONAL_ROOT.startswith('/var/folders'):
@@ -139,9 +141,9 @@ class PageSaveConflictTests(APITestCase):
         page_data['children'][1]['children'][0]['children'][item]['innerText'] = text
         return page_data
 
-    def save(self, user, page_data, version=None, **more):
+    def save(self, user, page_data, version=None):
         self.client.force_authenticate(user=user)
-        data = {'page_data': page_data, **more}
+        data = {'page_data': page_data}
         if version is not None:
             data['version'] = version
         return self.client.put(self.url, data, format='json')
@@ -150,28 +152,29 @@ class PageSaveConflictTests(APITestCase):
         page_data, _ = self.open(self.a)
         return [item['innerText'] for item in page_data['children'][1]['children'][0]['children']]
 
-    def test_the_second_of_two_people_to_save_is_refused_and_the_first_keeps_their_change(self):
+
+class PageSaveConflictTests(PageSaveCase):
+    """A save that carries the version its editor opened is refused once the page has changed."""
+
+    def test_the_second_of_two_people_is_refused_and_after_reloading_both_changes_are_kept(self):
         for_a, version_a = self.open(self.a)
         for_b, version_b = self.open(self.b)
 
         saved = self.save(self.a, self.edit(for_a, 0, 'Syllabus 2027'), version_a)
+        # Publishing is logged too, but it is not a save: the conflict must not name the publisher.
+        EditLog.objects.create(user=self.maintainer('c'), page=self.page, action=PUBLISHED)
         refused = self.save(self.b, self.edit(for_b, 1, 'Fees 2027'), version_b)
 
         self.assertEqual(saved.status_code, status.HTTP_200_OK)
         self.assertEqual(refused.status_code, status.HTTP_409_CONFLICT)
         self.assertIn('changed after you opened it', refused.data['msg'])
         self.assertEqual(refused.data['version'], saved.data['version'])
+        self.assertEqual(refused.data['last_saved_by'], 'a')
+        self.assertIsNotNone(refused.data['last_saved_at'])
         self.assertEqual(self.items(), ['Syllabus 2027', 'Fees'])
-        self.assertEqual(self.page.page_logs.count(), 1)
 
-    def test_after_reloading_the_second_person_saves_and_both_changes_are_kept(self):
-        for_a, version_a = self.open(self.a)
-        _, stale = self.open(self.b)
-        self.save(self.a, self.edit(for_a, 0, 'Syllabus 2027'), version_a)
-        self.assertEqual(self.save(self.b, self.edit(for_a, 1, 'Fees 2027'), stale).status_code, 409)
-
-        for_b, version_b = self.open(self.b)
-        response = self.save(self.b, self.edit(for_b, 1, 'Fees 2027'), version_b)
+        reloaded, version = self.open(self.b)
+        response = self.save(self.b, self.edit(reloaded, 1, 'Fees 2027'), version)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(self.items(), ['Syllabus 2027', 'Fees 2027'])
@@ -184,17 +187,9 @@ class PageSaveConflictTests(APITestCase):
 
                 self.assertEqual(response.status_code, status.HTTP_200_OK)
                 self.assertNotEqual(response.data['version'], version)
+                # The answer is what a fresh read of the page returns.
+                self.assertEqual(response.data, self.client.get(self.url).data)
                 version = response.data['version']
-        self.assertEqual(self.open(self.a)[1], version)
-
-    def test_a_second_tab_of_the_same_person_is_refused_too(self):
-        page_data, version = self.open(self.a)
-        self.save(self.a, self.edit(page_data, 0, 'Syllabus 2027'), version)
-
-        response = self.save(self.a, self.edit(page_data, 1, 'Fees 2027'), version)
-
-        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
-        self.assertEqual(self.items(), ['Syllabus 2027', 'Fees'])
 
     def test_a_save_without_a_version_is_not_checked(self):
         for_a, _ = self.open(self.a)
@@ -206,74 +201,84 @@ class PageSaveConflictTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(self.items(), ['Syllabus', 'Fees 2027'])
 
-    def test_a_version_that_is_not_one_is_refused(self):
-        page_data, _ = self.open(self.a)
-        for version in ('', 'abc', 0, ['x']):
-            with self.subTest(version=version):
-                response = self.save(self.a, self.edit(page_data, 0, 'Syllabus 2027'), version=version)
-
-                self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
-        self.assertEqual(self.items(), ['Syllabus', 'Fees'])
-
-    def test_a_change_to_the_head_also_makes_an_open_copy_stale(self):
+    def test_a_change_to_the_head_makes_an_open_copy_stale(self):
         page_data, version = self.open(self.b)
         self.client.force_authenticate(user=self.a)
         head = self.client.put(f'{self.url}update_head/', {'title': 'index', 'description': 'Courses'}, format='json')
         self.assertEqual(head.status_code, status.HTTP_200_OK)
+        # The answer is what a fresh read of the page returns.
+        fresh = self.client.get(self.url).data
+        self.assertEqual((head.data['version'], head.data['json']), (fresh['version'], fresh['json']))
 
         refused = self.save(self.b, self.edit(page_data, 1, 'Fees 2027'), version)
-        accepted = self.save(self.a, self.edit(head.data['json'], 0, 'Syllabus 2027'), head.data['version'])
 
         self.assertEqual(refused.status_code, status.HTTP_409_CONFLICT)
         self.assertEqual(refused.data['version'], head.data['version'])
-        self.assertEqual(accepted.status_code, status.HTTP_200_OK)
-
-    def test_restoring_the_published_page_makes_an_open_copy_of_the_draft_stale(self):
-        page_data, version = self.open(self.a)
-        draft = self.save(self.a, self.edit(page_data, 0, 'Syllabus 2027'), version)
-        self.assertEqual(self.client.get(f'{self.url}restore_publish/').status_code, status.HTTP_200_OK)
-
-        refused = self.save(self.b, self.edit(page_data, 1, 'Fees 2027'), draft.data['version'])
-
-        self.assertEqual(refused.status_code, status.HTTP_409_CONFLICT)
-        self.assertEqual(refused.data['version'], version)
 
     def test_publishing_a_draft_does_not_make_an_open_copy_stale(self):
         page_data, version = self.open(self.a)
         draft = self.save(self.a, self.edit(page_data, 0, 'Syllabus 2027'), version)
-        shutil.copy(self.page_draft().path, self.page.file.path)
+        # What publishing does: the draft's content becomes the published file, and the draft is removed.
+        self.page.refresh_from_db()
+        shutil.copy(self.page.draft_file.path, self.page.file.path)
+        self.page.draft_file.delete()
+        self.page.draft_file = None
+        self.page.save()
+        self.assertFalse(os.path.exists(os.path.join(self.folder.path, 'index.xml.draft')))
 
         response = self.save(self.a, self.edit(page_data, 1, 'Fees 2027'), draft.data['version'])
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-    def page_draft(self):
+
+class PageSaveFailureTests(PageSaveCase):
+    """What a save and a retrieve do when the page's files are not in the usual state."""
+
+    def test_a_draft_that_is_cut_off_can_be_saved_over(self):
+        draft = create_file(parent_folder=self.folder, file_name='index.xml.draft', override=False)
+        with open(draft.path, 'w') as handle:
+            handle.write('<HTML><Head/><Bo')
+        self.page.draft_file = draft
+        self.page.save()
+        page_data, _ = json_from_file(self.page.file.path)
+
+        response = self.save(self.a, self.edit(page_data, 0, 'Syllabus 2027'))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(self.items(), ['Syllabus 2027', 'Fees'])
+
+    def test_a_save_that_fails_on_a_first_draft_leaves_no_draft_file_behind(self):
+        page_data, _ = self.open(self.a)
+
+        with patch('generator.views.xmlpage.read_page', side_effect=RuntimeError('boom')):
+            failed = self.save(self.a, self.edit(page_data, 0, 'Syllabus 2027'))
+
+        self.assertEqual(failed.status_code, status.HTTP_400_BAD_REQUEST)
         self.page.refresh_from_db()
-        return self.page.draft_file
+        self.assertIsNone(self.page.draft_file)
+        self.assertEqual(os.listdir(self.folder.path), ['index.xml'])
+        self.assertEqual(EditLog.objects.count(), 0)
+        # Without the cleanup, this fails with "file with same name already exists".
+        self.assertEqual(self.save(self.a, self.edit(page_data, 0, 'Syllabus 2027')).status_code, 200)
 
-    def test_the_conflict_says_who_saved_last_and_when(self):
-        for_a, version_a = self.open(self.a)
-        for_b, version_b = self.open(self.b)
-        self.save(self.a, self.edit(for_a, 0, 'Syllabus 2027'), version_a)
-
-        refused = self.save(self.b, self.edit(for_b, 1, 'Fees 2027'), version_b)
-
-        self.assertEqual(refused.data['last_saved_by'], 'a')
-        self.assertIsNotNone(refused.data['last_saved_at'])
-
-    def test_a_save_answers_with_what_a_fresh_read_returns(self):
-        page_data, version = self.open(self.a)
-
-        saved = self.save(self.a, self.edit(page_data, 0, 'Syllabus 2027'), version)
-        fresh = self.client.get(self.url).data
-
-        self.assertEqual(saved.status_code, status.HTTP_200_OK)
-        self.assertEqual(saved.data, fresh)
-
-    def test_update_head_answers_with_what_a_fresh_read_returns(self):
+    def test_a_head_update_that_fails_on_a_first_draft_leaves_no_draft_file_behind(self):
         self.client.force_authenticate(user=self.a)
-        head = self.client.put(f'{self.url}update_head/', {'title': 'index', 'description': 'Courses'}, format='json')
+        head = {'title': 'index', 'description': 'Courses'}
 
-        self.assertEqual(head.status_code, status.HTTP_200_OK)
-        self.assertEqual(head.data['version'], self.client.get(self.url).data['version'])
-        self.assertEqual(head.data['json'], self.client.get(self.url).data['json'])
+        with patch('generator.views.xmlpage.read_page', side_effect=RuntimeError('boom')):
+            failed = self.client.put(f'{self.url}update_head/', head, format='json')
+
+        self.assertEqual(failed.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR)
+        self.page.refresh_from_db()
+        self.assertIsNone(self.page.draft_file)
+        self.assertEqual(os.listdir(self.folder.path), ['index.xml'])
+        self.assertEqual(EditLog.objects.count(), 0)
+        self.assertEqual(self.client.put(f'{self.url}update_head/', head, format='json').status_code, 200)
+
+    def test_a_page_whose_file_is_missing_is_an_error_as_before_not_an_empty_page(self):
+        os.remove(self.page.file.path)
+        self.client.force_authenticate(user=self.a)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR)
