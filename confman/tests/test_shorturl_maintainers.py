@@ -102,6 +102,44 @@ class ShorturlMaintainerTests(APITestCase):
                 with self.subTest(approval_status=approval_status, method=method, body=body):
                     self.assertEqual(self.request(method, self.page_maintainer, body).status_code, 200)
 
+    def test_a_maintainer_cannot_set_the_approval_status(self, *_mocks):
+        for was in (DECLINED_STATUS, PENDING_STATUS):
+            Shorturl.objects.filter(pk=self.shorturl.pk).update(approval_status=was)
+            for body in (
+                {'approval_status': APPROVED_STATUS},
+                {'approval_status': APPROVED_STATUS, 'shorturl': 'cse-hod'},
+            ):
+                with self.subTest(was=was, body=body):
+                    response = self.request('patch', self.page_maintainer, body)
+
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response.data['approval_status'], was)
+                    self.assertEqual(self.row(), ('cse-hod', was))
+
+    def test_a_rename_with_an_approval_status_still_waits_for_a_conf_admin(self, *_mocks):
+        body = {'shorturl': 'cse-head', 'approval_status': APPROVED_STATUS}
+
+        self.assertEqual(self.request('patch', self.page_maintainer, body).status_code, 200)
+        self.assertEqual(self.row(), ('cse-head', PENDING_STATUS))
+
+    def test_a_maintainer_cannot_point_a_short_url_at_something_else(self, *_mocks):
+        other = XMLPage.objects.create(title='Dean', file=create_file(parent_folder=self.folder, file_name='dean.xml'))
+        with mock.patch('confman.models.subdomain.create_subdomain_configuration'):
+            cse = Subdomain.objects.create(folder=self.folder, shortname='cse', approval_status=APPROVED_STATUS)
+        for body in (
+            {'object_id': other.pk},
+            {'url_type': FOLDER_SHORT_URL, 'object_id': self.folder.pk},
+            {'subdomains': [{'id': cse.pk, 'subdomain': 'cse.iitr.ac.in'}]},
+        ):
+            with self.subTest(body=body):
+                self.assertEqual(self.request('patch', self.page_maintainer, body).status_code, 200)
+
+                self.shorturl.refresh_from_db()
+                self.assertEqual(self.shorturl.content_object, self.page)
+                self.assertEqual(self.shorturl.url_type, FACULTY_SHORT_URL)
+                self.assertFalse(self.shorturl.subdomains.exists())
+                self.assertEqual(self.shorturl.approval_status, APPROVED_STATUS)
+
     def test_a_folder_short_url_is_edited_by_a_maintainer_of_the_folder(self, *_mocks):
         shorturl = self.short('cse', self.folder, FOLDER_SHORT_URL)
         note = {'rejection_reason': 'typo'}
