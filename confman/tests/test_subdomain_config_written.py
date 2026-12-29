@@ -61,6 +61,15 @@ class SubdomainConfigWrittenTests(TestCase):
     def test_the_default_template_is_in_the_repo(self, *_mocks):
         self.assertTrue(os.path.isfile(config_defaults.SUBDOMAIN_TEMPLATE), config_defaults.SUBDOMAIN_TEMPLATE)
 
+    def test_the_templates_turn_ssl_on_with_listen_only(self, *_mocks):
+        # nginx 1.25.1 removed the `ssl on;` directive and refuses a config that has it.
+        folder = os.path.dirname(config_defaults.SUBDOMAIN_TEMPLATE)
+        for name in ('subdomain_template.txt', 'josh-subdomain_template.txt'):
+            with self.subTest(template=name), open(os.path.join(folder, name)) as handle:
+                template = handle.read()
+                self.assertNotIn('ssl on;', template)
+                self.assertIn('listen      443 ssl;', template)
+
     def test_approving_writes_the_config_from_the_template_in_the_repo(self, send_mail, _template):
         self.use(SUBDOMAIN_TEMPLATE=config_defaults.SUBDOMAIN_TEMPLATE, BASE_WEBSITE_PATH='/website/')
         subdomain = self.pending()
